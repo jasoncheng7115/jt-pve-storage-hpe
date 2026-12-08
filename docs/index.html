@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>jt-pve-storage-hpe -- HPE MSA Storage Plugin for Proxmox VE (in development)</title>
+<meta name="description" content="Open-source HPE MSA storage plugin for Proxmox VE, in development. Not usable yet: no storage type is registered, and nothing has run on an MSA. MIT License.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="jt-pve-storage-hpe">
+<meta property="og:description" content="HPE MSA storage plugin for Proxmox VE. In development, not usable yet. Open source, MIT License.">
+<meta property="og:url" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/">
+<meta property="og:site_name" content="jt-pve-storage-hpe">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- A holding page. Phase 5 replaces it with the full documentation site;
+     until then it says only what is true today: nothing here is usable. -->
+
+<header class="top-nav">
+    <div class="top-nav__brand">jt-pve-storage-hpe</div>
+    <div class="top-nav__actions">
+        <button class="lang-toggle" onclick="toggleLang()" title="Switch Language">
+            <span class="lang-en">繁體中文</span>
+            <span class="lang-zh">English</span>
+        </button>
+        <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe" target="_blank" rel="noopener">GitHub</a>
+    </div>
+</header>
+
+<div class="hero">
+    <div class="hero__badge">v0.2.0~beta1 <span class="hero__badge-sep"></span> MIT License</div>
+    <h1>
+        <span class="lang-en">HPE MSA storage plugin for Proxmox VE</span>
+        <span class="lang-zh">HPE MSA 儲存伺服器的 Proxmox VE 儲存外掛</span>
+    </h1>
+    <p>
+        <span class="lang-en">One VM disk is one MSA volume, over Fibre Channel or iSCSI with dm-multipath. Ported from the PowerVault family of jt-pve-storage-dellemc.</span>
+        <span class="lang-zh">一顆 VM 磁碟對應一個 MSA 磁碟區，透過 Fibre Channel 或 iSCSI 搭配 dm-multipath。移植自 jt-pve-storage-dellemc 的 PowerVault 系列。</span>
+    </p>
+</div>
+
+<main>
+
+<section>
+    <div class="callout">
+        <p class="lang-en"><strong>In development, not usable yet.</strong> The package registers no storage type, and installing it changes nothing on the node. Nothing here has run on an HPE MSA, and there is no simulator to run it on: everything that talks to the array is written from HPE's published CLI Reference Guide and is marked <code>NOT VERIFIED</code> until a real MSA has run it.</p>
+        <p class="lang-zh"><strong>開發中，目前還不能使用。</strong>套件不會註冊任何 storage type，安裝後也不會改變節點上的任何東西。這裡沒有任何東西在 HPE MSA 上跑過，也沒有模擬器可以跑：所有面向儲存伺服器的部分都依照 HPE 公開的 CLI Reference Guide 撰寫，在實機上跑過之前一律標為 <code>NOT VERIFIED</code>。</p>
+    </div>
+</section>
+
+<section>
+    <h2><span class="lang-en">Scope</span><span class="lang-zh">範圍</span></h2>
+    <table>
+        <tr>
+            <th><span class="lang-en">Model</span><span class="lang-zh">機型</span></th>
+            <th><span class="lang-en">This project</span><span class="lang-zh">本專案</span></th>
+        </tr>
+        <tr>
+            <td>MSA 2070 / 2072 (Gen7)</td>
+            <td><span class="lang-en">Primary target</span><span class="lang-zh">主要目標</span></td>
+        </tr>
+        <tr>
+            <td>MSA 2060 / 2062 / 1060 (Gen6)</td>
+            <td><span class="lang-en">Expected to work, not verified</span><span class="lang-zh">應可運作，未驗證</span></td>
+        </tr>
+        <tr>
+            <td><span class="lang-en">MSA 2050 / 1050 and earlier</span><span class="lang-zh">MSA 2050／1050 及更早</span></td>
+            <td><span class="lang-en">Not supported</span><span class="lang-zh">不支援</span></td>
+        </tr>
+    </table>
+    <p>
+        <span class="lang-en">Data paths: Fibre Channel and iSCSI. SAS is not implemented.</span>
+        <span class="lang-zh">資料路徑：Fibre Channel 與 iSCSI。SAS 不實作。</span>
+    </p>
+</section>
+
+<section>
+    <h2><span class="lang-en">Status</span><span class="lang-zh">專案狀態</span></h2>
+    <table>
+        <tr>
+            <th><span class="lang-en">Phase</span><span class="lang-zh">階段</span></th>
+            <th><span class="lang-en">Content</span><span class="lang-zh">內容</span></th>
+            <th><span class="lang-en">Status</span><span class="lang-zh">狀態</span></th>
+        </tr>
+        <tr>
+            <td>0 · 0.1.0</td>
+            <td><span class="lang-en">Skeleton: Makefile, Debian packaging, CI</span><span class="lang-zh">骨架：Makefile、Debian 打包、CI</span></td>
+            <td><span class="lang-en">Done</span><span class="lang-zh">已完成</span></td>
+        </tr>
+        <tr>
+            <td>1 · 0.2.0</td>
+            <td><span class="lang-en">Shared host-side layer, ported from jt-pve-storage-dellemc</span><span class="lang-zh">共用的主機端底層，移植自 jt-pve-storage-dellemc</span></td>
+            <td><span class="lang-en">Done</span><span class="lang-zh">已完成</span></td>
+        </tr>
+        <tr>
+            <td>2 · 0.3.0</td>
+            <td><span class="lang-en">MSA client: session, commands, JSON, return codes</span><span class="lang-zh">MSA 用戶端：session、指令、JSON、回傳碼</span></td>
+            <td><span class="lang-en">In progress</span><span class="lang-zh">進行中</span></td>
+        </tr>
+        <tr>
+            <td>3 · 0.4.0</td>
+            <td><span class="lang-en">The <code>hpemsa</code> storage plugin</span><span class="lang-zh"><code>hpemsa</code> 儲存外掛</span></td>
+            <td><span class="lang-en">Not started</span><span class="lang-zh">尚未開始</span></td>
+        </tr>
+        <tr>
+            <td>4 · 0.5.0</td>
+            <td><span class="lang-en">MSA-specific limits</span><span class="lang-zh">MSA 特有的限制</span></td>
+            <td><span class="lang-en">Not started</span><span class="lang-zh">尚未開始</span></td>
+        </tr>
+        <tr>
+            <td>5 · 0.6.0</td>
+            <td><span class="lang-en">Documentation and this site</span><span class="lang-zh">文件與本網站</span></td>
+            <td><span class="lang-en">Not started</span><span class="lang-zh">尚未開始</span></td>
+        </tr>
+        <tr>
+            <td>7 · 1.0.0</td>
+            <td><span class="lang-en">A full pass on a real MSA</span><span class="lang-zh">在真正的 MSA 上完整跑過</span></td>
+            <td><span class="lang-en">Needs hardware</span><span class="lang-zh">需要實機</span></td>
+        </tr>
+    </table>
+    <p>
+        <span class="lang-en">936 unit tests run without an array or a device. What they cannot tell you is whether the field names are right or whether a device ever appears; only an MSA can, and none has yet.</span>
+        <span class="lang-zh">936 個單元測試在沒有儲存伺服器、也沒有裝置的情況下執行。它們無法告訴你欄位名稱對不對、裝置會不會出現；只有 MSA 能回答，而目前還沒有任何一台跑過。</span>
+    </p>
+</section>
+
+<section>
+    <h2><span class="lang-en">Building</span><span class="lang-zh">建置</span></h2>
+<pre>make test     # syntax + unit tests + the multipath flush guard
+make deb      # builds ../jt-pve-storage-hpe_&lt;version&gt;_all.deb</pre>
+    <p>
+        <span class="lang-en">Details are in the <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/README.md">README</a>.</span>
+        <span class="lang-zh">詳細內容請見 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/README_zh-TW.md">README</a>。</span>
+    </p>
+</section>
+
+<section>
+    <h2><span class="lang-en">Changelog</span><span class="lang-zh">變更紀錄</span></h2>
+
+    <div class="changelog-entry">
+        <div class="changelog-version">v0.2.0~beta1</div>
+        <div class="changelog-date">2026-12-08</div>
+        <p class="lang-en">The host-side layer, ported from jt-pve-storage-dellemc: iSCSI and Fibre Channel login, dm-multipath, per-node WWID tracking, outage and capacity reporting. Options are named <code>hpe-*</code> and nothing collides with jt-pve-storage-dellemc on the same node. Still no storage type is registered.</p>
+        <p class="lang-zh">主機端底層，移植自 jt-pve-storage-dellemc：iSCSI 與 Fibre Channel 登入、dm-multipath、各節點的 WWID 追蹤、中斷與容量回報。選項名稱是 <code>hpe-*</code>，在同一個節點上不會和 jt-pve-storage-dellemc 衝突。仍然不會註冊任何 storage type。</p>
+    </div>
+
+    <div class="changelog-entry">
+        <div class="changelog-version">v0.1.0~beta1</div>
+        <div class="changelog-date">2026-12-08</div>
+        <p class="lang-en">Project skeleton. <code>make uninstall</code> and the package's maintainer scripts may only touch this package's own files, so removing it cannot remove jt-pve-storage-dellemc.</p>
+        <p class="lang-zh">專案骨架。<code>make uninstall</code> 和套件的維護腳本只能動到本套件自己的檔案，所以移除本套件不會連帶移除 jt-pve-storage-dellemc。</p>
+    </div>
+
+    <p>
+        <span class="lang-en">The full changelog is <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/CHANGELOG.md">CHANGELOG.md</a>.</span>
+        <span class="lang-zh">完整的變更紀錄請見 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/CHANGELOG_zh-TW.md">CHANGELOG_zh-TW.md</a>。</span>
+    </p>
+</section>
+
+</main>
+
+<footer>
+    <span class="lang-en">HPE and MSA are trademarks of Hewlett Packard Enterprise. This project is not affiliated with or endorsed by Hewlett Packard Enterprise. Provided as is, without warranty; MIT License.</span>
+    <span class="lang-zh">HPE 與 MSA 是 Hewlett Packard Enterprise 的商標。本專案與 Hewlett Packard Enterprise 沒有任何隸屬或背書關係。本軟體依「現狀」提供，不附任何保證；MIT 授權。</span>
+</footer>
+
+<script>
+(function() {
+    window.toggleLang = function() {
+        var current = document.documentElement.getAttribute('data-lang');
+        var next = current === 'en' ? 'zh' : 'en';
+        var url = new URL(window.location);
+        url.searchParams.set('lang', next);
+        window.location.href = url.toString();
+    };
+
+    // Language: URL parameter > this visit's choice > English.
+    //
+    // sessionStorage, not localStorage: a choice made months ago should not
+    // decide what a new visitor sees. Within one visit the choice follows you
+    // from page to page, and ?lang= keeps working for sharing a language.
+    var LANG_KEY = 'jt-hpe-lang';
+
+    function applyLang(lang) {
+        document.documentElement.setAttribute('data-lang', lang);
+        document.documentElement.setAttribute('lang',
+            lang === 'zh' ? 'zh-Hant' : 'en');
+    }
+
+    var urlLang = new URLSearchParams(window.location.search).get('lang');
+    if (urlLang === 'en' || urlLang === 'zh') {
+        applyLang(urlLang);
+        try { sessionStorage.setItem(LANG_KEY, urlLang); } catch (e) {}
+    } else {
+        var saved = null;
+        try { saved = sessionStorage.getItem(LANG_KEY); } catch (e) {}
+        applyLang(saved === 'zh' ? 'zh' : 'en');
+    }
+})();
+</script>
+
+</body>
+</html>
