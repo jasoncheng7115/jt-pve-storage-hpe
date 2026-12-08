@@ -1,0 +1,22 @@
+# Internal working documents, never published (same rule as the related projects)
+/jt-pve-storage-hpe.md
+/CLAUDE.md
+# HPE manuals: copyrighted, kept locally for reference only
+/reference/
+
+# Build output. Released packages are committed into releases/ on purpose.
+*.deb
+!releases/*.deb
+*.changes
+*.buildinfo
+*.substvars
+debian/.debhelper/
+debian/jt-pve-storage-hpe/
+debian/debhelper-build-stamp
+debian/files
+debian/*.log
+.claude/
+
+# Throwaway state directory the test suite writes to (see Makefile).
+.test-state/
+.nopve-stub/

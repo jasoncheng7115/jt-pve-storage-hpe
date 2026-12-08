@@ -1,0 +1,38 @@
+Source: jt-pve-storage-hpe
+Section: admin
+Priority: optional
+Maintainer: Jason Cheng (Jason Tools) <jason@jason.tools>
+Build-Depends: debhelper (>= 12)
+Standards-Version: 4.5.0
+Homepage: https://github.com/jasoncheng7115/jt-pve-storage-hpe
+
+Package: jt-pve-storage-hpe
+Architecture: all
+Depends: ${misc:Depends},
+         proxmox-ve (>= 9.1) | pve-manager (>= 9.1),
+         libwww-perl,
+         liblwp-protocol-https-perl,
+         libjson-perl,
+         liburi-perl,
+         open-iscsi,
+         multipath-tools,
+         sg3-utils,
+         psmisc
+Recommends: lsscsi
+Description: HPE MSA Storage Plugin for Proxmox VE
+ This package provides a Proxmox VE custom storage plugin for HPE MSA
+ storage arrays (MSA 2070/2072; MSA 2060/2062/1060 expected to work but not
+ verified). It is registered as the PVE storage type hpemsa and drives the
+ array through its CLI-over-HTTPS management API.
+ .
+ Data paths: Fibre Channel and iSCSI, with dm-multipath. SAS is not
+ implemented.
+ .
+ Features:
+  - Direct volume provisioning (one VM disk = one array volume)
+  - Snapshot create/list/delete/rollback
+  - Multipath I/O with orphan device reaping
+  - Cluster-aware mapping for live migration
+ .
+ It can be installed alongside jt-pve-storage-dellemc on the same node.
+ The plugin must be installed on every node of the cluster.

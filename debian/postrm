@@ -1,0 +1,23 @@
+#!/bin/bash
+set -e
+
+# This package's own directories, and only those. jt-pve-storage-dellemc
+# keeps its state in /var/lib/pve-storage-hpe on the same node, and a
+# purge here must never reach it (ADR-002). t/00-packaging.t checks this.
+STATE_DIR="/var/lib/pve-storage-hpe"
+LOCK_DIR="/var/run/pve-storage-hpe"
+
+case "$1" in
+    purge)
+        # WWID tracking state only. Nothing here touches devices or the array.
+        rm -rf "$STATE_DIR" "$LOCK_DIR"
+        ;;
+    remove|upgrade|failed-upgrade|abort-install|abort-upgrade|disappear)
+        ;;
+    *)
+        echo "postrm called with unknown argument \`$1'" >&2
+        exit 1
+        ;;
+esac
+
+exit 0
