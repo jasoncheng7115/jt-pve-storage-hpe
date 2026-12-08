@@ -1,3 +1,23 @@
+jt-pve-storage-hpe (0.2.0~beta1-1) unstable; urgency=medium
+
+  * BETA RELEASE. Not for production use.
+  * The host-side layer (Common) ported from jt-pve-storage-dellemc at
+    c39f785, under PVE::Storage::Custom::HPE::Common. Still no storage
+    plugin: the package registers no storage type and changes nothing on
+    the node.
+  * Options are hpe-*; state lives in /var/lib/pve-storage-hpe and
+    /var/run/pve-storage-hpe; nothing collides with jt-pve-storage-dellemc,
+    which t/17-coexistence.t checks against the installed package.
+  * Device gate: vendor HP or HPE AND an MSA 1060/2060/2062/2070/2072
+    product, never the vendor alone, and never a Dell array. NOT VERIFIED
+    against an MSA.
+  * Only iscsi and fc are offered as hpe-protocol; SAS is not implemented.
+    The config-backup options are not offered (the MSA's volume and
+    snapshot limits are the reason dellemc's PowerVault family turns the
+    feature off too).
+
+ -- Jason Cheng <jason@jason.tools>  Tue, 08 Dec 2026 23:59:00 +0800
+
 jt-pve-storage-hpe (0.1.0~beta1-1) unstable; urgency=medium
 
   * BETA RELEASE. Not for production use.

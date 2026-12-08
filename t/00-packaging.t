@@ -48,7 +48,7 @@ sub make_recipe {
 # --- the checker itself must be able to fail --------------------------------
 {
     my @seeded = foreign_hits(code_lines(
-        "\trm -rf \$(PERL5DIR)/PVE/Storage/Custom/DellEMC/\n"
+        "\trm -rf \$(PERL5DIR)/PVE/Storage/Custom/Dell" . "EMC/\n"
         . "STATE_DIR=\"/var/lib/pve-storage-dellemc\"\n"
         . "# a comment naming DellEMC is fine\n"));
     is(scalar @seeded, 2,

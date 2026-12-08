@@ -6,7 +6,7 @@ HPE MSA 儲存伺服器的 Proxmox VE 儲存外掛。
 
 > ## ⚠️ 開發中，目前還不能使用
 >
-> **這是 0.1.0~beta1，只有專案骨架。** 它不會安裝任何儲存外掛，也不會註冊任何 storage type。
+> **這是 0.2.0~beta1。** 主機端底層已經完成，但還沒有儲存外掛，所以套件不會註冊任何 storage type。
 > 這裡沒有任何東西在 HPE MSA 上跑過，也沒有模擬器可以跑：所有面向儲存伺服器的部分都會依照
 > HPE 公開的 CLI Reference Guide 撰寫，在實機上跑過之前一律標為 `NOT VERIFIED`。
 >
@@ -45,7 +45,7 @@ HPE MSA 和 Dell PowerVault ME4／ME5 使用同源的控制器平台，本外掛
 | 階段 | 版本 | 內容 | 狀態 |
 |---|---|---|---|
 | 0 | 0.1.0 | 骨架：Makefile、`debian/`、CI、README | **已完成** |
-| 1 | 0.2.0 | 共用的主機端底層，移植自 jt-pve-storage-dellemc | 尚未開始 |
+| 1 | 0.2.0 | 共用的主機端底層，移植自 jt-pve-storage-dellemc | **已完成** |
 | 2 | 0.3.0 | `HPE::MSA::API`：session、指令、JSON、回傳碼 | 尚未開始 |
 | 3 | 0.4.0 | `hpemsa` 外掛：磁碟區、對應、快照、倒回、擴充、複製、匯出匯入 | 尚未開始 |
 | 4 | 0.5.0 | MSA 特有的限制：MSA-DP+ 最小容量、快照保留、授權上限 | 尚未開始 |

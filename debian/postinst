@@ -308,7 +308,7 @@ case "$1" in
         # storage type, so there is nothing for PVE to load and no reason to
         # start daemons or reload PVE services on someone's node.
         if [ ! -f "$PLUGIN_FILE" ]; then
-            echo "jt-pve-storage-hpe installed: project skeleton only."
+            echo "jt-pve-storage-hpe installed: no storage plugin yet (in development)."
             echo "No storage type is registered yet; nothing on this node was changed."
             exit 0
         fi

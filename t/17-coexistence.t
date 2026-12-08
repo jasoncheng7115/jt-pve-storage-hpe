@@ -1,0 +1,130 @@
+#!/usr/bin/perl
+#
+# Coexistence with jt-pve-storage-dellemc on the same node (ADR-002).
+#
+# PVE::SectionConfig::init dies on a duplicate property name, and the failure
+# is not scoped to the offending plugin: it happens while PVE builds the
+# storage schema, so every storage on the node stops working. This project
+# was ported from dellemc by renaming, and one missed rename is exactly that
+# failure, on a node that runs both packages.
+#
+# Two layers:
+#
+#   1. Everywhere, CI included: every option this project declares starts
+#      with hpe- or msa-, and every name it writes to the node (state
+#      directories, multipath drop-in marker, password-side files, log prefix)
+#      is its own.
+#   2. Where dellemc is installed (this node): dellemc's declared option names
+#      are read out of its installed files - as TEXT, never loaded - and
+#      must not intersect ours.
+#
+# The PVE-level check, both plugins registered in one process and the schema
+# built, belongs in t/15-pve-contract.t once HPEMSAPlugin exists (Phase 3).
+#
+# This file is the one place allowed to name dellemc's files: t/11-imports.t
+# forbids it everywhere else, because elsewhere it would mean testing Dell's
+# installed code instead of ours.
+
+use strict;
+use warnings;
+
+use Test::More;
+use File::Find;
+
+use PVE::Storage::Custom::HPE::Common::Schema;
+use PVE::Storage::Custom::HPE::Common::WwidState;
+use PVE::Storage::Custom::HPE::Common::REST;
+
+my $SCHEMA = 'PVE::Storage::Custom::HPE::Common::Schema';
+
+sub slurp {
+    my ($path) = @_;
+    open(my $fh, '<', $path) or return undef;
+    local $/;
+    my $s = <$fh>;
+    close $fh;
+    return $s;
+}
+
+# --- 1. our names, everywhere ------------------------------------------------
+
+my %ours = map { $_ => 1 } keys %{ $SCHEMA->common_properties() };
+ok(scalar(keys %ours) >= 10, 'our shared options were found')
+    or diag('found ' . scalar(keys %ours));
+
+my @foreign = grep { !/^(?:hpe|msa)-[a-z0-9-]+\z/ } sort keys %ours;
+is_deeply(\@foreign, [], 'every option we declare is hpe-* or msa-*');
+
+# The options list may also name PVE's own (nodes, disable, content, shared);
+# those are not declared by us and do not collide.
+my @opt_foreign = grep { !/^(?:hpe|msa)-/ && !/^(?:nodes|disable|content|shared)\z/ }
+    sort keys %{ $SCHEMA->common_options() };
+is_deeply(\@opt_foreign, [], 'the options list names nothing else of a third party');
+
+{
+    local $ENV{PVE_HPE_STATE_DIR};
+    local $ENV{PVE_HPE_RUN_DIR};
+    my $W = 'PVE::Storage::Custom::HPE::Common::WwidState';
+    is($W->state_dir, '/var/lib/pve-storage-hpe', 'state directory is our own');
+    is($W->lock_dir,  '/var/run/pve-storage-hpe', 'runtime directory is our own');
+}
+
+{
+    my $bb = slurp('lib/PVE/Storage/Custom/HPE/Common/BlockBase.pm');
+    ok(defined $bb, 'BlockBase source was read') or BAIL_OUT('cannot read BlockBase');
+
+    like($bb, qr/MULTIPATH_CONF_MARKER\s*=>\s*'hpe-multipath-config-version: '/,
+        'the multipath drop-in marker is our own, so neither package rewrites'
+      . " the other's drop-in");
+    like($bb, qr{'/etc/pve/priv/storage/hpe-'}, 'cluster-wide host files carry our prefix');
+    unlike($bb, qr{^[^#\n]*dellemc}m, 'no executable BlockBase line names dellemc');
+
+    my $health = slurp('lib/PVE/Storage/Custom/HPE/Common/Health.pm');
+    unlike($health, qr/"dellemc:/, 'journal lines are not tagged as dellemc\'s');
+    like($health, qr/"hpe: \[/, '... they are tagged hpe:');
+}
+
+{
+    my $rest = PVE::Storage::Custom::HPE::Common::REST->new(
+        portal => '192.0.2.1', username => 'u', password => 'p');
+    like($rest->log_prefix, qr/^\[hpe\]/, 'an untyped client calls itself hpe');
+}
+
+# --- 2. against an installed dellemc ----------------------------------------
+
+my $dell_root;
+for my $dir (@INC, '/usr/share/perl5') {
+    next if ref $dir;
+    if (-d "$dir/PVE/Storage/Custom/DellEMC") { $dell_root = $dir; last }
+}
+
+SKIP: {
+    skip 'jt-pve-storage-dellemc is not installed here; layer 1 still ran', 3
+        unless $dell_root;
+
+    my @files;
+    find({ no_chdir => 1, wanted => sub { push @files, $File::Find::name if /\.pm\z/ } },
+        "$dell_root/PVE/Storage/Custom/DellEMC");
+    push @files, glob("$dell_root/PVE/Storage/Custom/Dell*Plugin.pm");
+    ok(scalar(@files) >= 5, "dellemc's installed modules were found under $dell_root");
+
+    # A property declaration: 'name' => { ... description => (title first or
+    # not). Read as text: loading them would make this test depend on
+    # dellemc's code compiling here.
+    my %theirs;
+    for my $f (@files) {
+        my $src = slurp($f) // next;
+        while ($src =~ /'([a-z][a-z0-9]*-[a-z0-9-]+)'\s*=>\s*\{\s*\n(?:\s*title\s*=>[^\n]*\n)?\s*description\s*=>/g) {
+            $theirs{$1} = 1;
+        }
+    }
+    ok(scalar(keys %theirs) >= 10, "dellemc's option declarations were parsed")
+        or diag('found ' . scalar(keys %theirs) . '; the pattern no longer matches their source');
+
+    my @clash = grep { $theirs{$_} } sort keys %ours;
+    is_deeply(\@clash, [],
+        'no option name is declared by both packages - a clash takes down every'
+      . ' storage on the node');
+}
+
+done_testing();
