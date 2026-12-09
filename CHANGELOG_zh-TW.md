@@ -5,6 +5,19 @@ English version: [CHANGELOG.md](CHANGELOG.md)
 
 版本規則：小版號逐次遞增，到 .99 才進位到次版號：0.1.0、0.1.1、……、0.1.99，然後 0.2.0。所有 0.x 版本都屬於預先發行版；1.0.0 的門檻是實機測試通過。
 
+## [0.9.0~beta1] - 2026-12-09
+
+### 新增
+- 每一份文件（中英文）與網站都加入 `hpenimble` 的說明：FIRST_RUN 的 Nimble 唯讀擷取（步驟 N0）與步驟 N1–N16；
+  TESTING 的 Nimble NOT VERIFIED 清單與 t/21–t/26 測試；TROUBLESHOOTING、NAMING_CONVENTIONS（範例由命名模組產生）、
+  ARCHITECTURE、CONFIGURATION、QUICKSTART 與 RELEASE_TESTING。
+
+### 變更
+- Nimble 儲存區的 iSCSI 啟用只讀一次群組，不再讀兩次：查詢入口時沿用同一次啟用已經讀到的設定。
+  `activate_storage` 在每台節點上大約每十秒執行一次。
+- 兩個儲存區 ID 產生同一個磁碟區名稱前置字串時的拒絕訊息，會說明各系列怎麼處理標點符號（MSA 是 `_`，Nimble 是 `.`），
+  不再只描述 MSA。
+
 ## [0.8.0~beta1] - 2026-12-09
 
 ### 新增

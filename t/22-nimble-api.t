@@ -944,6 +944,20 @@ for my $code (qw(SM_vol_has_clone SM_vol_has_online_snap SM_vol_assoc_volcoll)) 
     is_deeply([ map { $_->{portal} } @{ $api->iscsi_portals(subnet => 'd2') } ], [ '10.2.0.1:3260' ],
         'a subnet label narrows it');
 
+    # The plugin hands in the settings its ping just read (rule 19): then the
+    # group is not read again.
+    my $before = grep { m{/v1/groups/detail} } @{ $ua->sent };
+    my $held = $api->group_settings();
+    my $after_read = grep { m{/v1/groups/detail} } @{ $ua->sent };
+    is_deeply([ map { $_->{portal} } @{ $api->iscsi_portals(settings => $held) } ],
+        [ '10.1.0.1:3260', '10.2.0.1:3260', '10.3.0.1:3260', '[fd00::1]:3260' ],
+        'held settings: same portals');
+    is(scalar(grep { m{/v1/groups/detail} } @{ $ua->sent }), $after_read,
+        '... without reading the group again');
+    ok($after_read > $before, '(the counter does see a group read)');
+    ok(!eval { $api->iscsi_portals(settings => { %$held, group_target_enabled => JSON::false }); 1 },
+        'held settings without GST: still refused');
+
     $group->{group_target_enabled} = JSON::false;
     ok(!eval { $api->iscsi_portals(); 1 }, 'no group-scoped target: refused');
     like($@, qr/group_target_enabled/, '... naming the setting');

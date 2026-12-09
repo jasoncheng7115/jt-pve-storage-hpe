@@ -3973,11 +3973,12 @@ sub _check_prefix_collision {
           . " existing storage '$other' ('$mine'). Volume names are built from"
           . " it, so on one array the two storages would share every name:"
           . " each would list the other's disks, and deleting a disk from one"
-          . " would delete it from the other. The prefix folds '-', '.', '+'"
-          . " and other punctuation to '_' and, where the array's names are"
-          . " short, keeps only the first characters of the id, which is why"
-          . " two ids that look different can produce one. Choose a storage"
-          . " id whose prefix differs from '$mine'.\n";
+          . " would delete it from the other. The prefix folds the id's"
+          . " punctuation to one character ('_' on an MSA, '.' on a Nimble,"
+          . " whose names have no underscore) and, on an array whose names are"
+          . " short (the MSA), keeps only the first characters of the id,"
+          . " which is why two ids that look different can produce one."
+          . " Choose a storage id whose prefix differs from '$mine'.\n";
     }
 
     return 1;

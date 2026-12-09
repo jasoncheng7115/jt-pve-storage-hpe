@@ -4,7 +4,8 @@
 
 Every release runs this plan, in full, before it is published. Stages 1 to 4
 need no array and must pass on every release without exception. Stage 5
-needs an HPE MSA. Until one is available it is recorded as **not run** in
+needs an HPE MSA, and for the `hpenimble` type an HPE Nimble or Alletra
+5000/6000. Until one is available it is recorded as **not run** in
 the release notes, never skipped silently: what was tested and what was not
 is part of what a release says.
 
@@ -28,7 +29,7 @@ docs/RELEASE_TESTING.md.` and runs, all of which must pass:
 | `make syntax` | a module that does not compile |
 | `make unit` | every unit test, with state under `.test-state/`, never the node's own `/var/lib/pve-storage-hpe` |
 | `make unit-nopve` | the suite and the syntax check as they run without Proxmox VE, which is what CI is |
-| version consistency | `Makefile` `VERSION`, `debian/changelog` and `our $VERSION` in `HPEMSAPlugin.pm` disagreeing |
+| version consistency | `Makefile` `VERSION`, `debian/changelog` and `our $VERSION` in `HPEMSAPlugin.pm` and `HPENimblePlugin.pm` disagreeing |
 | changelogs | no entry for the version in `CHANGELOG.md` or `CHANGELOG_zh-TW.md` |
 | READMEs | either README naming an older version |
 | documentation site | `docs/index.html`'s badge, changelog entry and unit-test count disagreeing with the release |
@@ -51,9 +52,10 @@ make deb
 dpkg-deb -c ../jt-pve-storage-hpe_*_all.deb | grep perl5
 ```
 
-Expected: `PVE/Storage/Custom/HPEMSAPlugin.pm` and the `PVE/Storage/Custom/HPE/`
-tree (`Common/` and `MSA/`), and **nothing** under `Custom/DellEMC/` or named
-`Dell*Plugin.pm`.
+Expected: `PVE/Storage/Custom/HPEMSAPlugin.pm`,
+`PVE/Storage/Custom/HPENimblePlugin.pm` and the `PVE/Storage/Custom/HPE/`
+tree (`Common/`, `MSA/` and `Nimble/`), and **nothing** under
+`Custom/DellEMC/` or named `Dell*Plugin.pm`.
 
 ```bash
 dpkg-deb -I ../jt-pve-storage-hpe_*_all.deb | grep -E 'Version|Depends'
@@ -96,8 +98,8 @@ perl -e 'use PVE::Storage;
   print join(", ", grep { /hpe|dell/ } sort keys %$p), "\n";'
 ```
 
-Expected: `hpemsa`, beside the `dell*` types if jt-pve-storage-dellemc is
-installed.
+Expected: `hpemsa` and `hpenimble`, beside the `dell*` types if
+jt-pve-storage-dellemc is installed.
 
 ### 3.2 Schema validation
 
@@ -112,6 +114,13 @@ pvesm add hpemsa t2 --hpe-portal 192.0.2.1 --hpe-username u --hpe-password p \
 pvesm add hpemsa t3 --hpe-portal 192.0.2.1 --hpe-username u --hpe-password p \
     --msa-pool A --hpe-protocol sas
 # Expected: refused; the protocol enumeration is iscsi and fc only
+
+pvesm add hpenimble t4 --hpe-portal 192.0.2.2 --hpe-username u --hpe-password p
+# Expected: refused, missing value for required option 'nimble-pool'
+
+pvesm add hpenimble t5 --hpe-portal 192.0.2.2 --hpe-username u --hpe-password p \
+    --nimble-pool default --msa-pool A
+# Expected: refused; msa-pool is not an option of the hpenimble type
 ```
 
 None of these may leave an entry in `/etc/pve/storage.cfg`.
@@ -134,6 +143,26 @@ storage, with the real elapsed time. A slow storage must not starve its
 neighbours; `hpe-status-timeout` is what prevents it. (On the related
 project's node this measured 1.22 s before and 3.12 s after.)
 
+The same for the `hpenimble` type, whose client speaks NimbleOS REST on port
+5392 (the plugin's default). Nothing listens at the documentation address
+192.0.2.2, so this measures the timeout, not a refusal:
+
+```bash
+pvesm add hpenimble blackhole2 --hpe-portal 192.0.2.2 --nimble-pool default \
+    --hpe-username u --hpe-password p --hpe-status-timeout 2 \
+    --content images --disable 1
+pvesm set blackhole2 --disable 0
+time pvesm status
+journalctl -u pvestatd --since -3min | grep hpe
+pvesm remove blackhole2
+```
+
+Expected: the same as for the MSA. The other storages stay `active`,
+`pvesm status` grows by about the timeout and no more, and the journal
+carries one outage line naming `blackhole2`. Nothing reaches the group, so
+none of the group checks (Group Scoped Target, `unique_name_enabled`) is
+reached either; the activation stops at the first request.
+
 ---
 
 ## Stage 4 — Coexistence with jt-pve-storage-dellemc
@@ -148,7 +177,7 @@ code, so a missed rename damages the other package rather than this one.
 | `apt purge jt-pve-storage-hpe` | `/var/lib/pve-storage-dellemc`, `/var/run/pve-storage-dellemc` and dellemc's modules still present; `pvesm status` unchanged for dellemc's storages |
 | reinstall this package, then `apt purge jt-pve-storage-dellemc` | `/var/lib/pve-storage-hpe`, `/var/run/pve-storage-hpe` and this package's modules still present |
 | reinstall dellemc afterwards | both packages installed, `pvesm status` as it was at the start of stage 3 |
-| `/etc/multipath/conf.d/` | this plugin writes `hpemsa.conf` only, never a `pve-*.conf` (Proxmox VE 9.3's) or dellemc's file |
+| `/etc/multipath/conf.d/` | this package writes `hpemsa.conf` and `hpenimble.conf` only (each when a storage of that type is active), never a `pve-*.conf` (Proxmox VE 9.3's) or dellemc's file |
 
 `t/00-packaging.t` checks the uninstall and purge paths statically on every
 run. This stage checks them on the node, because a static test cannot see
@@ -170,9 +199,10 @@ and has not had that reading is not ready.
 
 ## Stage 5 — On hardware
 
-Only meaningful with a real MSA. **No MSA has been available to this
-project; this stage has never run.** Record it as *not run* in the release
-notes until it has.
+Only meaningful with a real array. **No MSA and no Nimble or Alletra
+5000/6000 has been available to this project; this stage has never run, for
+either type.** Record it as *not run*, per type, in the release notes until
+it has.
 
 The full matrix is in [TESTING.md](TESTING.md); the first time an MSA is
 available, run it in full, then [FIRST_RUN.md](FIRST_RUN.md). For a later
@@ -204,7 +234,29 @@ release that only changes shared code, the subset below.
 | 15 | `sg_inq` on an MSA device; `/lib/udev/scsi_id -g -u` against the volume's `wwn` | the vendor/product strings and the WWID rule recorded in TESTING.md |
 | 16 | `show sessions` (standard role) before and after a day of polling | the session count does not grow |
 
-### 5.3 Soak, before 1.0.0 only
+### 5.3 Nimble-specific
+
+**Not run: no Nimble or Alletra 5000/6000 has been available.** The
+`hpenimble` type has never met an array, so its first run is the whole of
+[FIRST_RUN.md's Nimble part](FIRST_RUN.md#hpe-nimble--alletra-50006000),
+starting with its read-only capture, rather than a subset. Its stages follow
+the questions of spec chapter 13.9 in order of risk: the LUN a group-scoped
+iSCSI mapping gets, whether the connection count reaches 0 after an unmap,
+the WWID rule, what a restore does to newer snapshots, and the rest. Until
+that has run, rows 1 to 9 above say nothing about `hpenimble`.
+
+After a first run, a later release that changes `HPENimblePlugin.pm` or
+`HPE/Nimble/` repeats rows 1 to 9 on a Nimble, plus:
+
+| # | Test | Pass criteria |
+|---|---|---|
+| N1 | Delete a disk whose VM is stopped | deleted without `force`; the task log shows no refusal over connections |
+| N2 | Roll back a disk | restored, the volume online again, and the guest starts on its device |
+| N3 | Linked clone from a template | the clone carries none of the template's access control records; the journal has no `inherit_acl` warning |
+| N4 | Snapshot on a group with `autoclean_unmanaged_snapshots_enabled` | the snapshot carries `expiry_after` 0, or the journal carries the warning |
+| N5 | Management sessions (`GET /v1/tokens`) before and after a day of polling | the count does not grow |
+
+### 5.4 Soak, before 1.0.0 only
 
 - 72 hours of `pvestatd` polling with no false `inactive` and no error
   accumulating in the journal
@@ -223,9 +275,10 @@ run.
 #    before the minor number moves. Every 0.x is a prerelease.
 #    Debian version 0.5.1~beta1; git tag v0.5.1-beta1 ('~' is not legal in a tag).
 #    In step:
-#      Makefile                                VERSION
-#      debian/changelog                        a new entry at the top
-#      lib/PVE/Storage/Custom/HPEMSAPlugin.pm  our $VERSION
+#      Makefile                                   VERSION
+#      debian/changelog                           a new entry at the top
+#      lib/PVE/Storage/Custom/HPEMSAPlugin.pm     our $VERSION
+#      lib/PVE/Storage/Custom/HPENimblePlugin.pm  our $VERSION
 #    and by hand:
 #      README.md, README_zh-TW.md
 #      CHANGELOG.md, CHANGELOG_zh-TW.md

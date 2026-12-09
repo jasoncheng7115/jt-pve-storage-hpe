@@ -1867,12 +1867,17 @@ sub _subnet_is_data {
 # carry iSCSI, optionally one subnet label (opts subnet; cinder's
 # nimble_subnet_label). The discovery IP is not used: with automatic
 # connection method on, a connection to it is redirected (13.9 question 16).
+#
+# opts settings: group_settings() the caller already holds. activate_storage
+# runs every ~10s on every node (rule 19) and its ping has just read the
+# group; reading it again here was one GET per poll per node for nothing.
 sub iscsi_portals {
     my ($self, %opts) = @_;
 
     my $label = delete $opts{subnet};
+    my $held  = delete $opts{settings};
 
-    my $s = $self->group_settings(%opts);
+    my $s = ref($held) eq 'HASH' ? $held : $self->group_settings(%opts);
     die $self->_msg("the group does not have the group-scoped iSCSI target"
         . " enabled (group_target_enabled). This plugin supports only that"
         . " mode; enabling it is a group-wide decision for the array's"

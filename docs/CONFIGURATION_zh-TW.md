@@ -2,9 +2,10 @@
 
 English: [CONFIGURATION.md](CONFIGURATION.md)
 
-> **Beta 版，從未在 HPE MSA 上執行過。** 下列每個選項都確實存在，也由測試套件檢查，
-> 但凡是與儲存伺服器溝通的部分，都是依據 HPE 的 MSA 2070/2072 CLI Reference Guide
-> 寫成，在實機上跑過之前一律是 **NOT VERIFIED**。清單請見 [TESTING_zh-TW.md](TESTING_zh-TW.md)。
+> **Beta 版，從未在 HPE MSA 或 Nimble／Alletra 5000/6000 上執行過。** 下列每個選項都確實存在，
+> 也由測試套件檢查，但凡是與儲存伺服器溝通的部分，都是依據 HPE 的文件寫成（MSA 2070/2072
+> CLI Reference Guide；NimbleOS REST API Reference、HPE 的 SDK 與 OpenStack Cinder 驅動），
+> 在實機上跑過之前一律是 **NOT VERIFIED**。清單請見 [TESTING_zh-TW.md](TESTING_zh-TW.md)。
 
 HPE MSA 的儲存區類型是 `hpemsa`；HPE Nimble／Alletra 5000/6000 是 `hpenimble`，
 說明在下方獨立的章節。MSA 的選項有兩種前置字串：
@@ -18,7 +19,12 @@ PVE 會把節點上每個外掛的選項登記在同一份 schema 裡，同一�
 
 ## 開始之前：儲存區 ID
 
-**儲存區 ID 請控制在 6 個字元以內。** 本外掛在儲存伺服器上建立的每一個名稱都在
+本節講的是 `hpemsa`。在 `hpenimble` 上，儲存區 ID 不會被截短：NimbleOS 的名稱可以有
+215 個字元，ID 最多有 64 個字元會進入儲存伺服器。其中的標點（`-`、`_`、`.`）在那裡會變成
+`.`，所以對群組而言 `nim-a`、`nim_a` 與 `nim.a` 是同一個儲存區，第二個在新增時就會被拒絕。
+見 [NAMING_CONVENTIONS_zh-TW.md](NAMING_CONVENTIONS_zh-TW.md)。
+
+**在 MSA 上，儲存區 ID 請控制在 6 個字元以內。** 本外掛在儲存伺服器上建立的每一個名稱都在
 24 bytes 以內，這是 MSA 2070 對快照名稱的上限，而連結複製是以快照的形式建立的。因此
 儲存區 ID 只有前 6 個字元會進入磁碟區名稱：名為 `msa1234` 的儲存區會建立
 `pve-msa123-100-d0`。較長的 ID 仍然可以用，但儲存伺服器上看到的是截短後的那一個。
@@ -31,13 +37,13 @@ PVE 會把節點上每個外掛的選項登記在同一份 schema 裡，同一�
 
 | 選項 | 型別 | 必填 | 預設 | 說明 |
 |---|---|---|---|---|
-| `hpe-portal` | string | **是，且不可變更** | — | 管理位址，可用逗號分隔多個：`192.0.2.10,192.0.2.11`。位址可以帶連接埠（`192.0.2.10:8443`）。MSA 沒有浮動的管理位址，所以請**兩個控制器都列入**，詳見下方〈管理位址〉。儲存區建立後不能修改 |
-| `hpe-username` | string | **是** | — | 儲存伺服器管理 API 的帳號。需要 `standard` 或更高的角色，詳見下方〈專用帳號〉 |
+| `hpe-portal` | string | **是，且不可變更** | — | 管理位址，可用逗號分隔多個：`192.0.2.10,192.0.2.11`。位址可以帶連接埠（`192.0.2.10:8443`）。MSA 沒有浮動的管理位址，所以請**兩個控制器都列入**，詳見下方〈管理位址〉。Nimble／Alletra 5000/6000 群組只有一個浮動的群組管理位址：填那一個；它的 REST 連接埠 5392 是 `hpenimble` 的預設值。儲存區建立後不能修改 |
+| `hpe-username` | string | **是** | — | 儲存伺服器管理 API 的帳號。在 MSA 上需要 `standard` 或更高的角色，詳見下方〈專用帳號〉。在 Nimble 上，外掛需要的最小角色 NOT VERIFIED |
 | `hpe-password` | string | **是** | — | 該帳號的密碼。不會寫進 `storage.cfg`，詳見下方〈密碼〉 |
 | `hpe-ssl-verify` | boolean | 否 | `0` | 是否驗證儲存伺服器的 TLS 憑證。設為 `0` 時連線仍然加密，只是不檢查憑證。等儲存伺服器裝上本節點信任的憑證後，再設為 `1` |
-| `hpe-protocol` | `iscsi` \| `fc` | 否 | `iscsi` | 資料路徑：Fibre Channel 或 iSCSI。**SAS 沒有實作**：以 SAS 連接的 MSA 無法用本外掛設定 |
-| `hpe-host-mode` | `per-node` \| `shared` | 否 | `per-node` | 每個 PVE 節點一個 host 物件，或整個叢集共用一個 host 物件。詳見下方〈Host 模式〉 |
-| `hpe-cluster-name` | string | 否 | 叢集名稱 | host 物件名稱 `pve-<叢集>-<節點>` 的中間部分。未設定時，`pvesm add` 會從 `/etc/pve/corosync.conf` 讀出 Proxmox 叢集的名稱，寫進儲存區設定；不在叢集中的節點則用 `pve`。請在建立儲存區時就決定 |
+| `hpe-protocol` | `iscsi` \| `fc` | 否 | `iscsi` | 資料路徑：Fibre Channel 或 iSCSI。**SAS 沒有實作**：以 SAS 連接的 MSA 無法用本外掛設定。在 Nimble 上，iSCSI 需要群組的 Group Scoped Target |
+| `hpe-host-mode` | `per-node` \| `shared` | 否 | `per-node` | 每個 PVE 節點一個 host 物件（在 Nimble 上是一個 initiator group），或整個叢集共用一個。詳見下方〈Host 模式〉 |
+| `hpe-cluster-name` | string | 否 | 叢集名稱 | host 物件或 initiator group 名稱 `pve-<叢集>-<節點>` 的中間部分。未設定時，`pvesm add` 會從 `/etc/pve/corosync.conf` 讀出 Proxmox 叢集的名稱，寫進儲存區設定；不在叢集中的節點則用 `pve`。請在建立儲存區時就決定 |
 | `hpe-name-prefix` | string | 否 | `pve` | 這個儲存區建立的每一個磁碟區名稱的開頭。只有在兩個 Proxmox **叢集**共用同一台儲存伺服器時才需要。2 到 16 個小寫字母與數字，以字母開頭。只能在 `pvesm add` 時設定，詳見下方〈兩個叢集共用一台儲存伺服器〉 |
 | `hpe-device-timeout` | 10–300 | 否 | `60` | 磁碟區完成對應之後，等待它的區塊裝置在節點上出現的秒數 |
 | `hpe-portal-probe-timeout` | 0–30 | 否 | `2` | 僅限 iSCSI。在探索與登入之前，對每個 iSCSI portal 做 TCP 預檢的秒數。儲存伺服器會公布每一個資料連接埠，而一台節點常常只接了其中幾個；每個連不到的 portal 原本要花 30 秒探索加 60 秒登入。`0` 表示停用預檢 |
@@ -64,14 +70,22 @@ PVE 會把節點上每個外掛的選項登記在同一份 schema 裡，同一�
 
 第二種儲存區類型 `hpenimble` 用於 HPE Nimble Storage 與 HPE Alletra 5000/6000 群組。
 它使用上面的共用 `hpe-` 選項，其中 `hpe-portal` 填群組**唯一的浮動管理位址**
-（預設連接埠 5392），另外有下列自己的選項：
+（REST 走連接埠 5392，這是預設值），另外有下列自己的選項：
 
 | 選項 | 型別 | 必填 | 預設 | 說明 |
 |---|---|---|---|---|
 | `nimble-pool` | string | **是，且不可變更** | — | 新磁碟區建立在哪個 pool。雖然每個群組都有一個叫 `default` 的 pool，仍然必填：默默使用 `default` 的儲存區，會回報並填滿一個沒有人選過的 pool。`pvesm status` 回報的是這個 pool 的容量 |
-| `nimble-folder` | string | 否，不可變更 | — | 每個磁碟區都建立在這個資料夾中。資料夾必須已經存在於 **`nimble-pool` 之中**；本外掛從不建立或修改它 |
-| `nimble-perfpolicy` | string | 否 | 儲存伺服器的預設值 | 新磁碟區的效能原則，以名稱指定。它決定區塊大小，之後無法變更 |
-| `nimble-subnet` | string | 否 | 所有 iSCSI 資料子網路 | 僅限 iSCSI：只登入標籤為此值之子網路的資料位址 |
+| `nimble-folder` | string | 否，不可變更 | — | 每個磁碟區都建立在這個資料夾中。資料夾必須已經存在於 **`nimble-pool` 之中**（資料夾名稱只在同一個 pool 內唯一）；本外掛從不建立或修改它 |
+| `nimble-perfpolicy` | string | 否 | 儲存伺服器的預設值 | 新磁碟區的效能原則，以名稱指定。它決定區塊大小，之後無法變更。只影響設定之後建立的磁碟區 |
+| `nimble-subnet` | string | 否 | 所有 iSCSI 資料子網路 | 僅限 iSCSI：只登入標籤為此值之子網路的資料位址。`hpe-protocol fc` 時忽略 |
+
+**建立時就固定的：**`hpe-portal`、`nimble-pool` 與 `nimble-folder` 不能用 `pvesm set`
+修改，`hpe-name-prefix` 只能在 `pvesm add` 時設定。pool 與資料夾就是這個儲存區的磁碟區
+所在的地方：搬動任何一個，都會讓既有的每一個磁碟區屬於一個儲存區設定不再描述的地方。
+`hpe-protocol`、`hpe-host-mode` 與 `hpe-cluster-name` 也請在建立時就決定：它們決定
+initiator group 的名稱與通訊協定，而一個 initiator group 只屬於一種通訊協定。
+
+iSCSI，透過 Group Scoped Target：
 
 ```bash
 pvesm add hpenimble nimble1 \
@@ -82,32 +96,82 @@ pvesm add hpenimble nimble1 \
     --content images,rootdir
 ```
 
-本外掛對群組的要求，不符合時拒絕使用（本外掛從不修改群組設定）：
+在名為 `mycluster` 的叢集上，這會在 `/etc/pve/storage.cfg` 留下：
+
+```
+hpenimble: nimble1
+    hpe-portal 192.0.2.50
+    hpe-username pveplugin
+    hpe-protocol iscsi
+    hpe-cluster-name mycluster
+    nimble-pool default
+    content images,rootdir
+```
+
+Fibre Channel，放在名為 `pool2` 之 pool 的一個資料夾中，指定效能原則，並限定三台節點：
+
+```
+hpenimble: nimfc
+    hpe-portal 192.0.2.50
+    hpe-username pveplugin
+    hpe-protocol fc
+    hpe-cluster-name mycluster
+    nimble-pool pool2
+    nimble-folder pve
+    nimble-perfpolicy pve-vms
+    nodes node1,node2,node3
+    content images
+```
+
+`pve-vms` 代表群組上已經存在的一個效能原則；外掛從不建立效能原則，並以名稱完全比對。
+
+### 本外掛對群組的要求
+
+不符合時拒絕使用，而且本外掛從不修改群組設定：每一項都是群組層級的設定，也會影響群組的
+其他每一台主機，所以那是儲存伺服器管理者的決定。
 
 - **iSCSI 只支援 Group Scoped Target。** `group_target_enabled` 必須開啟，
-  而且群組必須回報 `group_target_name`。新磁碟區以 `iscsi_target_scope group`
-  建立，以 volume scoped target 匯出的磁碟區一律不對應。Fibre Channel 沒有這個條件。
+  而且群組必須回報 `group_target_name`。外掛在作用中網路設定的每一個資料位址上
+  （承載 iSCSI 的子網路，或只限 `nimble-subnet` 指定的那一個）登入這個 target 一次，
+  本專案的主機端層對每個系列都是這樣運作的。Volume Scoped Target 每個磁碟區都要登入一次，
+  不支援。新磁碟區以 `iscsi_target_scope group` 建立，以 volume scoped target 匯出的
+  磁碟區一律不對應。Fibre Channel 沒有這個條件。
 - **`unique_name_enabled` 必須關閉。** 開啟時群組會改寫新磁碟區的名稱，
   而本外掛是以自己取的名稱找到每一個磁碟區。
+- **通訊協定必須啟用。** 群組對這個儲存區的 `hpe-protocol` 回報 `iscsi_enabled` 或
+  `fc_enabled` 為 false 時拒絕。
+- **節點上不要安裝 Nimble Linux Toolkit。** 它會自己管理 iSCSI session 與 multipath 設定；
+  HPE 的 CSI 驅動文件說它不相容。
 
-因為 NimbleOS 的要求，與 MSA 不同的地方：
+### 與 MSA 不同的地方
+
+因為 NimbleOS 的要求：
 
 - **Initiator group。** 每個節點是一個名為 `pve-<叢集>-<節點>` 的 initiator
   group（`hpe-host-mode shared` 時則是一個 `pve-<叢集>-shared`），通訊協定依
   `hpe-protocol`。不是本外掛建立的 initiator group 一律不修改。如果本節點的
   initiator 已經在某個 group 裡，只有在 `per-node` 模式、該 group 恰好只含本節點
   的 initiator、而且通訊協定相同時才會使用它；其他情況一律拒絕，並指出是哪個 group。
+- **對應**就是存取控制紀錄，一律指向 initiator group，一律 `apply_to volume`；
+  LUN 由群組挑選。不帶 initiator group 的紀錄會把磁碟區開放給每一個 initiator，
+  所以請求的組法讓它不可能在沒有 initiator group 的情況下送出。
 - **刪除與倒回** 都要先讓磁碟區離線，這是 NimbleOS 的要求，而有 initiator
   連線時它會拒絕離線。本外掛先移除每一個對應，最多等 30 秒讓儲存伺服器的
   `num_connections` 變成 0，再**不帶 `force`** 將它離線。儲存伺服器沒有回報
   連線數時，該作業一律拒絕。刪除或還原被拒絕時，磁碟區會重新上線，
-  訊息中會說明它目前的狀態。
+  訊息中會說明它目前的狀態。倒回之後，磁碟區在客體下次啟動時重新對應。
 - **有非本外掛建立之快照的磁碟區不刪除。** NimbleOS 會把那些快照一起刪掉。
 - **複製**只從快照建立（連結複製用的是範本標記）。NimbleOS 的複製會繼承來源的
-  對應；本外掛要求不繼承，並在使用複製前移除它身上所有的對應。
-- **快照**以 `expiry_after 0`（永不過期）建立，因此開啟
+  對應；本外掛要求不繼承、移除它身上所有的對應，再重新讀一次清單。仍然帶有對應的
+  複製會被刪掉，而不是拿來使用。
+- **快照**以離線狀態、`expiry_after 0`（永不過期）建立，因此開啟
   `autoclean_unmanaged_snapshots_enabled` 的群組不會刪除 PVE 的快照。
-  拒絕此欄位的韌體會記錄一次警告。
+  拒絕此欄位的韌體會記錄一次警告，並寫出群組的自動清除設定。
+- **大小**以整數 MiB 送出、無條件進位，而且送的是新的總大小。NimbleOS 沒有記載
+  最小的磁碟區，外掛也不套用任何下限。
+- **有快照的磁碟區不能改名**：快照的名稱帶著所屬磁碟區的名稱。
+- **沒有磁碟區總數的警告。** NimbleOS 沒有公布磁碟區或快照的上限；因為上限而被拒絕時
+  （`SM_too_many`、`SM_limit_snap_*`），會依錯誤碼說明。
 
 ## PVE 標準選項
 
@@ -159,7 +223,8 @@ hpemsa: msa2
 ```
 
 iSCSI 的資料位址沒有對應的選項。外掛會從儲存伺服器的連接埠清單讀出它們，並登入本節點
-連得到的每一個。
+連得到的每一個。在 Nimble 上，外掛從群組的網路設定讀出它們，`nimble-subnet` 可以把範圍
+縮小到一個子網路；`hpenimble` 的範例在上面那一節。
 
 ## 密碼
 
@@ -176,10 +241,14 @@ pvesm set msa1 --hpe-password '<新密碼>'
 沒有提到密碼的更新不會動到那個檔案。若有人手動把密碼寫進 `storage.cfg`，下一次執行
 `pvesm set --hpe-password` 時密碼就會搬過去，`storage.cfg` 裡的明文也會在那時移除。
 
-外掛先用 HPE 文件記載的 SHA-256 方式登入；儲存伺服器拒絕時，再改用 HTTP Basic 認證，
-這是 HPE 為 LDAP 帳號指定的方式。
+在 MSA 上，外掛先用 HPE 文件記載的 SHA-256 方式登入；儲存伺服器拒絕時，再改用 HTTP Basic
+認證，這是 HPE 為 LDAP 帳號指定的方式。在 Nimble 上，外掛透過 HTTPS 把帳號與密碼放在
+`POST /v1/tokens` 的本體中送出，並用 `DELETE /v1/tokens/<id>` 歸還每一個 session。
 
 ## 管理位址：兩個控制器都要列
+
+本節講的是 MSA。Nimble／Alletra 5000/6000 群組只有一個浮動管理位址，控制器切換時它會
+跟著群組走；填那一個就好。
 
 MSA 的**每個控制器**（A 與 B）各有一個管理位址，沒有任何位址會在控制器故障時移到存活的
 那一邊。因此 `hpe-portal` 要把兩個都填上，以逗號分隔。正在使用的位址不再回應時，外掛會換到
@@ -195,6 +264,9 @@ MSA 的**每個控制器**（A 與 B）各有一個管理位址，沒有任何�
 在儲存伺服器上執行 `show network-parameters`，可以看到兩個控制器的位址。
 
 ## 儲存伺服器上的名稱
+
+MSA 上的名稱如下（`hpenimble` 的名稱帶著完整的儲存區 ID 與完整的快照名稱，見
+[NAMING_CONVENTIONS_zh-TW.md](NAMING_CONVENTIONS_zh-TW.md)）：
 
 | 物件 | 名稱 | 範例 |
 |---|---|---|
@@ -266,6 +338,9 @@ HPE 沒有說明儲存伺服器對太小的磁碟區是拒絕，還是自行拉�
 每個大小在送出前都會**無條件進位**到 4 MiB 粒度：儲存伺服器是無條件捨去的，那會讓磁碟
 比 PVE 要求的還小。
 
+這些都不適用於 `hpenimble`：NimbleOS 的大小是整數 MiB（無條件進位），沒有記載任何下限，
+外掛也不套用。單位到底是 MiB 還是 MB、群組是否其實有下限，都是 NOT VERIFIED。
+
 ## 快照
 
 **保留優先權。** 當 pool 的快照空間用完、而它的限制原則是 `delete` 時，儲存伺服器會依保留
@@ -278,9 +353,19 @@ HPE 沒有說明儲存伺服器對太小的磁碟區是拒絕，還是自行拉�
 會詢問儲存伺服器（`show license`），只有儲存伺服器自己的數字顯示已達上限，錯誤訊息才會
 提到授權。NOT VERIFIED。
 
-**倒回**只能回到最新的快照，除非開啟 `hpe-rollback-any-snapshot`；請見選項表。
+**倒回**只能回到最新的快照，除非開啟 `hpe-rollback-any-snapshot`；請見選項表。Nimble
+也一樣：HPE 同樣沒有記載還原會對較新的快照做什麼。
+
+**在 Nimble 上**，保留優先權與授權都不適用。適用的是群組的
+`autoclean_unmanaged_snapshots_enabled`：開啟時，群組會在 `group_snapshot_ttl` 之後
+刪除未受管的快照，而每一個 PVE 快照都是未受管的。外掛建立每一個快照時都帶
+`expiry_after 0`，永不過期。如果群組拒絕這個欄位，快照會在不帶它的情況下建立，並有一則
+警告說明；那時請在群組上關閉自動清除。NOT VERIFIED。
 
 ## 磁碟區總數上限
+
+這是 MSA 的限制。NimbleOS 沒有公布這樣的數字，所以 `hpenimble` 不會事先警告，只在被拒絕時
+依錯誤碼說明。
 
 一台 MSA 最多只能有 1024 個磁碟區。每顆 VM 磁碟、範本標記、連結複製都算一個，快照是否
 也算在內則 NOT VERIFIED。外掛把 `pvesm status` 原本就會讀取的各 pool 磁碟區數量加總，
@@ -304,6 +389,13 @@ HPE 沒有說明儲存伺服器對太小的磁碟區是拒絕，還是自行拉�
 請在建立儲存區時就決定模式與 `hpe-cluster-name`。兩者都是 host 物件名稱的一部分，而一個
 initiator 只能屬於一個 host 物件：變更之後，外掛會用新的名稱尋找 host 物件，而只要
 initiator 還在舊的物件裡，儲存伺服器就會拒絕建立新的。
+
+在 Nimble 上，同樣的兩種模式建立的是 initiator group：每台節點一個
+`pve-<叢集>-<節點>`，或一個 `pve-<叢集>-shared`，各自只放一種通訊協定的 initiator。
+外掛建立自己的 initiator group，並把本節點的 initiator 加進去；它從不移除成員。不是它建立的
+initiator group 一律不修改，只有在 `per-node` 模式、該 group 恰好只含本節點的 initiator、
+通訊協定也和這個儲存區相同時才會使用。在 `shared` 模式下，已經在另一個 group 裡的 initiator
+會被拒絕，因為它無法再加進叢集的 group。
 
 ### 儲存伺服器上原本就有的 host 物件
 
@@ -346,6 +438,11 @@ PVE 大約每十秒輪詢一次所有儲存區，而且是**一個接一個**進
 間隔只限制「找出經由其他途徑對應進來的磁碟區」的那一輪週期性掃描。
 
 ## 專用帳號
+
+在 Nimble 上，也請替外掛準備一個專用帳號，以便分辨它的 session：每一個都帶著應用程式名稱
+`jt-pve-storage-hpe`（`GET /v1/tokens`）。NimbleOS 的角色，以及外掛需要的最小角色，都是
+NOT VERIFIED；角色不允許的請求會得到 401，外掛在重新登入一次之後，會把它回報為角色的問題，
+而不是 session 過期。本節其餘內容是關於 MSA 的。
 
 `hpe-username` 需要 `standard` 或更高的角色。HPE 的手冊把 `standard` 列為 `create volume`、
 `create host` 與 `map volume` 的最低角色；`monitor` 只能讀取。用 `monitor` 帳號，儲存區

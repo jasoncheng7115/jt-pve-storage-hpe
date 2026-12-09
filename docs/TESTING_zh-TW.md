@@ -2,15 +2,24 @@
 
 English：[TESTING.md](TESTING.md)
 
-**這個外掛沒有在任何一台 HPE MSA 上執行過。**MSA 沒有模擬器（HPE 社群的官方答覆，2021 年），本專案也還沒有可用的 MSA。外掛送給儲存伺服器的每個指令、從回應中讀取的每個欄位，都是依照 HPE 的文件寫的：
+**這個外掛沒有在任何一台 HPE MSA 上執行過，也沒有在任何一台 HPE Nimble 或 Alletra 5000/6000 上執行過**。MSA 沒有模擬器（HPE 社群的官方答覆，2021 年），也沒有本專案能用的 NimbleOS 模擬器，本專案也還沒有可用的這兩種儲存伺服器。外掛送給儲存伺服器的每個指令、從回應中讀取的每個欄位，都是依照 HPE 的文件寫的。MSA（`hpemsa`）：
 
 - *HPE MSA 2070/2072 CLI Reference Guide*，ED4，2026 年 9 月
 - *HPE MSA 1060/2060/2062 CLI Reference Guide*，ED5，2023 年 9 月
 - *HPE MSA 2070/2072 Storage Management Guide*，ED1
 
-下面的每個指令與欄位名稱，在真正的 MSA 回應之前都是 **NOT VERIFIED**；要等到答案連同機型與韌體版本一起記錄在這份文件裡，才會從這裡移除。
+HPE Nimble Storage 與 HPE Alletra 5000/6000（`hpenimble`，0.8.0 起）：
 
-這份文件就是「尚未驗證事項」的登記簿。如果您手上有 MSA，即使只有唯讀帳號，照下面「第一位測試者可以怎麼幫忙」一節去做，就是對本專案最有幫助的事。
+- HPE 的 *NimbleOS REST API Reference*（3.1.0.0、4.4.0.0 與 5.2.1.0 版的線上頁面）
+- HPE 自己的程式碼：Python 與 Go SDK（物件文件由 REST schema 產生，測試是對真正的儲存伺服器寫的）、Ansible 模組、`common-host-libs`
+- OpenStack Cinder 的 Nimble 驅動，作者多半是 Nimble 自己的工程師
+- multipath-tools 內建的裝置表
+
+開發規格第 13 章列出程式用到的每一項 NimbleOS 事實的來源，13.9 則列出只有實機能回答的問題。
+
+下面的每個指令與欄位名稱，在真正的儲存伺服器回應之前都是 **NOT VERIFIED**；要等到答案連同機型與韌體版本一起記錄在這份文件裡，才會從這裡移除。
+
+這份文件就是「尚未驗證事項」的登記簿，每個系列一份。如果您手上有 MSA，即使只有唯讀帳號，照下面「第一位測試者可以怎麼幫忙」一節去做，就是對本專案最有幫助的事。如果是 Nimble 或 Alletra 5000/6000，那就是 [FIRST_RUN_zh-TW.md](FIRST_RUN_zh-TW.md) 中 Nimble 部分的步驟 N0。
 
 ---
 
@@ -42,6 +51,15 @@ HPE MSA 與 Dell PowerVault ME4／ME5 使用同一系列的控制器韌體，以
 
 本專案中唯一的真實儲存伺服器回應，是 `t/fixtures/me4024/` 裡的三份 ME4024 回應。`t/fixtures/msa/` 還不存在：它在等第一份真正的 MSA 輸出。
 
+**Nimble 系列沒有這樣的系譜可以依靠。**它的用戶端參考的是相關專案的 PowerStore 系列（JSON REST、以 ID 操作物件、非同步 job），但 NimbleOS 這條產品線的儲存伺服器，從來沒有執行過這兩個專案的任何程式。所以它的證據等級比較弱，它的登記簿會寫明每一項假設依據的是哪一種：
+
+| 等級 | 意義 | 例子 |
+|---|---|---|
+| HPE 的 REST 參考文件上讀到 | HPE NimbleOS REST API Reference 的某個線上頁面有記載 | 磁碟區必須離線才能刪除；複製會繼承來源的存取控制紀錄 |
+| HPE 的程式碼 | HPE 的 SDK、Ansible 模組或主機端函式庫這樣做，或 HPE 的 SDK 測試（對真正的儲存伺服器執行）這樣預期 | WWID 是 `2`＋序號；倒回線上的磁碟區會失敗 |
+| Cinder | OpenStack 驅動這樣做 | 先建立 initiator group，再逐一加入 initiator |
+| 在 NimbleOS 儲存伺服器上觀察到 | — | **目前沒有** |
+
 ---
 
 ## 不需要實機就能跑的部分
@@ -53,30 +71,36 @@ make unit-nopve      # 在沒有 Proxmox VE 的機器上，照 CI 的方式跑
 make release-check   # 以上全部，再加上版本一致性檢查
 ```
 
-在 Proxmox VE 節點上，`make unit` 大約執行 7,200 個測試（0.8.0 是 7,208 個；執行結果會印出確切數字，`make release-check` 會拿文件網站上的數字和它比對）。沒有一個需要儲存伺服器或裝置。會載入 `PVE::Storage::Plugin` 的測試，在沒有 Proxmox VE 的機器上會自行跳過；`make unit-nopve` 就是照這種方式跑，和 CI 相同。
+在 Proxmox VE 節點上，`make unit` 大約執行 7,200 個測試（0.9.0 是 7,213 個；執行結果會印出確切數字，`make release-check` 會拿文件網站上的數字和它比對）。沒有一個需要儲存伺服器或裝置。會載入 `PVE::Storage::Plugin` 的測試，在沒有 Proxmox VE 的機器上會自行跳過；`make unit-nopve` 就是照這種方式跑，和 CI 相同。
 
 | 檔案 | 保護的是什麼 |
 |---|---|
 | `t/00-packaging.t` | `debian/postrm` 與 `make uninstall` 絕不會碰到 jt-pve-storage-dellemc 的檔案或狀態目錄 |
 | `t/01-naming.t` | 名稱的往返轉換與擁有權閘門 |
 | `t/02-rest.t` | 傳輸層的重試策略、session、嚴格的登出，以及會改變狀態的指令只送一次 |
-| `t/03-multipath.t` | 不碰核心的 multipath 輔助函式；廠商閘門要求 vendor **與** product 都符合 |
+| `t/03-multipath.t` | 不碰核心的 multipath 輔助函式；廠商閘門要求 vendor **與** product 都符合，而且來自同一個系列（MSA 的 vendor 配上 Nimble 的 product，不屬於任何一方） |
 | `t/04-fc.t`、`t/05-state.t` | WWPN 處理；WWID 追蹤與健康狀態，寫在暫存目錄 |
 | `t/06-blockbase.t` | 操作順序：先解除對應再刪除，以及對應失敗之後的清理（刪除前先清掉快照，由 `t/10` 與 `t/19` 測試） |
 | `t/09-msa-api.t` | MSA 用戶端送出的每個請求的結構，對一個假的 user agent |
 | `t/10-msa-plugin.t` | 外掛，一次一個方法 |
 | `t/11-imports.t` | Perl 不會替您檢查的原始碼規則、中文文件的全形標點，以及沒有任何測試載入已安裝的 dellemc 模組 |
-| `t/12-adverse.t` | 一個故意出錯的真實 HTTP 伺服器：接受連線卻不回應、回應到一半中斷、回應 200 卻是 HTML。每種情況都要快速失敗、指出是哪個儲存區、絕不卡住 |
+| `t/12-adverse.t` | 一個故意出錯的真實 HTTP 伺服器：接受連線卻不回應、回應到一半中斷、回應 200 卻是 HTML。每種情況都要快速失敗、指出是哪個儲存區、絕不卡住。兩個系列的用戶端各有一節 |
 | `t/13-hostile.t` | 損壞的狀態檔、不屬於這個儲存區的物件、帶有路徑穿越或 shell 特殊字元的 storage id、十六路同時配置 |
 | `t/14-parsing.t` | 每個剖析器遇到缺少、改名、型別錯誤的欄位。欄位名稱錯了必須安全地失敗，而不是照著做 |
-| `t/15-pve-contract.t` | 讀取已安裝的 `PVE::Storage::Plugin`，而不是憑記憶；把本外掛和每個已安裝的第三方外掛一起註冊 |
-| `t/16-docs.t` | 文件與程式的落差，包括下面的欄位表 |
+| `t/15-pve-contract.t` | 讀取已安裝的 `PVE::Storage::Plugin`，而不是憑記憶；把兩個外掛和每個已安裝的第三方外掛一起註冊 |
+| `t/16-docs.t` | 文件與程式的落差，包括下面兩張欄位表 |
 | `t/17-coexistence.t` | 不得與 jt-pve-storage-dellemc 衝突的選項名稱、狀態目錄與節點路徑 |
 | `t/18-fake-msa.t` | 真正的用戶端透過 HTTPS 對假 MSA 執行，並證明假 MSA **會拒絕**這個系列以前犯過的錯 |
 | `t/19-msa-lifecycle.t` | 一台 VM 的完整生命週期：建立、對應、快照、倒回、範本、連結複製、擴充、刪除，對假 MSA 執行 |
 | `t/20-msa-limits.t` | MSA 自己的限制：MSA-DP+ 最小容量、快照授權、1024 個磁碟區、快照保留、24 bytes 的名稱 |
+| `t/21-nimble-naming.t` | Nimble 的名稱：每個產生的名稱都是儲存伺服器接受的、能解回產生它的輸入，而且恰好是磁碟區、快照、範本標記、暫時複製其中之一。約 35 個刻意構造來破壞它的名稱，加上 16,000 個隨機名稱 |
+| `t/22-nimble-api.t` | Nimble 用戶端送出的每個請求的結構，對一個假的 user agent：寫入只送一次、401 時重新登入一次、用錯誤碼辨識拒絕、失敗的 job 絕不當成完成、清單的每一頁都讀到、名稱篩選會再確認、沒有不帶 initiator group 的存取控制紀錄、複製時送 `inherit_acl` false |
+| `t/23-fake-nimble.t` | 真正的用戶端透過 HTTPS 對假 Nimble 執行；並證明假 Nimble **會拒絕**文件記載 NimbleOS 會拒絕的事，每一項拒絕都靠故意送出錯誤來證明 |
+| `t/24-nimble-parsing.t` | 每一種 Nimble 資料列遇到缺少、改名、型別錯誤的欄位：不明的大小是 undef 而不是 0；讀不到的 `online` 是「不知道」；只從真正的序號產生 WWID；結果是亂碼的 job 不算成功 |
+| `t/25-nimble-plugin.t` | 外掛對一個替身用戶端執行，檢查的是呼叫的**順序**：到處解除對應、連線數為 0、不帶 force 離線、執行、被拒絕時設回上線；複製的對應移除；沿用或拒絕 initiator group；啟用時的拒絕 |
+| `t/26-nimble-lifecycle.t` | 一台 VM 的完整生命週期，透過 HTTPS 對假 Nimble 執行：建立、對應、快照、倒回、範本、連結複製、擴充、刪除。假 Nimble 記下絕不能發生的事（`force`、不帶 initiator group 的存取控制紀錄、留在複製上的繼承對應），測試確認一件都沒有發生 |
 
-這些測試無法告訴您的是：MSA 是否接受照寫的指令、欄位名稱是不是它實際送出的那些、裝置是否真的會出現在節點上。只有 MSA 能回答，而目前還沒有任何一台回答過。
+這些測試無法告訴您的是：MSA 或 NimbleOS 群組是否接受照寫的請求、欄位名稱是不是它實際送出的那些、裝置是否真的會出現在節點上。只有儲存伺服器能回答，而目前還沒有任何一台回答過。
 
 ### 假 MSA
 
@@ -107,6 +131,38 @@ make release-check   # 以上全部，再加上版本一致性檢查
 - 管理介面以下的一切：LUN、路徑、裝置。
 
 假 MSA 已經有一次錯在對用戶端有利的方向：第一版把 `pattern` 當成前綴比對，而 HPE 寫的是「包含」，用戶端能通過是因為假 MSA 和它想的一樣。假 MSA 與真正的 MSA 不一致時，以 MSA 為準，修正假 MSA。
+
+### 假 Nimble
+
+`t/fake/nimble.py` 是同樣的做法用在 NimbleOS 上：一個跑在真實 HTTPS 上的假群組，由真正的用戶端與傳輸層驅動（`t/23`、`t/26`，以及 `t/12` 的 Nimble 一節）。它不是 NimbleOS 的模型；它只認得本外掛送出的請求，它的價值在於它拒絕什麼、記錄什麼。
+
+它拒絕的事項，每一項都出自規格第 13 章（也就是出自 HPE 的 REST 參考文件、HPE 的 SDK 或 Cinder）：
+
+| 拒絕 | 為什麼要有 |
+|---|---|
+| 任何沒有有效 `X-Auth-Token` 的請求（`401`，`SM_http_unauthorized`）；沒有帶 token 的登出（`DELETE /v1/tokens/<id>`），session 保留；存活的 session 超過 `--max-sessions`（`SM_err_max_sessions_reached`） | 不帶 token 的登出什麼都不會結束，而儲存伺服器的 session 上限是真的 |
+| 它不認得的請求參數（`SM_unexpected_arg`）；`--old-inherit-acl` 時的 `inherit_acl`、`--old-expiry` 時的 `expiry_after` | 較舊的 NimbleOS 可能兩個都不認得；用戶端必須退回並說明 |
+| 超過上限的 `pageSize`（`SM_too_large_page_size`）；而且它用很小的分頁回應清單 | 只讀一頁的用戶端看到的是不完整的清單，讀起來就是「不存在」 |
+| 不符合文件規則的名稱（215 個字元、`[A-Za-z0-9:.-]`、不以 `-`、`:`、`.` 開頭；initiator group 64 個字元）；重複的名稱 | NimbleOS 上沒有底線 |
+| 不是整數 MiB 的大小；不帶 `force` 的縮小（`SM_vol_size_decreased`） | 大小以 MiB 為單位，而且是絕對值 |
+| 磁碟區有對應、又有模擬連線時把它設為離線（`SM_vol_has_connections`），除非帶 `force` | cinder 一律送 `force`；本外掛不可以，送了假 Nimble 會記錄下來 |
+| 刪除線上的磁碟區、有線上快照的磁碟區（`SM_vol_has_online_snap`）、快照被複製過的磁碟區（`SM_vol_has_clone`）或屬於 volume collection 的磁碟區（`SM_vol_assoc_volcoll`）；刪除被複製過的快照（`SM_snap_has_clone`） | HPE 的 Delete 頁面：磁碟區與它所有的快照都必須離線 |
+| 還原線上的磁碟區（`SM_err_vol_not_offline_on_restore`，或 `--restore-busy-code` 時的 `SM_ebusy`） | HPE 自己的測試顯示倒回線上的磁碟區會失敗 |
+| 不帶磁碟區篩選的快照清單 | HPE 的 SDK 測試一律帶一個 |
+| 沒有 `initiator_group_id` 的 initiator；沒有 `label` 的 iSCSI initiator；不是冒號格式的 FC WWPN；已經在另一個群組裡的 initiator（`SM_duplicate_initiator`） | 文件記載的請求本體 |
+| 不在磁碟區所屬 pool 裡的資料夾；不存在的效能原則 | 資料夾名稱只在同一個 pool 內唯一 |
+| 控制介面中設為 `fail` 的操作，回 `202`，它的 job 以 `done`／`failed` 結束而沒有實際執行 | HPE 的 SDK 把失敗的 job 當成成功；這個用戶端不可以 |
+
+它會做、而粗心的用戶端不會注意到、它也會記下來的事：複製除非 `inherit_acl` 為 false，否則**繼承**來源的存取控制紀錄；不帶 initiator group 的存取控制紀錄會被**接受**，並開放給每一個 initiator；`apply_to` 預設是 `both`。`t/23` 與 `t/26` 合起來確認這些都沒有被送出或留下，也沒有送出 `force`、`lun`、`agent_type`、`pageSize`，或 initiator 的 `ip_address`、別名。
+
+假 Nimble **不知道**、因此也測不到的事：
+
+- **HPE 沒有記載的拒絕所對應的錯誤碼。**名稱以 `FAKE_` 開頭的是假 Nimble 自己定的（刪除線上的磁碟區、不合法的名稱、不帶篩選的快照清單）。
+- **什麼算一條連線。**假 Nimble 只在測試設定時才計算連線；GST 下的 session 在紀錄刪除之後還算不算，是登記簿第 N2 項。
+- 儲存伺服器會挑哪個 LUN、真正的群組會把哪些請求變成 job、token 真正的存活時間、真正的錯誤本體中訊息的順序。
+- 管理介面以下的一切：LUN、路徑、裝置。
+
+假 Nimble 與真正的群組不一致時，以群組為準，修正假 Nimble。
 
 ---
 
@@ -145,6 +201,47 @@ make release-check   # 以上全部，再加上版本一致性檢查
 ### 如果 `pvesm status` 說讀不到可用的容量數字
 
 這個訊息來自 `get_managed_capacity`：沒有任何一列 pool 帶有它認得的容量欄位（第 14 項）。請在儲存伺服器上執行 `show pools`，拿欄位名稱和下表中 pools 的部分比對。請回報儲存伺服器送出的內容：那表示本專案有一個欄位名稱寫錯了。
+
+---
+
+## NOT VERIFIED 登記簿：HPE Nimble／Alletra 5000/6000
+
+每一項都是 `hpenimble` 的程式對 NimbleOS 群組所做的一個假設。N1 到 N20 是開發規格 13.9 的問題，依它的風險順序排列；其餘是程式另外做的假設。每一項都寫明在儲存伺服器回答之前程式怎麼做，那個做法一律選擇安全地失敗。最後一欄提到的步驟在 [FIRST_RUN_zh-TW.md](FIRST_RUN_zh-TW.md) 的 Nimble 部分。
+
+| # | 問題 | 為什麼重要 | 在那之前 | 怎麼回答 |
+|---|---|---|---|---|
+| N1 | Group Scoped Target 下一般磁碟區（`agent_type` 為 `none`）的 iSCSI LUN。HPE 的 ACR 頁面說 iSCSI 的 LUN「會是 0」，只對 OpenStackV2 磁碟區記載 0–2047 | 如果 GST 下每個磁碟區都是 LUN 0，iSCSI 根本無法運作（Cinder 為了 GST 改用 `openstackv2`，可能正是這個原因） | 不送 `lun`，由儲存伺服器挑選，外掛再讀回來。從不送 `agent_type`，所以維持 `none` | 既有紀錄的 `lun`（步驟 N0），然後步驟 N3 |
+| N2 | GST 下，一條仍然登入在群組 target 上的 iSCSI session，在磁碟區最後一筆存取控制紀錄刪除之後，還算不算它的 `num_connections`，以及計數要多久才會降下來 | 刪除與倒回的流程要等到 0 才把磁碟區設為離線 | 移除每一筆紀錄之後，最多等 30 秒讓 `num_connections` 變成 0；沒有變成 0，或沒有回報，就拒絕。絕不帶 `force` | 步驟 N4 與 N9 |
+| N3 | 主機的 WWID 是 `2` 加上小寫的 `serial_number`（33 個字元），來自 page 0x83 的 EUI-64 識別碼，沒有 NAA 識別碼；快照與複製也一樣 | 規則錯了，就會等一個永遠找不到的裝置 | 只從剛好 32 個十六進位數字產生 WWID。每一個裝置操作都以核心對裝置的辨識來確認，所以規則錯了只會找不到，絕不會找錯裝置 | `scsi_id -g -u`、`sg_inq -p 0x83`，和 `serial_number` 比對（步驟 N0、N3、N12） |
+| N4 | 倒回對比還原點更新的快照有什麼影響，以及倒回是否會自己建一個快照（因此快照數到達上限時倒回會失敗） | PVE 可能繼續列出群組已經丟掉的快照 | `hpe-rollback-any-snapshot` 預設為 0：只能倒回到最近的快照 | 步驟 N9 |
+| N5 | 刪除磁碟區時，它剩下的快照（包括群組自己建立的）與存取控制紀錄是否一起刪除 | 外掛不可以連同磁碟區刪掉操作人員的快照 | 磁碟區只要有任何一個不是本外掛建立的快照，就拒絕刪除；每一筆紀錄都由外掛先移除 | 步驟 N10 |
+| N6 | 複製是否繼承來源的存取控制紀錄，以及哪些版本的 NimbleOS 接受 `inherit_acl` | 連結複製會被對應到範本所對應的每一台主機 | 送 `inherit_acl` false；遇到 `SM_unexpected_arg` 就不帶它建立複製，並記一次警告。不論哪一種，新複製上的每一筆紀錄都會被移除，再重新讀一次清單；仍有紀錄的複製會被刪掉，這次複製失敗 | 步驟 N12 |
+| N7 | `autoclean_unmanaged_snapshots_enabled` 預設是否開啟，以及建立快照時是否接受 `expiry_after` 0（HPE 5.2.1.0 的 Create 頁面沒有列出它） | 每一個 PVE 快照都是未受管的，所以自動清除會在 `group_snapshot_ttl` 之後刪掉它們 | 一律送 `expiry_after` 0；遇到 `SM_unexpected_arg` 就不帶它建立快照，並記一次警告，寫出群組的自動清除設定與 TTL | `groups.json`（步驟 N0）、步驟 N8 |
+| N8 | token 的閒置存活時間；session 上限與到達上限時的回應；角色權限不足時是 401 還是 403、錯誤碼是什麼；外掛需要的最小角色 | session 是稀缺資源；401 代表「token 無效」**或**「這個角色不能做這件事」（HPE 的 Errors 頁面） | 最多每 600 秒重新登入一次；401 時重新登入一次、重送一次，第二次 401 會被說明為角色或 token 的問題，絕不說成 session 過期；每個 session 都用帶著 token 的 `DELETE /v1/tokens/<id>` 歸還；`SM_err_max_sessions_reached` 有說明 | 每隔一小時計算 session 數（「執行期間」）；用一個角色較小的測試帳號 |
+| N9 | 同一個 IQN 或 WWPN 能否在兩個 initiator group 裡；什麼情況會回 `SM_acl_scope_overlap` | 決定操作人員已經替節點建了 initiator group 時該怎麼辦 | 絕不修改不是本外掛建立的 initiator group。只有在 `per-node` 模式、它恰好只包含這台節點的 initiator、協定也和這個儲存區相同時才沿用；其他情況一律拒絕並寫出它的名稱。可能代表「已經在裡面」的拒絕，會讀回群組來確認 | 步驟 N1，在操作人員已經註冊過的節點上 |
+| N10 | iSCSI initiator `label` 的長度、字元與唯一範圍 | 它是必填 | 用 IQN 本身，和 Cinder 一樣 | 步驟 N1 之後的 `initiators.json` |
+| N11 | Nimble Storage 與 Alletra 5000/6000 在 FC 與 iSCSI 上的 SCSI vendor 與 product 字串 `Nimble`、`Server`；邏輯與實體區塊大小 | 裝置閘門與 multipath drop-in 兩個字串都需要；4Kn 裝置會讓 PVE 的 EFI 磁碟出問題 | 閘門要求 vendor 是 `Nimble`，**而且** product 是 `Server`（multipath-tools 的裝置表與 HPE 的主機端函式庫）；除了 `nimble-perfpolicy` 之外，不設定任何與區塊大小有關的東西 | `/sys/block/sdX/device/{vendor,model}`、`/sys/block/sdX/queue/*`（步驟 N0、N3） |
+| N12 | `size` 的單位是 MiB（HPE 的 SDK 寫 mebibytes，REST 參考文件寫 megabytes）；最小的磁碟區；PVE 的 EFI 磁碟（540672 bytes，進位到 1 MiB）能否建立 | 每一個大小 | 整數 MiB，無條件進位；這個系列不套用任何下限 | 步驟 N6 |
+| N13 | 哪些操作會回 `202`（建立、複製、快照、擴充、對應、刪除） | 快照是在 PVE 的客體檔案系統凍結期間執行的，所以那裡的 job 就是客體被凍結的時間 | 每一個 `202` 都追到它的 job；只有 `state` 為 `done` **而且** `result` 為 `succeeded` 才算完成；300 秒後還沒結束，或讀不到的 job，是「不知道結果」，絕不算成功 | 步驟 N8 與 N14 |
+| N14 | 真正的錯誤本體：`messages` 的順序、`code` 與 `severity`、通訊層碼與細節碼各在哪裡 | 預期中的拒絕是用錯誤碼辨識的 | **每一則**訊息的錯誤碼都收集成一個集合再比對，絕不比對文字；404 只有帶著儲存伺服器自己的 `messages` 本體時才代表「不存在」；帶著 `messages` 的 GET 回應被視為不完整而拒絕 | `not-found.json`（步驟 N0）；每一則拒絕訊息 |
+| N15 | `unique_name_enabled` 會在什麼時候、把名稱改成什麼 | 外掛是用自己取的名稱找每一個磁碟區 | 它為 true 時拒絕啟用；以不同於要求的名稱建立出來的磁碟區會被刪掉，這次建立失敗 | `groups.json` |
+| N16 | `iscsi_automatic_connection_method` 與 `iscsi_connection_rebalancing` 開著時，直接登入各資料位址的 session 會不會被重新導向或切斷 | 被切斷的 session 就是路徑失效 | 外掛登入作用中網路設定的每一個資料位址，只限承載 iSCSI 的子網路（`type` 含 `data`，或 `allow_iscsi`），從不登入探索位址；`no_path_retry` 是數字 | 「執行期間」 |
+| N17 | 控制器切換時，iSCSI 與 FC 的所有路徑會中斷多久 | 決定 `no_path_retry` | drop-in `hpenimble.conf` 寫的是 `no_path_retry 30` 與 `dev_loss_tmo 180`。不使用 multipath-tools 內建的 `no_path_retry queue`，也不使用 HPE 建議的 `dev_loss_tmo infinity`（規則 4：所有路徑都斷時，排隊的 I/O 會讓行程卡住） | 步驟 N16 |
+| N18 | `?name=` 是否完全相等、是否忽略大小寫；名稱本身是否分大小寫 | 依名稱查詢 | 每一列都完全比對；找不到時，再用不帶篩選的清單確認，在那裡找到就記一次（「Please report it」） | `name-filter*.json`（步驟 N0） |
+| N19 | 快照名稱在每個磁碟區內唯一，還是在整個群組內唯一 | 重複名稱的拒絕 | 本外掛的快照名稱帶著所屬磁碟區的名稱，所以不論哪一種範圍，都不會有兩個相同 | — |
+| N20 | 強制加密的群組，對不帶加密參數的建立會回應什麼 | 建立會失敗 | 不送任何與加密有關的東西；`SM_encryption_group_cipher_override` 會在訊息中說明 | 在這樣的群組上建立一次 |
+| N21 | 還原線上磁碟區時的拒絕碼：`SM_err_vol_not_offline_on_restore`（HPE 的 Go SDK）、`SM_vol_not_offline_on_restore`（HPE 自己的 SDK 測試），或舊版 NimbleOS 的 `SM_ebusy` | 說明還原為何被拒絕 | 磁碟區一律先離線，所以三者都不應該出現；兩種拼法帶的是同一段說明，沒有任何判斷依賴它們 | 真正的群組第一次拒絕還原時 |
+| N22 | 名稱規則：磁碟區與快照最多 215 個字元，`[A-Za-z0-9:.-]`，不以 `-`、`:`、`.` 開頭；initiator group 最多 64 個字元；沒有底線 | 外掛產生的每一個名稱 | `_` 換成 `.`，從不產生 `:`，什麼都不截短；PVE 自己的字母表以外的快照名稱會被拒絕，而不是替換。見 [NAMING_CONVENTIONS_zh-TW.md](NAMING_CONVENTIONS_zh-TW.md) | 第一次配置與快照 |
+| N23 | `pool_id`、`vol_id`（磁碟區、快照、存取控制紀錄）與 `role` 篩選照文件運作；快照清單需要指定磁碟區 | 什麼都沒回的篩選，讀起來就是「不存在」 | 每一份篩選後的回應都逐列核對；空的回應會不帶篩選再讀一次（磁碟區）、和 `num_snaps` 比對並改用 `vol_name`（快照），或和磁碟區資料列自己的 `access_control_records` 比對，有差異就記一次（「Please report it」） | 執行期間的 journal |
+| N24 | 登入回應：`201`、31–32 個英數字的 `data.session_token`、`data.id`；以 id 登出 | session | 接受 8–256 個英數字的 token；沒有 id 就無法歸還 session，這會記一次 | 步驟 N0 |
+| N25 | 磁碟區的 `online`、`num_connections`、`online_snaps`、`volcoll_id` 就是 HPE 記載的那樣 | 刪除與倒回的流程 | 讀不到的 `online` 視為線上（照樣設為離線）；沒有 `num_connections` 就拒絕；屬於 volume collection 或有線上快照的磁碟區不倒回 | 步驟 N3、N9 |
+| N26 | FC：initiator 以冒號格式 `aa:bb:...` 的 WWPN 加入；群組的 FC target 匯出每一個磁碟區 | FC 資料路徑 | 送冒號格式，兩邊比對時都去掉分隔符號、不分大小寫 | 一個 FC 群組 |
+| N27 | 哪些 NimbleOS 版本與機型具備本外掛用到的 GST、`inherit_acl`、`expiry_after`；HPE 的 SDK 涵蓋 NimbleOS 5.0 以上；Alletra 5000/6000 執行 NimbleOS 6.x | 較舊的 CS 系列可能沒有 | 不依版本號分支：程式讀的是欄位與錯誤碼。每個儲存區記一次 `version_current` | 盡可能多個版本的 `groups.json` |
+| N28 | 下表的欄位名稱 | 外掛讀取的每一列 | 讀不到的值是「不知道」，破壞性的路徑遇到它就拒絕（`t/24`） | 步驟 N0 |
+
+不支援，而不是未驗證：Volume Scoped Target（透過每個磁碟區各自的 target 走 iSCSI）、走連接埠 443 的多租戶存取、Peer Persistence（同步複寫），以及 volume collection：外掛從不建立它，拒絕倒回它的成員，而儲存伺服器會拒絕刪除它的成員（`SM_vol_assoc_volcoll`）。
+
+這個系列同樣**沒有實作 SAS**。
 
 ---
 
@@ -324,6 +421,8 @@ make release-check   # 以上全部，再加上版本一致性檢查
 
 ## 第一位測試者可以怎麼幫忙
 
+**在 Nimble Storage 或 Alletra 5000/6000 群組上：**[FIRST_RUN_zh-TW.md](FIRST_RUN_zh-TW.md) Nimble 部分的步驟 N0 就是唯讀擷取，走的是外掛使用的同一個 REST 介面。不必安裝任何東西，它就能回答登記簿第 N1（從既有紀錄）、N3、N11、N14、N15、N18、N24、N28 項，以及 N7、N16 的一部分。本節其餘內容是關於 MSA 的。
+
 本專案的 Phase 6 是用真正的 MSA 輸出取代測試用的 fixture。這需要**任何一台 MSA 2060、2062 或 2070 上一個 `monitor` 角色的帳號**：經銷商的展示機、客戶的儲存伺服器、HPE 售前的實驗室都可以。下面沒有任何一步會改變儲存伺服器上的東西。
 
 擷取走的是外掛使用的同一個 HTTPS 介面，所以得到的回應就是外掛會讀到的內容。在任何一台連得到管理連接埠的 Linux 機器上：
@@ -385,6 +484,29 @@ sg_inq /dev/sdX | head -8
 | 16 | 沒有授權時建立第 65 個快照 | 第 65 個被拒絕，訊息提到授權 | 未執行 |
 | 17 | iSCSI 與 Fibre Channel 都測 | 兩者各跑一次第 2 到 15 項 | 未執行 |
 
+給第一次在 Nimble Storage 或 Alletra 5000/6000 群組上執行時使用（步驟在 [FIRST_RUN_zh-TW.md](FIRST_RUN_zh-TW.md)）。**下面沒有任何一項執行過。**
+
+| # | 測試 | 通過條件 | 結果 |
+|---|---|---|---|
+| N1 | `pvesm add hpenimble` | 儲存區為 active；initiator group `pve-<cluster>-<node>` 帶著這台節點的 initiator；iSCSI 的話，有連到 `group_target_name` 的 session | 未執行 |
+| N2 | 容量 | 與 GUI 中的 pool 相差 1% 以內 | 未執行 |
+| N3 | 連不到群組 | 儲存區在 `hpe-status-timeout` 內變成 inactive；其他儲存區不受影響 | 未執行 |
+| N4 | 建立兩顆磁碟 | 兩個磁碟區的 LUN 不同；各有一個 multipath 裝置，每條路徑都在 | 未執行 |
+| N5 | 寫入再讀回 | 透過 `/dev/mapper` 用 `dd` 寫入與讀出，雜湊相符 | 未執行 |
+| N6 | 刪除磁碟 | 解除對應後 30 秒內磁碟區已刪除；沒有殘留裝置、map 或 sd 路徑 | 未執行 |
+| N7 | 大小單位、EFI 磁碟 | 4 MiB 的磁碟區在節點上是 4194304 bytes；EFI 磁碟建立成功 | 未執行 |
+| N8 | 擴充磁碟 | 客體看到新的大小 | 未執行 |
+| N9 | 快照 | 快照離線、`expiry_after` 為 0、沒有警告 | 未執行 |
+| N10 | 倒回 | 資料回到快照時的狀態；之後磁碟區在線上；記錄較新快照的下落 | 未執行 |
+| N11 | 範本與連結複製 | 複製在幾秒內完成；沒有繼承來的存取控制紀錄；連結複製存在時範本無法刪除 | 未執行 |
+| N12 | `vzdump --mode snapshot` 與還原 | 兩者都成功；沒有殘留暫時複製 | 未執行 |
+| N13 | 即時遷移 | I/O 沒有中斷；有指向兩台節點 initiator group 的紀錄 | 未執行 |
+| N14 | 控制器切換 | I/O 恢復；記錄所有路徑中斷的時間 | 未執行 |
+| N15 | 一整天的 session | 外掛的 session 數持平 | 未執行 |
+| N16 | iSCSI 與 Fibre Channel 都測 | 兩者各跑一次 N1 到 N14 | 未執行 |
+
 ## 1.0.0 之前
 
 1.0.0 是實機驗證的版本。它需要：在 MSA 2070（或 2060）上以 FC 與 iSCSI 各跑完上面的完整矩陣；登記簿中的每一項都有答案；在同一個節點上驗證過與 jt-pve-storage-dellemc 共存；以及這些文件中的每個 NOT VERIFIED 都仍然屬實，或已經移除。
+
+對 `hpenimble` 來說，實機驗證的意思相同：在 Nimble Storage 或 Alletra 5000/6000 群組上以 FC 與 iSCSI 各跑完它的矩陣，而它的登記簿中每一項都有答案。

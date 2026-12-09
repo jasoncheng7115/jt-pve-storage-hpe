@@ -2,7 +2,9 @@
 
 English：[NAMING_CONVENTIONS.md](NAMING_CONVENTIONS.md)
 
-命名規則實作於 `HPE::MSA::Naming`，它繼承 `HPE::Common::Naming`。`t/01-naming.t` 涵蓋雙向轉換，`t/13-hostile.t` 則專門攻擊擁有權閘門。本頁的每一個範例都是由這段程式碼產生的；除非另外註明，儲存的名稱都是 `msa1`。
+從開頭到「外掛絕不碰的東西」為止的各節，說明的是 MSA（`hpemsa`），實作於 `HPE::MSA::Naming`，它繼承 `HPE::Common::Naming`。`t/01-naming.t` 涵蓋雙向轉換，`t/13-hostile.t` 則專門攻擊擁有權閘門。這些段落的每一個範例都是由這段程式碼產生的；除非另外註明，儲存的名稱都是 `msa1`。
+
+HPE Nimble／Alletra 5000/6000（`hpenimble`）有自己的理由，命名方式不同：見最後一節「HPE Nimble／Alletra 5000/6000」。
 
 ## 為什麼每個名稱都在 24 bytes 以內
 
@@ -131,3 +133,136 @@ TPM 狀態磁碟的名稱也是以 `-t` 結尾（`pve-msa1-100-t0`），所以�
 | `production-lun-7` | 不是自己的 |
 
 不是自己的東西，絕不會被讀進 PVE、改名、解除對應或刪除。操作者建立的 pool、主機群組與主機，都維持原狀。
+
+## HPE Nimble／Alletra 5000/6000
+
+實作於 `HPE::Nimble::Naming`，它繼承 `HPE::Common::Naming`。`t/21-nimble-naming.t` 涵蓋它，用了約 35 個刻意構造來破壞它的名稱與 16,000 個隨機名稱。下面每一個範例都是由這段程式碼產生的；除非另外註明，儲存的名稱都是 `nimble1`。名稱規則來自 HPE 的 NimbleOS REST API Reference，沒有在儲存伺服器上驗證過（NOT VERIFIED）。
+
+### NimbleOS 允許什麼，以及這改變了什麼
+
+| 物件 | NimbleOS 的規則 |
+|---|---|
+| 磁碟區、快照 | 最多 **215** 個字元：英文字母、數字、`-`、`:` 與 `.`；不能以 `-`、`:` 或 `.` 開頭 |
+| Initiator group | 最多 **64** 個字元，同一組字元，第一個必須是英數字 |
+
+和 MSA 的兩個差異決定了其他一切：
+
+1. **空間足夠。** 215 個字元放得下 PVE 可能產生的任何名稱，所以沒有任何名稱會被截短或以摘要取代。MSA 的 RAM 狀態摘要、15 個字元的快照名稱、6 個字元的 storage id，在這裡都不存在。截短正是在 MSA 上弄丟快照 RAM 狀態的原因（兩個名稱被截成同一段文字，第二個回收了第一個的磁碟區）；名稱保持完整，這個前提就不會成立。放不下的名稱會被拒絕，絕不截短。
+2. **沒有底線。** Common 的命名把儲存伺服器拒絕的每個字元換成 `_`，並把連續的 `_` 合併。這兩件事在這裡都不對：`_` 本身就會被拒絕，而合併不是一對一的（`a__b` 與 `a_b` 會變成同一個名稱，兩個 PVE 快照就會共用一個儲存伺服器上的快照）。這個系列改用 `.`，而且從不合併。
+
+從不產生 `:`。多租戶的群組可能用它分隔資料夾與名稱；這只是推測，所以乾脆避開這個字元。
+
+### 儲存的前置字串
+
+每一個磁碟區都命名為 `pve-{storage}-…`，其中 `pve` 是 `hpe-name-prefix`（與 MSA 相同），`{storage}` 是 storage id，`-`、`_` 與 `.` 一律換成 `.`，最多 64 個字元：
+
+| Storage id | 名稱中的前置字串 |
+|---|---|
+| `nimble1` | `pve-nimble1-` |
+| `nim_a` | `pve-nim.a-` |
+| `ms` | `pve-ms-` |
+| `ms-a`、`ms_a`、`ms.a` | `pve-ms.a-`（相同） |
+
+`-` 是欄位分隔字元，所以不能出現在 storage 欄位裡面；把它換成 `.`，`ms` 與 `ms-a` 就能分開（`pve-ms-` 不是 `pve-ms.a-` 的開頭）。這個轉換仍會把 `ms-a`、`ms_a` 與 `ms.a` 對到同一個前置字串，`pvesm add` 會拒絕第二個這樣的儲存，並指出第一個是誰，與 MSA 相同。這項檢查會和兩種類型的所有儲存比較，所以 `hpemsa` 儲存 `msa1234`（前置字串 `pve-msa123-`）與 `hpenimble` 儲存 `msa123`（也是 `pve-msa123-`）即使在不同的儲存伺服器上，也會被當成一對而拒絕。
+
+設定 `hpe-name-prefix lab` 時，VM 100 的第一顆磁碟是 `lab-nimble1-100-disk0`。
+
+### 磁碟區
+
+| PVE 磁碟區 | 儲存伺服器上的磁碟區 | 範例（VM 100） |
+|---|---|---|
+| `vm-{vmid}-disk-{n}` | `pve-{storage}-{vmid}-disk{n}` | `pve-nimble1-100-disk0` |
+| `base-{vmid}-disk-{n}`（範本） | `pve-{storage}-{vmid}-disk{n}` | `pve-nimble1-100-disk0` |
+| `vm-{vmid}-cloudinit` | `pve-{storage}-{vmid}-cloudinit` | `pve-nimble1-100-cloudinit` |
+| `vm-{vmid}-efidisk{n}` | `pve-{storage}-{vmid}-efidisk{n}` | `pve-nimble1-100-efidisk0` |
+| `vm-{vmid}-tpmstate{n}` | `pve-{storage}-{vmid}-tpmstate{n}` | `pve-nimble1-100-tpmstate0` |
+| `vm-{vmid}-efi-enroll` | `pve-{storage}-{vmid}-efienroll` | `pve-nimble1-100-efienroll` |
+| `vm-{vmid}-fleece-{n}` | `pve-{storage}-{vmid}-fleece{n}` | `pve-nimble1-100-fleece0` |
+| `vm-{vmid}-state-{snap}`（RAM 狀態） | `pve-{storage}-{vmid}-state-{E(snap)}` | `pve-nimble1-100-state-before.up`（快照 `before_up`） |
+
+與 MSA 相同：範本沿用它磁碟區的名稱；數字只接受標準寫法（`pve-nimble1-0100-disk0` 不是 VM 100 的磁碟）；沒有任何地方靠讀名稱來判斷「是不是範本」。
+
+### 快照名稱：`E`，以及為什麼只接受 PVE 的字母表
+
+PVE 的快照名稱經由一種編碼 `E` 放進儲存伺服器上的名稱：`_` 變成 `.`，其他字元不變。`before_up` 是 `before.up`。
+
+`E` 只接受 PVE 自己允許的快照名稱：一個英文字母開頭，之後是英文字母、數字、`-` 與 `_`。PVE 的名稱裡從不會有 `.`，所以 `E` 是一對一的：`before.up` 只可能來自 `before_up`，也會解碼回它。這個字母表以外的名稱一律**拒絕，不替換**：`before.up`、`_x`、`1abc` 與 `a b` 都會以 `The snapshot name '...' cannot be stored on this array` 被拒絕。替換正是兩個名稱撞在一起的方式；拒絕才能讓編碼保持精確，而這些名稱也都不可能來自 PVE。
+
+第一個字元必須是英文字母還有另一個理由：不這樣的話，`{volume}.pve-snap-.` 會被解碼成名為 `_` 的快照，這是任何 PVE 都不可能建立的，卻會通過擁有權閘門。它不是本外掛的名稱。
+
+這裡的名稱區分大小寫（`Before_Up` 與 `before_up` 是兩個快照）。儲存伺服器是否把它們當成同一個，沒有文件（規格 13.9 第 18 題）；如果是，第二次建立會以重複為由被拒絕，絕不會套用到第一個上。
+
+### 快照與範本標記
+
+| PVE 物件 | 儲存伺服器上的物件 | 範例 |
+|---|---|---|
+| 磁碟區的快照 `{snap}` | 快照 `{volume}.pve-snap-{E(snap)}` | `pve-nimble1-100-disk0.pve-snap-before.up` |
+| 範本標記 | 快照 `{volume}.pve-base` | `pve-nimble1-100-disk0.pve-base` |
+
+和 MSA 不同，快照的名稱帶著它所屬磁碟區的完整名稱。
+
+**為什麼只有固定種類的磁碟區才有快照。** `E` 會把名為 `x_pve-snap-y` 的 PVE 快照變成 `x.pve-snap-y`，其中就含有快照中綴 `.pve-snap-` 本身，而這個快照的 RAM 狀態磁碟區也含有它。Common 的解碼取最後一個中綴，會在錯誤的位置切開這種名稱。這個系列用結構解決，而不是換一個比較少見的中綴：
+
+- 只有**固定種類**的磁碟區（`disk`、`cloudinit`、`efidisk`、`tpmstate`、`efienroll`、`fleece`）才能有快照、範本標記或暫時複製。這些正是 PVE 會拍快照的種類；RAM 狀態磁碟區從不會被拍快照，編碼器也會拒絕（`'pve-nimble1-100-state-before.up' is not a disk volume this plugin names, so it cannot have a snapshot on this family`）。
+- 固定種類的名稱裡沒有 `.pve-snap-`（它唯一的點號在 storage 欄位裡，而那裡沒有 `-`），所以在 `{volume}.pve-snap-{E(s)}` 裡，中綴一定是第一個。解碼器先比對磁碟區的文法，再預期中綴緊接在後；它從不搜尋。
+- 狀態磁碟區的自由文字緊接在 VMID 之後的 `-state-` 後面，而快照在那個位置是固定的種類字。
+
+所以下面每一個都只有一種解碼結果：
+
+| 儲存伺服器上的名稱 | 解碼為 |
+|---|---|
+| `pve-nimble1-100-disk0.pve-snap-x.pve-snap-y` | `pve-nimble1-100-disk0` 的快照 `x_pve-snap-y` |
+| `pve-nimble1-100-state-x.pve-snap-y` | 快照 `x_pve-snap-y` 的 RAM 狀態磁碟區 |
+| `pve-nimble1-100-state-x.pve-snap-y.pve-snap-z` | 快照 `x_pve-snap-y_pve-snap-z` 的 RAM 狀態磁碟區 |
+
+**名稱不是擁有權的唯一證明。** NimbleOS 依磁碟區的 id 逐一列出它的快照。外掛一律透過名稱所指的那個磁碟區查詢，而且只保留 `vol_id` 屬於該磁碟區的資料列；只有名稱與儲存伺服器的 `vol_id` 一致時，快照才會被刪除。
+
+### 連結複製與暫時複製
+
+| PVE 物件 | 儲存伺服器上的物件 | 範例 |
+|---|---|---|
+| `base-100-disk-0/vm-101-disk-0` | 範本標記的 NimbleOS 複製 | `pve-nimble1-101-disk0`，由 `pve-nimble1-100-disk0.pve-base` 複製而來 |
+| 暫時複製（透過裝置讀取快照時） | `{volume}-tmpsnap-{token}` | `pve-nimble1-100-disk0-tmpsnap-k3x9q2` |
+
+NimbleOS 的複製是由快照建立的磁碟區，名稱就是一般的磁碟區名稱。一個磁碟區是不是連結複製，是從儲存伺服器上它的資料列讀出來的（`base_snap_name` 指向本儲存的範本標記，`parent_vol_name` 指向範本），從不靠名稱判斷。暫時複製的 token 是每次嘗試各自產生的英數字（上面的 `k3x9q2` 只是範例）；不論 VMID 多長都放得下。
+
+### Initiator group
+
+| PVE 物件 | 儲存伺服器上的物件 | 範例 |
+|---|---|---|
+| 節點（`hpe-host-mode per-node`） | initiator group `pve-{cluster}-{node}` | `pve-pve-node1` |
+| 叢集（`hpe-host-mode shared`） | 單一 initiator group `pve-{cluster}-shared` | `pve-pve-shared` |
+
+這裡開頭的 `pve` 是固定的，不受 `hpe-name-prefix` 影響。`{cluster}` 是 `hpe-cluster-name`（預設 `pve`），同樣轉換成 `.`，並截成 20 個字元：`production-cluster-east-2` 得到 `pve-production-cluster-e-node1`。外掛列出自己的 initiator group 時也用 20，兩者必須一致。
+
+節點部分只要放得進 64 個字元就原樣使用（`node_1` 得到 `pve-pve-node.1`）。放不下的節點名稱，或名稱剛好就是 `shared`（否則會變成共用群組的名稱），會換成 `h` 加上一段剛好填滿 64 個字元的十六進位摘要：
+
+| 節點名稱 | Initiator group |
+|---|---|
+| `node1` | `pve-pve-node1` |
+| 55 個 `n` | `pve-pve-nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn` |
+| 56 個 `n` | `pve-pve-h65ff2f08535b7194b4780661e10302d05df32f35801c6e93b2ca00b` |
+| `shared` | `pve-pve-h244ea46996cbb9e9d9dd6aebccee881b68ebdd7295235f730c77bea` |
+
+沒有任何原樣名稱會有那麼長，所以兩種形式不會相撞。
+
+外掛沒有建立的 initiator group 從不被修改：只有在 per-node 模式下、它剛好只包含這台節點的 initiator、而且協定與本儲存相同時，才會被拿來使用（拒絕的訊息見 [TROUBLESHOOTING_zh-TW.md](TROUBLESHOOTING_zh-TW.md)）。
+
+### 外掛絕不碰的東西
+
+閘門相同：`is_pve_managed_volume($name, $storeid)`，帶上 storage id，每一種形式都整個比對。
+
+| 名稱 | 對儲存 `nimble1` 而言 |
+|---|---|
+| `pve-nimble1-100-disk0` | 自己的 |
+| `pve-nimble1-100-disk0.pve-snap-before.up` | 自己的；要等儲存伺服器的 `vol_id` 一致之後才會刪除 |
+| `pve-nimble1-100-disk0.pve-base` | 自己的（範本標記） |
+| `pve-nimble1-100-disk0-tmpsnap-k3x9q2` | 自己的（暫時複製） |
+| `pve-nimble1-100-state-x.pve-snap-y` | 自己的（RAM 狀態） |
+| `pve-nimble2-100-disk0` | 別的儲存的 |
+| `pve-nimble1-0100-disk0` | 不是本外掛會寫出的名稱 |
+| `pve-nimble1-100-d0` | 不是本系列的形式 |
+| `pve-nimble1-100-disk0.pve-snap-.` | 不是本外掛會寫出的名稱 |
+| `production-lun-7` | 不是自己的 |
+
+操作者建立的 pool、資料夾、效能原則、volume collection 與 initiator group，都維持原狀。

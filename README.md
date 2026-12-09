@@ -1,12 +1,13 @@
 # jt-pve-storage-hpe
 
-HPE MSA storage plugin for Proxmox VE.
+Proxmox VE storage plugin for HPE MSA and for HPE Nimble Storage / Alletra
+5000/6000.
 
 **[繁體中文說明](README_zh-TW.md)**
 
 > ## ⚠️ BETA — NEVER RUN ON AN HPE MSA OR NIMBLE
 >
-> **This is 0.8.0~beta1.** Installing it registers two storage types on the
+> **This is 0.9.0~beta1.** Installing it registers two storage types on the
 > node: `hpemsa` (HPE MSA, since 0.4.0) and `hpenimble` (HPE Nimble Storage
 > and HPE Alletra 5000/6000, since 0.8.0). Nothing in it has run against
 > either array, and there is no simulator to run it against: everything
@@ -41,8 +42,12 @@ be added without changing what existing configurations say.
 | iSCSI | supported |
 | SAS | **not implemented** |
 
-One VM disk is one MSA volume. The array's own snapshots, rollback and copies
-act on the unit an operator actually thinks about.
+One VM disk is one array volume, on both product lines. The array's own
+snapshots, rollback and copies act on the unit an operator actually thinks
+about. Both types share one host-side layer (iSCSI and FC login,
+dm-multipath, device discovery and teardown, the safety rules) and differ in
+how they talk to the array: CLI commands over HTTPS on the MSA, the NimbleOS
+REST API on port 5392 on a Nimble.
 
 ## Coexistence with jt-pve-storage-dellemc
 
@@ -65,11 +70,18 @@ neither package's removal touches the other's files.
 | 5 | 0.6.0 | Documentation and documentation site | **done** |
 | 6 | 0.x | Real MSA output replaces the test fixtures | needs a read-only MSA account |
 | 7 | 1.0.0 | Full run on a real MSA | needs hardware |
+| N1–N2 | 0.7.0 | Nimble groundwork: the per-family device gate, `HPE::Nimble::API`, its naming, a fake Nimble | **done** |
+| N3 | 0.8.0 | `hpenimble` plugin: iSCSI through the Group Scoped Target, and FC | **done** (against the fake Nimble) |
+| N4 | 0.9.0 | Nimble documentation and documentation site | **done** |
+| — | 0.x | Real NimbleOS answers replace the fake Nimble's assumptions | needs a read-only Nimble account |
+| — | 1.0.0 | Full run on a real Nimble or Alletra 5000/6000 | needs hardware |
 
 ## Trying it
 
 Only on a test cluster with a test array. Install the package on **every**
-node, then:
+node, then add the storage for your array.
+
+### HPE MSA (`hpemsa`)
 
 ```bash
 pvesm add hpemsa msa1 \
@@ -107,6 +119,41 @@ pvesm add hpemsa msa1 \
   `hpe-cluster-name`, the timeouts) behave as in jt-pve-storage-dellemc.
   Every option is in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
+### HPE Nimble / Alletra 5000/6000 (`hpenimble`)
+
+```bash
+pvesm add hpenimble nimble1 \
+    --hpe-portal 192.0.2.50 \
+    --hpe-username pveplugin --hpe-password '<password>' \
+    --hpe-protocol iscsi \
+    --nimble-pool default \
+    --content images
+```
+
+- `hpe-portal` is the group's one floating management address; the REST
+  port, 5392, is the default.
+- `nimble-pool` is required, even though every group has a `default` pool,
+  so that no storage fills a pool nobody chose. It and `nimble-folder` (an
+  existing folder in that pool) cannot be changed later.
+- `nimble-perfpolicy` (a performance policy by name) and `nimble-subnet`
+  (iSCSI: only that subnet's data addresses) are optional.
+- **iSCSI needs the group's Group Scoped Target**, and `unique_name_enabled`
+  must be off. The plugin checks both when the storage activates, names the
+  one that is missing, and never changes a group setting. Fibre Channel has
+  no such condition. Do not install the Nimble Linux Toolkit on the nodes.
+- Each node becomes an initiator group `pve-<cluster>-<node>`. An initiator
+  group someone else made is never changed; it is used only when it holds
+  exactly this node's initiators.
+- **Delete and rollback take the volume offline**, which NimbleOS requires.
+  The plugin removes every mapping, waits up to 30 seconds for the group to
+  count no connection, and goes offline without `force`; a volume carrying
+  snapshots the plugin did not make is not deleted. Snapshots are created
+  never to expire, so a group's autoclean does not delete them. Clones are
+  stripped of the mappings NimbleOS copies from their parent.
+- The storage id is not shortened: NimbleOS names hold 215 characters.
+
+### On every node, whichever the array
+
 **Never run `multipath -F`** (capital F) on a node: it flushes every unused
 multipath map, including other vendors' storage. Flush one map at a time
 with `multipath -f /dev/mapper/<wwid>`.
@@ -119,21 +166,6 @@ with `multipath -f /dev/mapper/<wwid>`.
 > on the array. See
 > [TROUBLESHOOTING](docs/TROUBLESHOOTING.md#pve-93-the-san-views-list-this-plugins-volumes-as-unused).
 
-**HPE Nimble / Alletra 5000/6000** is the storage type `hpenimble`, NOT VERIFIED on any
-array. `hpe-portal` is the group's one management address; `nimble-pool` is
-required; iSCSI needs the Group Scoped Target enabled on the group, which the
-plugin checks and never changes. See
-[CONFIGURATION.md](docs/CONFIGURATION.md) for what it requires and refuses.
-
-```bash
-pvesm add hpenimble nimble1 \
-    --hpe-portal 192.0.2.50 \
-    --hpe-username pveplugin --hpe-password '<password>' \
-    --hpe-protocol iscsi \
-    --nimble-pool default \
-    --content images
-```
-
 ## Documentation
 
 | Document | For |
@@ -141,7 +173,7 @@ pvesm add hpenimble nimble1 \
 | [QUICKSTART](docs/QUICKSTART.md) | Install and add a first storage |
 | [CONFIGURATION](docs/CONFIGURATION.md) | Every option, its default and why it exists |
 | [TROUBLESHOOTING](docs/TROUBLESHOOTING.md) | Keyed by the message you see |
-| [FIRST_RUN](docs/FIRST_RUN.md) | For the first person to run it on a real MSA |
+| [FIRST_RUN](docs/FIRST_RUN.md) | For the first person to run it on a real MSA or Nimble |
 | [TESTING](docs/TESTING.md) | What is tested, and what is not verified |
 | [RELEASE_TESTING](docs/RELEASE_TESTING.md) | The stages every release goes through |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | How the layers fit, and the rules they keep |
@@ -166,7 +198,8 @@ make deb      # builds ../jt-pve-storage-hpe_<version>_all.deb
 
 ## Disclaimer
 
-HPE and MSA are trademarks of Hewlett Packard Enterprise. This project is not
+HPE, MSA, Nimble Storage and Alletra are trademarks of Hewlett Packard
+Enterprise. This project is not
 affiliated with or endorsed by Hewlett Packard Enterprise.
 
 This software is provided "as is", without warranty of any kind. See

@@ -22,7 +22,7 @@ use PVE::Storage::Custom::HPE::Common::Multipath qw(
     is_device_in_use
 );
 
-our $VERSION = '0.8.0~beta1';
+our $VERSION = '0.9.0~beta1';
 
 # HPE Nimble Storage and HPE Alletra 5000/6000 (NimbleOS), over NimbleOS REST
 # on port 5392. The host-side work is BlockBase's, exactly as for the MSA;
@@ -1463,11 +1463,16 @@ sub _array_get_portals {
     my $subnet = $scfg->{'nimble-subnet'};
     $subnet = undef unless defined $subnet && length $subnet;
 
+    # The group as the ping of this same activation read it (cached for
+    # GROUP_TTL), so a poll reads the group once, not twice (rule 19).
+    my $storeid = $class->_storeid_of(%opts);
+    my $held = length($storeid) ? eval { $class->_group_settings($scfg, $storeid) } : undef;
+
     my $portals = $class->_api($scfg, %opts)->iscsi_portals(%opts,
-        (defined $subnet ? (subnet => $subnet) : ()));
+        (defined $subnet ? (subnet => $subnet) : ()),
+        (ref($held) eq 'HASH' ? (settings => $held) : ()));
 
     if (defined $subnet && !@$portals) {
-        my $storeid = $class->_storeid_of(%opts);
         $class->_warn_once($storeid, 'subnet-empty',
             "Storage '$storeid': the array reports no iSCSI data address on a"
           . " subnet labelled '$subnet' (nimble-subnet). Check the label on the"

@@ -334,7 +334,8 @@ package StubNimble {
     }
     sub iscsi_portals {
         my ($s, %o) = @_;
-        $s->call('iscsi_portals', 'subnet=' . ($o{subnet} // 'undef'));
+        $s->call('iscsi_portals', 'subnet=' . ($o{subnet} // 'undef'),
+            'held=' . (ref($o{settings}) eq 'HASH' ? 1 : 0));
         return defined $o{subnet} && $o{subnet} eq 'none' ? []
              : [ { portal => '192.0.2.21:3260', iqn => $s->{group}{group_target_name} } ];
     }
@@ -471,6 +472,8 @@ block(sub {
         '... and then writes the drop-in and registers the host');
     is(scalar(grep { /^system_get/ } $A->calls), 1, 'the group is read once per activation');
     ok((grep { /^iscsi_portals subnet=undef/ } $A->calls), 'portals from the API, no subnet filter');
+    ok((grep { /^iscsi_portals .*held=1/ } $A->calls),
+        '... handed the group the ping read, so the API does not read it again');
 
     for my $case (
         [ { unique_name_enabled => 1 }, qr/unique_name_enabled/, 'unique names' ],

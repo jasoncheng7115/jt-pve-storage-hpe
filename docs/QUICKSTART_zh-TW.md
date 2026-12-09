@@ -2,7 +2,9 @@
 
 English：[QUICKSTART.md](QUICKSTART.md)
 
-> **請先讀這段。** 這是測試版，其中沒有任何部分在 HPE MSA 上跑過。MSA 沒有模擬器：所有面向儲存伺服器的部分都依照 HPE 的 MSA 2070/2072 CLI Reference Guide 撰寫，並拿一個「手冊說儲存伺服器會拒絕的，它就拒絕」的假 MSA 測試。請使用非正式環境的叢集與儲存伺服器，保留獨立備份，並在開始之前先看過 [TESTING_zh-TW.md](TESTING_zh-TW.md)，那裡列出所有 `NOT VERIFIED` 的項目。
+> **請先讀這段。** 這是測試版，其中沒有任何部分在 HPE MSA、Nimble Storage 或 Alletra 5000/6000 上跑過。沒有模擬器可用：所有面向儲存伺服器的部分都依照 HPE 的文件撰寫，並拿一個「文件說儲存伺服器會拒絕的，它就拒絕」的假儲存伺服器測試。請使用非正式環境的叢集與儲存伺服器，保留獨立備份，並在開始之前先看過 [TESTING_zh-TW.md](TESTING_zh-TW.md)，那裡列出所有 `NOT VERIFIED` 的項目。
+
+第 1 到 8 節是給 HPE MSA（`hpemsa`）的。HPE Nimble Storage 或 Alletra 5000/6000（`hpenimble`）請照第 2 節安裝套件、照第 3 節檢查 multipath，然後照下方〈HPE Nimble／Alletra 5000/6000〉一節進行。
 
 ## 1. 前置需求
 
@@ -68,7 +70,7 @@ grep -rE 'no_path_retry|dev_loss_tmo|queue_if_no_path' \
 
 PVE 9.3 以後的版本，也請檢查叢集共用的 `/etc/pve/multipath.cfg`：那裡針對本外掛某個 WWID 的設定會蓋過外掛自己的設定，所以請不要在那裡新增本外掛 LUN 的項目。
 
-外掛會在第一次啟用時寫入自己的 drop-in 檔 `/etc/multipath/conf.d/hpemsa.conf`。該檔帶有版本標記；刪掉標記之後，外掛就會把它視為您的檔案，不再更動。
+外掛會在第一次啟用時寫入自己的 drop-in 檔 `/etc/multipath/conf.d/hpemsa.conf`（Nimble 儲存區是 `hpenimble.conf`）。該檔帶有版本標記；刪掉標記之後，外掛就會把它視為您的檔案，不再更動。
 
 ## 4. 新增儲存
 
@@ -91,19 +93,6 @@ pvesm add hpemsa msa1 \
 - 只寫 `--content images` 也可以；加上 `rootdir` 才能放容器的磁碟區。
 
 完整參數說明：[CONFIGURATION_zh-TW.md](CONFIGURATION_zh-TW.md)。
-
-**HPE Nimble／Alletra 5000/6000** 的儲存區類型是 `hpenimble`，尚未在任何儲存伺服器上驗證（NOT VERIFIED）。
-`hpe-portal` 填群組唯一的管理位址；`nimble-pool` 必填；iSCSI 需要群組啟用 Group Scoped Target，
-本外掛會檢查，但絕不修改。它要求什麼、拒絕什麼，請見 [CONFIGURATION_zh-TW.md](CONFIGURATION_zh-TW.md)。
-
-```bash
-pvesm add hpenimble nimble1 \
-    --hpe-portal 192.0.2.50 \
-    --hpe-username pveplugin --hpe-password '<password>' \
-    --hpe-protocol iscsi \
-    --nimble-pool default \
-    --content images
-```
 
 ## 5. 驗證
 
@@ -168,6 +157,90 @@ multipath -ll | grep -c MSA
 ```
 
 **絕不要為了清理而執行 `multipath -F`**（大寫 F）：它會清掉節點上所有未使用的 map，包括其他廠商的儲存。請一次只清一個 map，做法見 [TROUBLESHOOTING_zh-TW.md](TROUBLESHOOTING_zh-TW.md)。
+
+## HPE Nimble／Alletra 5000/6000
+
+> **從未在 NimbleOS 群組上執行過。** 儲存區類型 `hpenimble`（0.8.0）是依照 HPE 的 NimbleOS REST API Reference、HPE 的 SDK 與 OpenStack Cinder 驅動撰寫，並拿一個假群組（`t/fake/nimble.py`）測試。所有面向儲存伺服器的部分都是 NOT VERIFIED。如果您有群組可以測試，程序在 [FIRST_RUN_zh-TW.md](FIRST_RUN_zh-TW.md) 的 Nimble 部分，其中的步驟 N0 只需要唯讀帳號。
+
+### N1. 前置需求
+
+每一台 PVE 節點，除了第 1 節列的之外：
+
+- 能以 HTTPS 連到群組**管理位址**的連接埠 5392（NimbleOS REST API）。一個群組只有一個浮動管理位址，控制器切換時它會跟著群組走。
+- 使用 iSCSI 時，要能連到群組的 iSCSI 資料位址；使用 Fibre Channel 時，HBA 要已分區到群組的 FC target 連接埠。
+- **不要安裝 Nimble Linux Toolkit（NLT）。** 它會自己管理 iSCSI session 與 multipath 設定，HPE 的 CSI 驅動文件說它不相容。這些工作改由本外掛來做。
+
+群組端：
+
+- 一個有可用空間的 pool。每個群組都有一個叫 `default` 的 pool；外掛仍然要求您指名。
+- 使用 iSCSI 時：**Group Scoped Target**（`group_target_enabled`）。外掛在每一個資料位址上登入群組的 target 一次，並確認群組有這個 target；它從不替您開啟。只用 volume scoped target 匯出磁碟區的群組會被拒絕。
+- **`unique_name_enabled` 必須關閉**：開啟時群組會改寫新磁碟區的名稱。
+- 一個只給外掛用的帳號，以便和人的 session 分開。外掛至少需要哪一個 NimbleOS 角色是 NOT VERIFIED；它會建立與刪除磁碟區、快照、複製、initiator group 與存取控制紀錄。
+
+儲存區啟用時，外掛會逐項檢查，指出缺的是哪一項，而且從不修改群組設定：這些都是群組層級的設定，該由儲存伺服器的管理者決定。
+
+### N2. 新增儲存
+
+iSCSI：
+
+```bash
+pvesm add hpenimble nimble1 \
+    --hpe-portal 192.0.2.50 \
+    --hpe-username pveplugin \
+    --hpe-password 'SecurePassword' \
+    --hpe-protocol iscsi \
+    --nimble-pool default \
+    --content images,rootdir
+```
+
+Fibre Channel，放在 pool 中一個已經存在的資料夾：
+
+```bash
+pvesm add hpenimble nimfc \
+    --hpe-portal 192.0.2.50 \
+    --hpe-username pveplugin \
+    --hpe-password 'SecurePassword' \
+    --hpe-protocol fc \
+    --nimble-pool default \
+    --nimble-folder pve \
+    --content images
+```
+
+- **`--hpe-portal` 是群組的管理位址**，不必加連接埠：5392 是這個類型的預設值。之後不能修改。
+- **`--nimble-pool` 必填**，它和 `--nimble-folder` 之後都不能修改：那是這個儲存區的磁碟區所在的地方。
+- 在 Nimble 上儲存區 ID 不會被截短，所以不必很短；其中的 `-`、`_` 與 `.` 在群組上都會變成 `.`，所以 `nim-a` 與 `nim_a` 不能同時存在。
+- `--nimble-perfpolicy`（以名稱指定效能原則；它決定區塊大小，之後無法變更）與 `--nimble-subnet`（iSCSI：只用這個子網路的資料位址）是選填。
+
+所有選項：[CONFIGURATION_zh-TW.md](CONFIGURATION_zh-TW.md)。
+
+### N3. 驗證
+
+```bash
+pvesm status
+journalctl -t pvestatd -n 50 | grep hpe
+```
+
+儲存區應該顯示為 `active`，並帶有 pool 的容量。群組上，每一台啟用過這個儲存區的節點都有一個名為 `pve-<叢集>-<節點>` 的 initiator group，裡面是它的 IQN 或 WWPN；使用 iSCSI 時，`iscsiadm -m session` 會顯示每個資料位址各有一個連到群組 target 的 session。
+
+如果本節點的 initiator 已經在別人建立的 initiator group 裡，只有在 `per-node` 模式、該 group 恰好只含本節點的 initiator、通訊協定也相同時，外掛才會使用它；否則拒絕，並指出是哪個 group。外掛從不修改不是它建立的 initiator group。
+
+### N4. 建立磁碟、做快照、再移除
+
+```bash
+qm create 999 --name nimble-test --memory 1024
+qm set 999 --scsi0 nimble1:8                 # 8 GiB
+multipath -ll | grep -A6 Nimble
+qm snapshot 999 before_change
+qm listsnapshot 999
+qm delsnapshot 999 before_change
+qm destroy 999
+```
+
+在群組上，這顆磁碟是磁碟區 `pve-nimble1-999-disk0`，快照是 `pve-nimble1-999-disk0.pve-snap-before.change`（NimbleOS 的名稱不能有 `_`，所以換成 `.`）；其餘的名稱見 [NAMING_CONVENTIONS_zh-TW.md](NAMING_CONVENTIONS_zh-TW.md)。快照以離線狀態建立，而且永不過期。
+
+`qm destroy` 會比在 MSA 上久：NimbleOS 只刪除離線的磁碟區，而有 initiator 連線時它拒絕讓磁碟區離線。外掛先移除每一個對應，最多等 30 秒讓群組算出沒有任何連線，再不帶 `force` 讓磁碟區離線並刪除。磁碟區上有不是外掛建立的快照時不刪除，因為 NimbleOS 會把那些快照一起刪掉。被拒絕時，請從訊息內容查 [TROUBLESHOOTING_zh-TW.md](TROUBLESHOOTING_zh-TW.md) 的 Nimble 部分。
+
+結束之後節點上不應該留下任何 map（`multipath -ll | grep -c Nimble`）。這裡同樣**絕不要執行 `multipath -F`**。
 
 ## 後續閱讀
 

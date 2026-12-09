@@ -3,16 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>jt-pve-storage-hpe -- HPE MSA Storage Plugin for Proxmox VE (beta)</title>
-<meta name="description" content="Open-source HPE MSA 2070/2072 storage plugin for Proxmox VE: one VM disk is one MSA volume, over Fibre Channel or iSCSI with dm-multipath. Beta, never run on an HPE MSA. MIT License.">
+<title>jt-pve-storage-hpe -- HPE MSA and HPE Nimble / Alletra 5000/6000 Storage Plugin for Proxmox VE (beta)</title>
+<meta name="description" content="Open-source Proxmox VE storage plugin for HPE MSA 2070/2072 (hpemsa) and HPE Nimble Storage / Alletra 5000/6000 (hpenimble): one VM disk is one array volume, over Fibre Channel or iSCSI with dm-multipath. Beta, never run on an HPE MSA or a Nimble. MIT License.">
 
 <!-- Open Graph -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="jt-pve-storage-hpe">
-<meta property="og:description" content="HPE MSA storage plugin for Proxmox VE. Snapshots, linked clones, multipath. Beta, never run on an HPE MSA. Open source, MIT License.">
+<meta property="og:description" content="HPE MSA and HPE Nimble / Alletra 5000/6000 storage plugin for Proxmox VE. Snapshots, linked clones, multipath. Beta, never run on an HPE MSA or a Nimble. Open source, MIT License.">
 <meta property="og:url" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/">
 <meta property="og:site_name" content="jt-pve-storage-hpe">
-<meta property="og:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.8.0">
+<meta property="og:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.9.0">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="jt-pve-storage-hpe — HPE MSA Storage Plugin for Proxmox VE">
@@ -20,8 +20,8 @@
 <!-- Twitter Card -->
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="jt-pve-storage-hpe">
-<meta name="twitter:description" content="HPE MSA storage plugin for Proxmox VE. Beta. Open source, MIT License.">
-<meta name="twitter:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.8.0">
+<meta name="twitter:description" content="HPE MSA and HPE Nimble / Alletra 5000/6000 storage plugin for Proxmox VE. Beta. Open source, MIT License.">
+<meta name="twitter:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.9.0">
 
 <link rel="stylesheet" href="style.css">
 </head>
@@ -136,6 +136,10 @@
             <span class="lang-en">MSA Limits</span>
             <span class="lang-zh">MSA 的限制</span>
         </a>
+        <a href="#nimble" class="sidebar__link">
+            <span class="lang-en">Nimble / Alletra 5000/6000</span>
+            <span class="lang-zh">Nimble／Alletra 5000/6000</span>
+        </a>
         <a href="#multipath-safety" class="sidebar__link">
             <span class="lang-en">Multipath Safety</span>
             <span class="lang-zh">Multipath 安全規則</span>
@@ -194,15 +198,15 @@
     <div class="hero__glow"></div>
     <div class="hero__glow-left"></div>
     <div class="hero__content">
-        <div class="hero__badge">v0.8.0~beta1 <span class="hero__badge-sep"></span> MIT License</div>
+        <div class="hero__badge">v0.9.0~beta1 <span class="hero__badge-sep"></span> MIT License</div>
         <h1 class="hero__title">jt-pve-storage-hpe</h1>
         <p class="hero__project-desc">
-            <span class="lang-en">HPE MSA Storage Plugin for Proxmox VE</span>
-            <span class="lang-zh">HPE MSA 儲存伺服器的 Proxmox VE 儲存外掛</span>
+            <span class="lang-en">HPE MSA and HPE Nimble / Alletra 5000/6000 Storage Plugin for Proxmox VE</span>
+            <span class="lang-zh">HPE MSA 與 HPE Nimble／Alletra 5000/6000 儲存伺服器的 Proxmox VE 儲存外掛</span>
         </p>
         <p class="hero__subtitle">
-            <span class="lang-en">One PVE storage type, <code>hpemsa</code>, for the HPE MSA 2070/2072. Direct volume provisioning &mdash; one VM disk is one MSA volume &mdash; over Fibre Channel or iSCSI with dm-multipath, so the array's own snapshots, rollback and linked clones act on a single VM disk. Ported from the PowerVault ME family of jt-pve-storage-dellemc, which shares the MSA's controller platform. Beta: never run on an HPE MSA.</span>
-            <span class="lang-zh">一個 PVE storage type：<code>hpemsa</code>，對應 HPE MSA 2070／2072。採用直接配置磁碟區的模型 &mdash; 一顆 VM 磁碟就是一個 MSA 磁碟區 &mdash; 透過 Fibre Channel 或 iSCSI 搭配 dm-multipath，讓儲存伺服器自己的快照、倒回與連結複製都以一顆 VM 磁碟為單位運作。移植自 jt-pve-storage-dellemc 的 PowerVault ME 系列，兩者使用同源的控制器平台。測試版：從未在 HPE MSA 上跑過。</span>
+            <span class="lang-en">Two PVE storage types: <code>hpemsa</code> for the HPE MSA 2070/2072, and <code>hpenimble</code> for HPE Nimble Storage and HPE Alletra 5000/6000. Direct volume provisioning &mdash; one VM disk is one volume on the array &mdash; over Fibre Channel or iSCSI with dm-multipath, so the array's own snapshots, rollback and linked clones act on a single VM disk. The MSA family is ported from the PowerVault ME family of jt-pve-storage-dellemc, which shares the MSA's controller platform; the Nimble family speaks NimbleOS REST. Beta: never run on an HPE MSA or a Nimble.</span>
+            <span class="lang-zh">兩個 PVE storage type：<code>hpemsa</code> 對應 HPE MSA 2070／2072，<code>hpenimble</code> 對應 HPE Nimble Storage 與 HPE Alletra 5000／6000。採用直接配置磁碟區的模型 &mdash; 一顆 VM 磁碟就是儲存伺服器上的一個磁碟區 &mdash; 透過 Fibre Channel 或 iSCSI 搭配 dm-multipath，讓儲存伺服器自己的快照、倒回與連結複製都以一顆 VM 磁碟為單位運作。MSA 系列移植自 jt-pve-storage-dellemc 的 PowerVault ME 系列，兩者使用同源的控制器平台；Nimble 系列走 NimbleOS REST。測試版：從未在 HPE MSA 或 Nimble 上跑過。</span>
         </p>
         <div class="hero__actions">
             <a href="#installation" class="btn btn--primary">
@@ -227,13 +231,13 @@
     </h2>
     <div class="alert alert--danger">
         <strong>
-            <span class="lang-en">BETA SOFTWARE, NEVER RUN ON AN HPE MSA. No MSA has run any of this, and there is no simulator to run it on: everything that talks to the array is written from HPE's published CLI Reference Guide, tested against a fake MSA that refuses what the guide says the array refuses, and marked NOT VERIFIED until a real MSA has run it. Since 0.4.0, installing the package registers the <code>hpemsa</code> storage type, and since 0.8.0 also <code>hpenimble</code> for HPE Nimble Storage and Alletra 5000/6000, which has never run on a Nimble either: it is written from HPE's NimbleOS REST API Reference and tested against a fake Nimble in the same way. Use at your own risk.</span>
-            <span class="lang-zh">BETA 版軟體，從未在 HPE MSA 上跑過。沒有任何一台 MSA 跑過這裡的任何東西，也沒有模擬器可以跑：所有面向儲存伺服器的部分，都依照 HPE 公開的 CLI Reference Guide 撰寫，拿一個會拒絕「手冊上說儲存伺服器會拒絕的請求」的假 MSA 測試，在實機上跑過之前一律標為 NOT VERIFIED。從 0.4.0 起，安裝套件就會註冊 <code>hpemsa</code> storage type；0.8.0 起還會註冊對應 HPE Nimble Storage 與 Alletra 5000／6000 的 <code>hpenimble</code>，它同樣從未在 Nimble 上跑過：依 HPE 的 NimbleOS REST API Reference 撰寫，並以同樣方式拿假 Nimble 測試。使用風險自負。</span>
+            <span class="lang-en">BETA SOFTWARE, NEVER RUN ON AN HPE MSA OR A NIMBLE. No MSA has run any of this, and there is no simulator to run it on: everything that talks to the array is written from HPE's published CLI Reference Guide, tested against a fake MSA that refuses what the guide says the array refuses, and marked NOT VERIFIED until a real MSA has run it. Since 0.4.0, installing the package registers the <code>hpemsa</code> storage type, and since 0.8.0 also <code>hpenimble</code> for HPE Nimble Storage and Alletra 5000/6000, which has never run on a Nimble either: it is written from HPE's NimbleOS REST API Reference and tested against a fake Nimble in the same way. Use at your own risk.</span>
+            <span class="lang-zh">BETA 版軟體，從未在 HPE MSA 或 Nimble 上跑過。沒有任何一台 MSA 跑過這裡的任何東西，也沒有模擬器可以跑：所有面向儲存伺服器的部分，都依照 HPE 公開的 CLI Reference Guide 撰寫，拿一個會拒絕「手冊上說儲存伺服器會拒絕的請求」的假 MSA 測試，在實機上跑過之前一律標為 NOT VERIFIED。從 0.4.0 起，安裝套件就會註冊 <code>hpemsa</code> storage type；0.8.0 起還會註冊對應 HPE Nimble Storage 與 Alletra 5000／6000 的 <code>hpenimble</code>，它同樣從未在 Nimble 上跑過：依 HPE 的 NimbleOS REST API Reference 撰寫，並以同樣方式拿假 Nimble 測試。使用風險自負。</span>
         </strong>
         <ul>
             <li>
-                <span class="lang-en">Every array-facing behaviour is unverified: the CLI commands as written, the field names read back, the SCSI vendor and product strings that decide which devices the plugin touches, and the rule that turns a volume's WWN into the WWID the node sees. The verification section below names each item.</span>
-                <span class="lang-zh">所有面向儲存伺服器的行為都尚未驗證：照寫法送出的 CLI 指令、讀回來的欄位名稱、決定外掛會碰哪些裝置的 SCSI vendor／product 字串，以及把磁碟區 WWN 換算成節點所見 WWID 的規則。下方的驗證狀態逐項列出。</span>
+                <span class="lang-en">Every array-facing behaviour is unverified: the MSA CLI commands and NimbleOS REST requests as written, the field names read back, the SCSI vendor and product strings that decide which devices the plugin touches, and the rules that turn an MSA volume's WWN, or a Nimble volume's serial number, into the WWID the node sees. The verification section below names each item.</span>
+                <span class="lang-zh">所有面向儲存伺服器的行為都尚未驗證：照寫法送出的 MSA CLI 指令與 NimbleOS REST 請求、讀回來的欄位名稱、決定外掛會碰哪些裝置的 SCSI vendor／product 字串，以及把 MSA 磁碟區的 WWN、Nimble 磁碟區的序號換算成節點所見 WWID 的規則。下方的驗證狀態逐項列出。</span>
             </li>
             <li>
                 <span class="lang-en">A storage plugin runs as root, creates and deletes volumes on the array, and manipulates block devices on every node. A defect can destroy virtual machine data, take a storage offline, or leave a node in a state that only a reboot clears.</span>
@@ -252,8 +256,8 @@
                 <span class="lang-zh">請使用非正式環境的叢集與儲存伺服器，並保留獨立備份。儲存快照不是備份。</span>
             </li>
             <li>
-                <span class="lang-en">An independent community project. HPE and MSA are trademarks of Hewlett Packard Enterprise. This project is not affiliated with or endorsed by Hewlett Packard Enterprise.</span>
-                <span class="lang-zh">本專案為獨立的社群專案。HPE 與 MSA 是 Hewlett Packard Enterprise 的商標。本專案與 Hewlett Packard Enterprise 沒有任何隸屬或背書關係。</span>
+                <span class="lang-en">An independent community project. HPE, MSA, Nimble Storage and Alletra are trademarks of Hewlett Packard Enterprise. This project is not affiliated with or endorsed by Hewlett Packard Enterprise.</span>
+                <span class="lang-zh">本專案為獨立的社群專案。HPE、MSA、Nimble Storage 與 Alletra 是 Hewlett Packard Enterprise 的商標。本專案與 Hewlett Packard Enterprise 沒有任何隸屬或背書關係。</span>
             </li>
         </ul>
     </div>
@@ -270,8 +274,8 @@
         <span class="lang-zh">支援機型</span>
     </h2>
     <p class="section-subtitle">
-        <span class="lang-en">The name covers HPE; the package covers two HPE product lines, each with its own storage type: <code>hpemsa</code> for the MSA, and since 0.8.0 <code>hpenimble</code> for Nimble Storage and Alletra 5000/6000. This page describes the MSA in detail; the Nimble family's documentation is <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/CONFIGURATION.md">CONFIGURATION</a> and <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TESTING.md">TESTING</a> for now.</span>
-        <span class="lang-zh">名稱寫的是 HPE，套件涵蓋兩條 HPE 產品線，各有自己的 storage type：MSA 用 <code>hpemsa</code>；0.8.0 起，Nimble Storage 與 Alletra 5000／6000 用 <code>hpenimble</code>。本頁詳細說明的是 MSA；Nimble 系列的說明目前在 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/CONFIGURATION.md">CONFIGURATION</a> 與 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TESTING.md">TESTING</a>。</span>
+        <span class="lang-en">The name covers HPE; the package covers two HPE product lines, each with its own storage type: <code>hpemsa</code> for the MSA, and since 0.8.0 <code>hpenimble</code> for Nimble Storage and Alletra 5000/6000. Most of this page applies to both; what the Nimble family does differently is in <a href="#nimble">Nimble / Alletra 5000/6000</a>.</span>
+        <span class="lang-zh">名稱寫的是 HPE，套件涵蓋兩條 HPE 產品線，各有自己的 storage type：MSA 用 <code>hpemsa</code>；0.8.0 起，Nimble Storage 與 Alletra 5000／6000 用 <code>hpenimble</code>。本頁大部分內容兩者都適用；Nimble 系列不同的地方，見 <a href="#nimble">Nimble／Alletra 5000/6000</a>。</span>
     </p>
     <div class="table-wrap">
         <table>
@@ -359,8 +363,8 @@
         </table>
     </div>
     <p>
-        <span class="lang-en">Why <code>hpemsa</code> and not <code>hpe</code>: the type string is written into every <code>storage.cfg</code> that uses it and cannot be changed later. Keeping the product line in it leaves room for another HPE product line without breaking existing configurations. The type is chosen at <code>pvesm add</code> time and never probed from the array, because <code>storage.cfg</code> is parsed constantly, including while the array is unreachable.</span>
-        <span class="lang-zh">為什麼是 <code>hpemsa</code> 而不是 <code>hpe</code>：type 字串會寫進每一份使用它的 <code>storage.cfg</code>，日後不能再改。把產品線放進名稱，日後加入其他 HPE 產品線時，既有設定不必改變。type 在 <code>pvesm add</code> 時就決定，從不向儲存伺服器探測，因為 <code>storage.cfg</code> 隨時都在被解析，包括儲存伺服器連不上的時候。</span>
+        <span class="lang-en">Why <code>hpemsa</code> and not <code>hpe</code>: the type string is written into every <code>storage.cfg</code> that uses it and cannot be changed later. Keeping the product line in it is what let a second one, <code>hpenimble</code>, be added in 0.8.0 without changing any existing configuration. The type is chosen at <code>pvesm add</code> time and never probed from the array, because <code>storage.cfg</code> is parsed constantly, including while the array is unreachable.</span>
+        <span class="lang-zh">為什麼是 <code>hpemsa</code> 而不是 <code>hpe</code>：type 字串會寫進每一份使用它的 <code>storage.cfg</code>，日後不能再改。把產品線放進名稱，0.8.0 才能加入第二條產品線 <code>hpenimble</code>，而既有設定一個字都不必改。type 在 <code>pvesm add</code> 時就決定，從不向儲存伺服器探測，因為 <code>storage.cfg</code> 隨時都在被解析，包括儲存伺服器連不上的時候。</span>
     </p>
     <div class="alert alert--info">
         <span class="lang-en"><strong>Beside jt-pve-storage-dellemc.</strong> HPE MSA and Dell PowerVault ME4/ME5 share a controller platform, and this plugin is ported from the PowerVault family of jt-pve-storage-dellemc. The two packages are designed to be installed on the same node: every option name, Perl module, state directory and multipath drop-in is distinct, and removing either package leaves the other's files alone.</span>
@@ -378,8 +382,8 @@
         <div class="card">
             <div class="card__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6v12a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2z"/><path d="M4 12h16"/><path d="M12 4v16"/></svg></div>
             <div class="card__title">
-                <span class="lang-en">1 VM disk = 1 MSA volume</span>
-                <span class="lang-zh">1 顆 VM 磁碟 = 1 個 MSA 磁碟區</span>
+                <span class="lang-en">1 VM disk = 1 array volume</span>
+                <span class="lang-zh">1 顆 VM 磁碟 = 1 個磁碟區</span>
             </div>
             <div class="card__desc">
                 <span class="lang-en">No LVM layer and no shared large LUN carved up locally. The array's snapshots, rollback and copies act on the unit an operator actually thinks about.</span>
@@ -393,8 +397,8 @@
                 <span class="lang-zh">儲存伺服器端的快照與倒回</span>
             </div>
             <div class="card__desc">
-                <span class="lang-en">PVE snapshots are the MSA's own. The node's cache is flushed before a snapshot, and flushed before and invalidated after a rollback, so pre-rollback pages are never written back on top of the restored data.</span>
-                <span class="lang-zh">PVE 的快照就是 MSA 自己的快照。快照之前先清空節點快取；倒回之前清空、之後使其失效，讓倒回前的髒頁不會被寫回到剛還原的資料上。</span>
+                <span class="lang-en">PVE snapshots are the array's own. The node's cache is flushed before a snapshot, and flushed before and invalidated after a rollback, so pre-rollback pages are never written back on top of the restored data.</span>
+                <span class="lang-zh">PVE 的快照就是儲存伺服器自己的快照。快照之前先清空節點快取；倒回之前清空、之後使其失效，讓倒回前的髒頁不會被寫回到剛還原的資料上。</span>
             </div>
         </div>
         <div class="card">
@@ -404,8 +408,8 @@
                 <span class="lang-zh">即時連結複製</span>
             </div>
             <div class="card__desc">
-                <span class="lang-en">A linked clone is a snapshot of the template's volume: MSA snapshots are writable and mappable, so nothing is copied. Full Clone remains a PVE-side block copy &mdash; a PVE architectural decision, not a plugin limitation.</span>
-                <span class="lang-zh">連結複製是範本磁碟區的一個快照：MSA 的快照可寫入、可對應，所以完全不複製資料。完整複製仍是 PVE 端的逐區塊複製 &mdash; 那是 PVE 的架構決策，不是外掛的限制。</span>
+                <span class="lang-en">A linked clone is a snapshot of the template's volume: MSA snapshots are writable and mappable, so nothing is copied. On a Nimble it is a clone volume of the template's marker snapshot, created without the template's mappings. Full Clone remains a PVE-side block copy &mdash; a PVE architectural decision, not a plugin limitation.</span>
+                <span class="lang-zh">連結複製是範本磁碟區的一個快照：MSA 的快照可寫入、可對應，所以完全不複製資料。在 Nimble 上，它是範本標記快照的一個複製磁碟區，建立時不帶範本的對應。完整複製仍是 PVE 端的逐區塊複製 &mdash; 那是 PVE 的架構決策，不是外掛的限制。</span>
             </div>
         </div>
         <div class="card">
@@ -415,8 +419,8 @@
                 <span class="lang-zh">歸屬邊界</span>
             </div>
             <div class="card__desc">
-                <span class="lang-en">The plugin acts only on names it generated for the storage it runs for. A snapshot's name does not carry its volume's, so whose it is is proved from the array's <code>show snapshots</code> before it is listed or deleted; a snapshot made by hand is left alone.</span>
-                <span class="lang-zh">外掛只處理它為所屬儲存區產生的名稱。快照名稱不含磁碟區名稱，所以它屬於誰，要先從儲存伺服器的 <code>show snapshots</code> 證明，才會列出或刪除；手動建立的快照不會被動到。</span>
+                <span class="lang-en">The plugin acts only on names it generated for the storage it runs for. On an MSA a snapshot's name does not carry its volume's, so whose it is is proved from the array's <code>show snapshots</code> before it is listed or deleted; on a Nimble the name carries it and the array's <code>vol_id</code> must agree. A snapshot made by hand is left alone.</span>
+                <span class="lang-zh">外掛只處理它為所屬儲存區產生的名稱。在 MSA 上，快照名稱不含磁碟區名稱，所以它屬於誰，要先從儲存伺服器的 <code>show snapshots</code> 證明，才會列出或刪除；在 Nimble 上，名稱裡就帶著磁碟區，而且儲存伺服器回報的 <code>vol_id</code> 必須一致。手動建立的快照不會被動到。</span>
             </div>
         </div>
         <div class="card">
@@ -441,6 +445,17 @@
                 <span class="lang-zh">每個名稱都在 24 bytes 以內；MSA-DP+ pool 上的小磁碟會拉高到 8 GiB 下限；快照被拒絕、而儲存伺服器自己的數字顯示已滿時，訊息會指出授權；狀態輪詢在接近 1024 個磁碟區時警告；快照以 <code>never-delete</code> 的保留優先權保存。</span>
             </div>
         </div>
+        <div class="card">
+            <div class="card__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="1"/><rect x="3" y="14" width="18" height="6" rx="1"/><path d="M7 7h.01M7 17h.01"/></svg></div>
+            <div class="card__title">
+                <span class="lang-en">Nimble / Alletra 5000/6000</span>
+                <span class="lang-zh">Nimble／Alletra 5000/6000</span>
+            </div>
+            <div class="card__desc">
+                <span class="lang-en">Since 0.8.0, <code>hpenimble</code>: NimbleOS REST, iSCSI through the Group Scoped Target only, or Fibre Channel. A volume is deleted or restored only after every mapping is gone and the array counts no connection to it, and it is never forced offline. <a href="#nimble">What differs</a>.</span>
+                <span class="lang-zh">0.8.0 起的 <code>hpenimble</code>：走 NimbleOS REST，iSCSI 只支援 Group Scoped Target，或 Fibre Channel。磁碟區只有在所有對應都移除、儲存伺服器也算不到任何連線之後才會刪除或還原，而且絕不強制離線。<a href="#nimble">有哪些不同</a>。</span>
+            </div>
+        </div>
     </div>
 </section>
 
@@ -451,8 +466,8 @@
         <span class="lang-zh">支援的 Proxmox VE 操作</span>
     </h2>
     <p class="section-subtitle">
-        <span class="lang-en">The right-hand column says how far each row has been driven. No row has run on an MSA. &ldquo;Fake MSA&rdquo; means the real plugin, client and HTTPS transport drove it against <code>t/fake/msa.py</code>; &ldquo;Unit tests&rdquo; means it is implemented and covered by unit tests only.</span>
-        <span class="lang-zh">最右欄寫的是每一列實際驅動到哪裡。沒有任何一列在 MSA 上跑過。「假 MSA」表示用真正的外掛、用戶端與 HTTPS 傳輸層，對 <code>t/fake/msa.py</code> 跑過；「單元測試」表示已實作，但只有單元測試涵蓋。</span>
+        <span class="lang-en">The two right-hand columns say how far each row has been driven, for each family. No row has run on an MSA or a Nimble. &ldquo;Fake MSA&rdquo; and &ldquo;Fake Nimble&rdquo; mean the real plugin, client and HTTPS transport drove it against <code>t/fake/msa.py</code> or <code>t/fake/nimble.py</code>; &ldquo;Unit tests&rdquo; means it is implemented and covered by unit tests only; &ldquo;Shared code&rdquo; means the Nimble plugin uses the shared layer's implementation, which so far has been driven only through the MSA.</span>
+        <span class="lang-zh">最右邊兩欄寫的是每一列在各系列上實際驅動到哪裡。沒有任何一列在 MSA 或 Nimble 上跑過。「假 MSA」與「假 Nimble」表示用真正的外掛、用戶端與 HTTPS 傳輸層，對 <code>t/fake/msa.py</code> 或 <code>t/fake/nimble.py</code> 跑過；「單元測試」表示已實作，但只有單元測試涵蓋；「共用程式」表示 Nimble 外掛用的是共用底層的實作，而那份實作目前只透過 MSA 驅動過。</span>
     </p>
     <div class="table-wrap">
     <table>
@@ -461,55 +476,63 @@
                 <th><span class="lang-en">Operation</span><span class="lang-zh">操作</span></th>
                 <th><span class="lang-en">VM</span><span class="lang-zh">虛擬機</span></th>
                 <th><span class="lang-en">Container</span><span class="lang-zh">容器</span></th>
-                <th><span class="lang-en">Driven against</span><span class="lang-zh">實際驅動對象</span></th>
+                <th><span class="lang-en">MSA: driven against</span><span class="lang-zh">MSA：實際驅動對象</span></th>
+                <th><span class="lang-en">Nimble: driven against</span><span class="lang-zh">Nimble：實際驅動對象</span></th>
             </tr>
         </thead>
         <tbody>
             <tr>
                 <td><span class="lang-en">Create and remove a disk</span><span class="lang-zh">建立、移除磁碟</span>
-                    <div class="note"><span class="lang-en">A removed disk's own snapshots are deleted first: PVE does not, and the MSA refuses to delete a volume that still has them.</span><span class="lang-zh">移除磁碟時會先刪掉它自己的快照：PVE 不會這麼做，而 MSA 拒絕刪除仍有快照的磁碟區。</span></div>
+                    <div class="note"><span class="lang-en">A removed disk's own snapshots are deleted first: PVE does not, and the MSA refuses to delete a volume that still has them. On a Nimble the volume is then taken offline, never forced, once the array counts no connection to it; a snapshot the plugin did not make stops the delete.</span><span class="lang-zh">移除磁碟時會先刪掉它自己的快照：PVE 不會這麼做，而 MSA 拒絕刪除仍有快照的磁碟區。在 Nimble 上，接著要等儲存伺服器算不到任何連線，才把磁碟區設為離線，絕不強制；有不是外掛建立的快照時，刪除會停下來。</span></div>
                 </td>
                 <td>&#10003;</td><td>&#10003;</td>
                 <td><span class="lang-en">Fake MSA</span><span class="lang-zh">假 MSA</span></td>
+                <td><span class="lang-en">Fake Nimble</span><span class="lang-zh">假 Nimble</span></td>
             </tr>
             <tr>
                 <td><span class="lang-en">Grow a disk</span><span class="lang-zh">擴充磁碟</span>
-                    <div class="note"><span class="lang-en"><code>expand volume</code> takes an increment, so it is sent exactly once. The plugin then waits for the array to report the new size and refreshes each path of that one device and its multipath map.</span><span class="lang-zh"><code>expand volume</code> 收的是增量，所以只送一次。接著等儲存伺服器回報新的大小，再重新整理該裝置的每一條路徑與它的 multipath map。</span></div>
+                    <div class="note"><span class="lang-en"><code>expand volume</code> takes an increment, so it is sent exactly once. The plugin then waits for the array to report the new size and refreshes each path of that one device and its multipath map. A Nimble takes the new total size in MiB instead.</span><span class="lang-zh"><code>expand volume</code> 收的是增量，所以只送一次。接著等儲存伺服器回報新的大小，再重新整理該裝置的每一條路徑與它的 multipath map。Nimble 收的則是新的總大小，單位 MiB。</span></div>
                 </td>
                 <td>&#10003;</td><td>&#10003;</td>
                 <td><span class="lang-en">Fake MSA</span><span class="lang-zh">假 MSA</span></td>
+                <td><span class="lang-en">Fake Nimble</span><span class="lang-zh">假 Nimble</span></td>
             </tr>
             <tr>
                 <td><span class="lang-en">Shrink a disk</span><span class="lang-zh">縮小磁碟</span></td>
                 <td><span class="lang-en">refused</span><span class="lang-zh">拒絕</span></td>
                 <td><span class="lang-en">refused</span><span class="lang-zh">拒絕</span></td>
                 <td><span class="lang-en">Unit tests</span><span class="lang-zh">單元測試</span></td>
+                <td><span class="lang-en">Unit tests</span><span class="lang-zh">單元測試</span></td>
             </tr>
             <tr>
                 <td><span class="lang-en">Snapshot, list, delete</span><span class="lang-zh">快照建立、列出、刪除</span></td>
                 <td>&#10003;</td><td>&#10003;</td>
                 <td><span class="lang-en">Fake MSA</span><span class="lang-zh">假 MSA</span></td>
+                <td><span class="lang-en">Fake Nimble</span><span class="lang-zh">假 Nimble</span></td>
             </tr>
             <tr>
                 <td><span class="lang-en">Rollback</span><span class="lang-zh">快照倒回</span>
-                    <div class="note"><span class="lang-en">To the most recent snapshot only, unless <code>hpe-rollback-any-snapshot</code> is set: HPE does not document what a rollback does to newer snapshots. Refused while the device is in use, or when that cannot be established.</span><span class="lang-zh">只能倒回到最新的快照，除非設定了 <code>hpe-rollback-any-snapshot</code>：HPE 沒有說明倒回會對較新的快照做什麼。裝置使用中，或無法確認是否使用中時，一律拒絕。</span></div>
+                    <div class="note"><span class="lang-en">To the most recent snapshot only, unless <code>hpe-rollback-any-snapshot</code> is set: HPE does not document what a rollback does to newer snapshots. Refused while the device is in use, or when that cannot be established. On a Nimble the volume is unmapped from every host, taken offline, restored and set back online; the next start of the guest maps it again.</span><span class="lang-zh">只能倒回到最新的快照，除非設定了 <code>hpe-rollback-any-snapshot</code>：HPE 沒有說明倒回會對較新的快照做什麼。裝置使用中，或無法確認是否使用中時，一律拒絕。在 Nimble 上，磁碟區會從每一台主機解除對應、設為離線、還原、再設回上線；客體下次啟動時重新對應。</span></div>
                 </td>
                 <td>&#10003;</td><td>&#10003;</td>
                 <td><span class="lang-en">Fake MSA</span><span class="lang-zh">假 MSA</span></td>
+                <td><span class="lang-en">Fake Nimble</span><span class="lang-zh">假 Nimble</span></td>
             </tr>
             <tr>
                 <td><span class="lang-en">Template and linked clone</span><span class="lang-zh">範本與連結複製</span>
-                    <div class="note"><span class="lang-en">A linked clone is a snapshot of the template's volume. Deleting a template while a clone still reads from it is refused by the array, and reported as such.</span><span class="lang-zh">連結複製是範本磁碟區的一個快照。複製還在讀取時刪除範本，儲存伺服器會拒絕，外掛也照實回報。</span></div>
+                    <div class="note"><span class="lang-en">A linked clone is a snapshot of the template's volume. Deleting a template while a clone still reads from it is refused by the array, and reported as such. On a Nimble a linked clone is a clone volume of the template's marker snapshot; it is created without the template's mappings, and discarded if any remain.</span><span class="lang-zh">連結複製是範本磁碟區的一個快照。複製還在讀取時刪除範本，儲存伺服器會拒絕，外掛也照實回報。在 Nimble 上，連結複製是範本標記快照的一個複製磁碟區；建立時不帶範本的對應，若仍有殘留就丟棄。</span></div>
                 </td>
                 <td>&#10003;</td><td>&#10003;</td>
                 <td><span class="lang-en">Fake MSA</span><span class="lang-zh">假 MSA</span></td>
+                <td><span class="lang-en">Fake Nimble</span><span class="lang-zh">假 Nimble</span></td>
             </tr>
             <tr>
                 <td><span class="lang-en">Backup and restore (<code>vzdump</code> snapshot mode)</span><span class="lang-zh">備份與還原（<code>vzdump</code> snapshot 模式）</span>
-                    <div class="note"><span class="lang-en">The backup reads through a temporary clone of the snapshot, which is removed afterwards. It counts toward the snapshot licence while it exists.</span><span class="lang-zh">備份是透過該快照的一個暫時複製去讀取，結束後移除。它存在的期間也算在快照授權的數量裡。</span></div>
+                    <div class="note"><span class="lang-en">The backup reads through a temporary clone of the snapshot, which is removed afterwards. On an MSA it counts toward the snapshot licence while it exists; on a Nimble it is a clone volume, stripped of inherited mappings like every clone.</span><span class="lang-zh">備份是透過該快照的一個暫時複製去讀取，結束後移除。在 MSA 上，它存在的期間也算在快照授權的數量裡；在 Nimble 上，它是一個複製磁碟區，和每一個複製一樣會移除繼承來的對應。</span></div>
                 </td>
                 <td>&#10003;</td><td>&#10003;</td>
                 <td><span class="lang-en">Fake MSA</span><span class="lang-zh">假 MSA</span></td>
+                <td><span class="lang-en">Shared code</span><span class="lang-zh">共用程式</span></td>
             </tr>
             <tr>
                 <td><span class="lang-en">Live migration</span><span class="lang-zh">線上遷移</span>
@@ -518,29 +541,34 @@
                 <td>&#10003;</td>
                 <td><span class="lang-en">offline</span><span class="lang-zh">離線</span></td>
                 <td><span class="lang-en">Unit tests</span><span class="lang-zh">單元測試</span></td>
+                <td><span class="lang-en">Shared code</span><span class="lang-zh">共用程式</span></td>
             </tr>
             <tr>
                 <td><span class="lang-en">Move a disk to another storage</span><span class="lang-zh">把磁碟移到其他儲存</span></td>
                 <td>&#10003;</td><td>&#10003;</td>
                 <td><span class="lang-en">Unit tests</span><span class="lang-zh">單元測試</span></td>
+                <td><span class="lang-en">Shared code</span><span class="lang-zh">共用程式</span></td>
             </tr>
             <tr>
                 <td><span class="lang-en"><code>pvesm export</code> / <code>import</code>, cluster-to-cluster migration</span><span class="lang-zh"><code>pvesm export</code>／<code>import</code>、叢集對叢集移轉</span></td>
                 <td>&#10003;</td><td>&#10003;</td>
                 <td><span class="lang-en">Unit tests</span><span class="lang-zh">單元測試</span></td>
+                <td><span class="lang-en">Shared code</span><span class="lang-zh">共用程式</span></td>
             </tr>
             <tr>
                 <td><span class="lang-en">EFI disk, TPM state, cloud-init</span><span class="lang-zh">EFI 磁碟、TPM 狀態、cloud-init</span>
-                    <div class="note"><span class="lang-en">On an MSA-DP+ pool each is created at 8 GiB, HPE's minimum there, and the task log says so.</span><span class="lang-zh">在 MSA-DP+ pool 上，每一顆都會以 8 GiB（HPE 在 DP+ 上的下限）建立，並在作業紀錄裡寫明。</span></div>
+                    <div class="note"><span class="lang-en">On an MSA-DP+ pool each is created at 8 GiB, HPE's minimum there, and the task log says so. On a Nimble sizes are rounded up to whole MiB and no minimum is applied: HPE documents none (NOT VERIFIED).</span><span class="lang-zh">在 MSA-DP+ pool 上，每一顆都會以 8 GiB（HPE 在 DP+ 上的下限）建立，並在作業紀錄裡寫明。在 Nimble 上，大小向上取整到整數 MiB，不套用下限：HPE 沒有寫明下限（NOT VERIFIED）。</span></div>
                 </td>
                 <td>&#10003;</td><td>&mdash;</td>
                 <td><span class="lang-en">Fake MSA</span><span class="lang-zh">假 MSA</span></td>
+                <td><span class="lang-en">Shared code</span><span class="lang-zh">共用程式</span></td>
             </tr>
             <tr>
                 <td><span class="lang-en">Snapshot including RAM</span><span class="lang-zh">包含 RAM 的快照</span>
-                    <div class="note"><span class="lang-en">The RAM state volume's name either fits as it is or is replaced by a digest. With a 6-character storage id and a 9-digit VM id no room is left, and the snapshot is refused.</span><span class="lang-zh">RAM 狀態磁碟區的名稱，放得下就原樣使用，放不下就改用摘要。storage id 6 個字元、VM ID 9 位數時已沒有空間，快照會被拒絕。</span></div>
+                    <div class="note"><span class="lang-en">The RAM state volume's name either fits as it is or is replaced by a digest. With a 6-character storage id and a 9-digit VM id no room is left, and the snapshot is refused. On a Nimble the name is always exact.</span><span class="lang-zh">RAM 狀態磁碟區的名稱，放得下就原樣使用，放不下就改用摘要。storage id 6 個字元、VM ID 9 位數時已沒有空間，快照會被拒絕。在 Nimble 上，名稱一律原樣保留。</span></div>
                 </td>
                 <td>&#10003;</td><td>&mdash;</td>
+                <td><span class="lang-en">Unit tests</span><span class="lang-zh">單元測試</span></td>
                 <td><span class="lang-en">Unit tests</span><span class="lang-zh">單元測試</span></td>
             </tr>
             <tr>
@@ -550,6 +578,7 @@
                 <td><span class="lang-en">refused</span><span class="lang-zh">拒絕</span></td>
                 <td><span class="lang-en">refused</span><span class="lang-zh">拒絕</span></td>
                 <td><span class="lang-en">Unit tests</span><span class="lang-zh">單元測試</span></td>
+                <td><span class="lang-en">Shared code</span><span class="lang-zh">共用程式</span></td>
             </tr>
         </tbody>
     </table>
@@ -574,6 +603,10 @@
         <span class="lang-en">The fake MSA is only as right as its reading of the guide. Its first version read a name filter as a prefix match where HPE says &ldquo;contain&rdquo;, and the client passed because the fake was wrong in its favour. Where nothing could be established, this plugin refuses the operation rather than guessing at it. A refusal that names what it could not establish is recoverable; a guess that deletes the wrong volume is not.</span>
         <span class="lang-zh">假 MSA 的正確程度，只等於它對手冊的理解。它的第一版把名稱篩選讀成前置字串比對，而 HPE 寫的是「包含」，用戶端之所以通過，是因為假 MSA 錯得對它有利。凡是無法確立的地方，這個外掛會拒絕該操作，而不是用猜的。一個說得出「什麼無法確立」的拒絕是可以挽回的；一個刪錯磁碟區的猜測不是。</span>
     </p>
+    <p>
+        <span class="lang-en">The Nimble family has less to lean on still: no related project has run NimbleOS. Its client is written from HPE's NimbleOS REST API Reference, HPE's own SDKs and their integration tests, and the OpenStack Cinder driver, and is tested against <code>t/fake/nimble.py</code>, which refuses what those sources say a group refuses. Some of them disagree with each other &mdash; HPE's own test and HPE's Go SDK spell the code for restoring an online volume differently &mdash; and the plugin accepts either, because only a group can say which one it sends.</span>
+        <span class="lang-zh">Nimble 系列能依靠的更少：沒有任何相關專案跑過 NimbleOS。它的用戶端依 HPE 的 NimbleOS REST API Reference、HPE 自己的 SDK 與其整合測試，以及 OpenStack Cinder 驅動撰寫，並拿 <code>t/fake/nimble.py</code> 測試，它會拒絕這些來源說群組會拒絕的請求。其中有些來源彼此矛盾 &mdash; HPE 自己的測試與 HPE 的 Go SDK，對「還原上線中的磁碟區」那個錯誤碼拼法不同 &mdash; 外掛兩種都接受，因為只有群組本身能說它送的是哪一個。</span>
+    </p>
 </section>
 
 <!-- ---- How to help ---- -->
@@ -583,8 +616,8 @@
         <span class="lang-zh">如何協助這個專案</span>
     </h2>
     <p>
-        <span class="lang-en">What this project needs is not code. It is an MSA&rsquo;s answers: no MSA has been available to it, and every field name and command form waits for one.</span>
-        <span class="lang-zh">這個專案缺的不是程式，是 MSA 的回答：本專案從來沒有一台 MSA 可用，每一個欄位名稱與指令寫法都在等它。</span>
+        <span class="lang-en">What this project needs is not code. It is an MSA&rsquo;s answers, and a Nimble&rsquo;s: neither has been available to it, and every field name and request form waits for one.</span>
+        <span class="lang-zh">這個專案缺的不是程式，是 MSA 與 Nimble 的回答：本專案從來沒有任何一台可用，每一個欄位名稱與請求寫法都在等它們。</span>
     </p>
     <ul>
         <li>
@@ -592,12 +625,16 @@
             <span class="lang-zh"><strong>一個唯讀帳號就能開始。</strong>任何一台 MSA 2060、2062 或 2070 上具 <code>monitor</code> 角色的帳號 &mdash; 經銷商的展示機、客戶的儲存伺服器、HPE 售前實驗室 &mdash; 都能透過外掛所用的同一個 HTTPS 介面，取得十幾個 <code>show</code> 指令的 JSON 回答。儲存伺服器上什麼都不會改變。腳本在 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TESTING_zh-TW.md">docs/TESTING_zh-TW.md</a>。</span>
         </li>
         <li>
-            <span class="lang-en"><strong>Three host-side commands answer the two biggest questions</strong>, on any Linux host that sees one of the array&rsquo;s LUNs: <code>multipath -ll</code>, <code>/lib/udev/scsi_id -g -u /dev/sdX</code> and <code>sg_inq /dev/sdX</code>. They settle the vendor and product strings the plugin gates on, and the WWID rule.</span>
-            <span class="lang-zh"><strong>三個主機端指令就能回答兩個最大的問題</strong>，在任何看得到該儲存伺服器 LUN 的 Linux 主機上執行：<code>multipath -ll</code>、<code>/lib/udev/scsi_id -g -u /dev/sdX</code> 與 <code>sg_inq /dev/sdX</code>。它們能確認外掛據以過濾的 vendor／product 字串，以及 WWID 的組法。</span>
+            <span class="lang-en"><strong>For a Nimble or an Alletra 5000/6000, the same holds.</strong> A low-privilege account can log in over NimbleOS REST (<code>POST /v1/tokens</code> on port 5392), save the answers of a list of <code>GET</code> requests, and end its session with <code>DELETE /v1/tokens/&lt;id&gt;</code> carrying its <code>X-Auth-Token</code>. Nothing changes on the group. The steps are in <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/FIRST_RUN.md#hpe-nimble--alletra-50006000">docs/FIRST_RUN.md</a>.</span>
+            <span class="lang-zh"><strong>Nimble 或 Alletra 5000／6000 也一樣。</strong>一個低權限帳號就能透過 NimbleOS REST 登入（連接埠 5392 上的 <code>POST /v1/tokens</code>），保存一串 <code>GET</code> 請求的回答，再以帶著自己 <code>X-Auth-Token</code> 的 <code>DELETE /v1/tokens/&lt;id&gt;</code> 結束 session。群組上什麼都不會改變。步驟在 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/FIRST_RUN_zh-TW.md">docs/FIRST_RUN_zh-TW.md</a>。</span>
         </li>
         <li>
-            <span class="lang-en"><strong>Replace private values with a consistent placeholder rather than deleting the field.</strong> The field names and the shape of the answer are what this project needs, not the values. Keep one volume&rsquo;s <code>wwn</code> and the matching <code>scsi_id</code> line unchanged, or changed the same way.</span>
-            <span class="lang-zh"><strong>把私密的值換成一致的替代字，而不是刪掉欄位。</strong>本專案需要的是欄位名稱與回答的結構，不是值本身。請保留一個磁碟區的 <code>wwn</code> 與對應的 <code>scsi_id</code> 那一行不變，或以相同方式替換。</span>
+            <span class="lang-en"><strong>Three host-side commands answer the two biggest questions</strong>, on any Linux host that sees one of the array&rsquo;s LUNs: <code>multipath -ll</code>, <code>/lib/udev/scsi_id -g -u /dev/sdX</code> and <code>sg_inq /dev/sdX</code>. They settle the vendor and product strings the plugin gates on, and the WWID rule. On a Nimble the plugin expects vendor <code>Nimble</code>, product <code>Server</code>, and a WWID of <code>2</code> followed by the volume's <code>serial_number</code>; none of the three has been seen.</span>
+            <span class="lang-zh"><strong>三個主機端指令就能回答兩個最大的問題</strong>，在任何看得到該儲存伺服器 LUN 的 Linux 主機上執行：<code>multipath -ll</code>、<code>/lib/udev/scsi_id -g -u /dev/sdX</code> 與 <code>sg_inq /dev/sdX</code>。它們能確認外掛據以過濾的 vendor／product 字串，以及 WWID 的組法。在 Nimble 上，外掛預期 vendor 是 <code>Nimble</code>、product 是 <code>Server</code>，WWID 是 <code>2</code> 接上磁碟區的 <code>serial_number</code>；三者都還沒有人看過。</span>
+        </li>
+        <li>
+            <span class="lang-en"><strong>Replace private values with a consistent placeholder rather than deleting the field.</strong> The field names and the shape of the answer are what this project needs, not the values. Keep one volume&rsquo;s <code>wwn</code> (on a Nimble, <code>serial_number</code>) and the matching <code>scsi_id</code> line unchanged, or changed the same way. Keep serial numbers, WWPNs and IQNs as they are: they are what the matching rules are checked against.</span>
+            <span class="lang-zh"><strong>把私密的值換成一致的替代字，而不是刪掉欄位。</strong>本專案需要的是欄位名稱與回答的結構，不是值本身。請保留一個磁碟區的 <code>wwn</code>（Nimble 上是 <code>serial_number</code>）與對應的 <code>scsi_id</code> 那一行不變，或以相同方式替換。序號、WWPN 與 IQN 請原樣保留：比對規則就是拿它們來驗證的。</span>
         </li>
         <li>
             <span class="lang-en"><strong>With a non-production array, run it.</strong> <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/FIRST_RUN.md">docs/FIRST_RUN.md</a> starts read-only and stops before anything is created if the array does not answer as expected.</span>
@@ -605,8 +642,8 @@
         </li>
     </ul>
     <p>
-        <span class="lang-en">Send the files with the model and the firmware version from <code>show versions</code>: <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/issues" target="_blank" rel="noopener">github.com/jasoncheng7115/jt-pve-storage-hpe/issues</a></span>
-        <span class="lang-zh">請連同機型與 <code>show versions</code> 的韌體版本一起寄來：<a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/issues" target="_blank" rel="noopener">github.com/jasoncheng7115/jt-pve-storage-hpe/issues</a></span>
+        <span class="lang-en">Send the files with the model and the firmware version (<code>show versions</code> on an MSA, the group's <code>version_current</code> on a Nimble): <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/issues" target="_blank" rel="noopener">github.com/jasoncheng7115/jt-pve-storage-hpe/issues</a></span>
+        <span class="lang-zh">請連同機型與韌體版本（MSA 上是 <code>show versions</code>，Nimble 上是群組的 <code>version_current</code>）一起寄來：<a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/issues" target="_blank" rel="noopener">github.com/jasoncheng7115/jt-pve-storage-hpe/issues</a></span>
     </p>
 </section>
 
@@ -653,12 +690,17 @@
             <tbody>
                 <tr><td>MSA 2070 / 2072</td><td>HPE MSA 2070/2072 CLI Reference Guide, ED4 (2026-09)</td><td><span class="lang-en">CLI over HTTPS, JSON</span><span class="lang-zh">HTTPS 上的 CLI，JSON</span></td></tr>
                 <tr><td>MSA 2060 / 2062 / 1060</td><td>HPE MSA 1060/2060/2062 CLI Reference Guide, ED5 (2023-09)</td><td><span class="lang-en">CLI over HTTPS, JSON</span><span class="lang-zh">HTTPS 上的 CLI，JSON</span></td></tr>
+                <tr><td>Nimble Storage, Alletra 5000 / 6000</td><td><span class="lang-en">HPE NimbleOS REST API Reference (pages of 3.1.0.0, 4.4.0.0 and 5.2.1.0), HPE's Python and Go SDKs, the OpenStack Cinder driver</span><span class="lang-zh">HPE NimbleOS REST API Reference（3.1.0.0、4.4.0.0 與 5.2.1.0 版的頁面）、HPE 的 Python 與 Go SDK、OpenStack Cinder 驅動</span></td><td><span class="lang-en">REST over HTTPS, JSON, port 5392</span><span class="lang-zh">HTTPS 上的 REST，JSON，連接埠 5392</span></td></tr>
             </tbody>
         </table>
     </div>
     <p>
         <span class="lang-en">On the array: a virtual pool (<code>A</code> or <code>B</code>) with space in it, and a management user with the <code>standard</code> role or higher. For iSCSI, the host ports configured with IP addresses &mdash; the plugin reads them from the array and logs in itself. For Fibre Channel, zoning in place.</span>
         <span class="lang-zh">儲存伺服器端：一個有剩餘空間的虛擬 pool（<code>A</code> 或 <code>B</code>），以及一個具 <code>standard</code> 或更高角色的管理帳號。iSCSI 需要已設定 IP 位址的主機連接埠 &mdash; 外掛會從儲存伺服器讀出它們並自行登入。Fibre Channel 需要已完成 zoning。</span>
+    </p>
+    <p>
+        <span class="lang-en">On a Nimble or an Alletra 5000/6000: a pool, named in <code>nimble-pool</code>, and a management account on the group. For iSCSI, the group-scoped target enabled on the group: the plugin refuses a group without it and never enables it itself, because it is a group-wide setting. The group must not have <code>unique_name_enabled</code> set. HPE's Nimble Linux Toolkit must not be installed on the PVE nodes: it manages iSCSI sessions and multipath settings of its own.</span>
+        <span class="lang-zh">在 Nimble 或 Alletra 5000／6000 上：一個 pool（填在 <code>nimble-pool</code>），以及群組上的一個管理帳號。iSCSI 需要群組已啟用 group-scoped target：外掛會拒絕沒有啟用的群組，也從不自己去啟用，因為那是群組層級的設定。群組不得設定 <code>unique_name_enabled</code>。PVE 節點上不得安裝 HPE 的 Nimble Linux Toolkit：它會自己管理 iSCSI session 與 multipath 設定。</span>
     </p>
 
     <h3 class="subsection-title">
@@ -719,8 +761,8 @@
             </p>
             <pre><span class="cmd">sha256sum</span> -c SHA256SUMS --ignore-missing <span class="comment"># must say OK before installing</span></pre>
             <p>
-                <span class="lang-en">Check the sum before installing: this package writes to <code>/etc/multipath/conf.d</code> and talks to your array. The file name spells the version with a dot (<code>..._0.8.0.beta1-1_all.deb</code>) because GitHub will not serve an asset name containing <code>~</code>; the version inside the package is unchanged.</span>
-                <span class="lang-zh">安裝前先核對雜湊值：這個套件會寫入 <code>/etc/multipath/conf.d</code>，也會與你的儲存伺服器通訊。檔名裡的版本用點分隔（<code>..._0.8.0.beta1-1_all.deb</code>），因為 GitHub 不會提供檔名含 <code>~</code> 的附件；套件內部的版本不變。</span>
+                <span class="lang-en">Check the sum before installing: this package writes to <code>/etc/multipath/conf.d</code> and talks to your array. The file name spells the version with a dot (<code>..._0.9.0.beta1-1_all.deb</code>) because GitHub will not serve an asset name containing <code>~</code>; the version inside the package is unchanged.</span>
+                <span class="lang-zh">安裝前先核對雜湊值：這個套件會寫入 <code>/etc/multipath/conf.d</code>，也會與你的儲存伺服器通訊。檔名裡的版本用點分隔（<code>..._0.9.0.beta1-1_all.deb</code>），因為 GitHub 不會提供檔名含 <code>~</code> 的附件；套件內部的版本不變。</span>
             </p>
         </div>
     </div>
@@ -790,6 +832,7 @@
             <tbody>
                 <tr><td>0.1.0 – 0.3.0</td><td><span class="lang-en">These versions registered no storage type. From 0.4.0 the <code>hpemsa</code> type exists on the node, and a user can add a storage of it.</span><span class="lang-zh">這些版本不會註冊任何 storage type。從 0.4.0 起，節點上會出現 <code>hpemsa</code> type，使用者可以新增這個 type 的儲存區。</span></td></tr>
                 <tr><td>0.4.0 or later</td><td><span class="lang-en">The plugin's code. The options a storage was created with stay as they are.</span><span class="lang-zh">外掛的程式。儲存區建立時的選項維持不變。</span></td></tr>
+                <tr><td><span class="lang-en">before 0.8.0</span><span class="lang-zh">0.8.0 之前</span></td><td><span class="lang-en">From 0.8.0 the <code>hpenimble</code> type exists on the node as well. Nothing changes for <code>hpemsa</code> storages.</span><span class="lang-zh">從 0.8.0 起，節點上也會出現 <code>hpenimble</code> type。<code>hpemsa</code> 儲存區沒有任何改變。</span></td></tr>
             </tbody>
         </table>
     </div>
@@ -802,14 +845,14 @@
             <span class="lang-zh"><strong>jt-pve-storage-dellemc。</strong>升級、移除或 purge 本套件時，只會移除本套件自己的模組與狀態目錄。只要其中任何一個開始碰 dellemc 的路徑，<code>t/00-packaging.t</code> 就會讓建置失敗。</span>
         </li>
         <li>
-            <span class="lang-en"><strong>A multipath file it did not write.</strong> The plugin's own drop-in, <code>/etc/multipath/conf.d/hpemsa.conf</code>, carries a version marker; a file without one is treated as the operator's and left alone.</span>
-            <span class="lang-zh"><strong>不是它寫的 multipath 設定檔。</strong>外掛自己的 drop-in &mdash; <code>/etc/multipath/conf.d/hpemsa.conf</code> &mdash; 帶有版本標記；沒有標記的檔案視為管理者自有，完全不動。</span>
+            <span class="lang-en"><strong>A multipath file it did not write.</strong> Each storage type's own drop-in, <code>/etc/multipath/conf.d/hpemsa.conf</code> or <code>hpenimble.conf</code>, carries a version marker; a file without one is treated as the operator's and left alone.</span>
+            <span class="lang-zh"><strong>不是它寫的 multipath 設定檔。</strong>每個 storage type 自己的 drop-in &mdash; <code>/etc/multipath/conf.d/hpemsa.conf</code> 或 <code>hpenimble.conf</code> &mdash; 帶有版本標記；沒有標記的檔案視為管理者自有，完全不動。</span>
         </li>
     </ul>
 
     <div class="alert alert--danger">
-        <span class="lang-en"><strong>Some options are fixed when the storage is created:</strong> <code>hpe-portal</code>, <code>msa-pool</code> and <code>hpe-name-prefix</code>. The prefix and the pool are part of what identifies every volume the storage has made; changing them would leave the plugin unable to find any of them, so an update that changes them is refused. Choose <code>hpe-host-mode</code> and <code>hpe-cluster-name</code> at creation too: both are part of the host objects' names.</span>
-        <span class="lang-zh"><strong>有些選項在建立儲存區時就固定下來：</strong><code>hpe-portal</code>、<code>msa-pool</code> 與 <code>hpe-name-prefix</code>。前置字串與 pool 是辨認該儲存區所建立的每一個磁碟區的依據；改掉它們會讓外掛再也找不到任何一個，所以會改動它們的更新一律拒絕。<code>hpe-host-mode</code> 與 <code>hpe-cluster-name</code> 也請在建立時就決定：兩者都是 host 物件名稱的一部分。</span>
+        <span class="lang-en"><strong>Some options are fixed when the storage is created:</strong> <code>hpe-portal</code>, <code>hpe-name-prefix</code>, <code>msa-pool</code>, and on a Nimble <code>nimble-pool</code> and <code>nimble-folder</code>. The prefix and the pool are part of what identifies every volume the storage has made; changing them would leave the plugin unable to find any of them, so an update that changes them is refused. Choose <code>hpe-host-mode</code> and <code>hpe-cluster-name</code> at creation too: both are part of the names of the host objects (on a Nimble, initiator groups).</span>
+        <span class="lang-zh"><strong>有些選項在建立儲存區時就固定下來：</strong><code>hpe-portal</code>、<code>hpe-name-prefix</code>、<code>msa-pool</code>，以及 Nimble 上的 <code>nimble-pool</code> 與 <code>nimble-folder</code>。前置字串與 pool 是辨認該儲存區所建立的每一個磁碟區的依據；改掉它們會讓外掛再也找不到任何一個，所以會改動它們的更新一律拒絕。<code>hpe-host-mode</code> 與 <code>hpe-cluster-name</code> 也請在建立時就決定：兩者都是 host 物件（Nimble 上是 initiator group）名稱的一部分。</span>
     </div>
 </section>
 
@@ -871,6 +914,22 @@
     </div>
 
     <h3 class="subsection-title">
+        <span class="lang-en">Add a Nimble / Alletra 5000/6000 storage</span>
+        <span class="lang-zh">新增 Nimble／Alletra 5000/6000 儲存區</span>
+    </h3>
+    <pre><span class="cmd">pvesm</span> add hpenimble nimble1 \
+    <span class="flag">--hpe-portal</span> 192.0.2.20 \
+    <span class="flag">--hpe-username</span> pveplugin \
+    <span class="flag">--hpe-password</span> <span class="string">'SecurePassword'</span> \
+    <span class="flag">--hpe-protocol</span> iscsi \
+    <span class="flag">--nimble-pool</span> default \
+    <span class="flag">--content</span> images,rootdir</pre>
+    <p>
+        <span class="lang-en">A group has one floating management address: give that one; the client uses port 5392. <code>nimble-pool</code> is required even though every group has a pool called <code>default</code>. For iSCSI the group-scoped target must already be enabled on the group, or the storage stays inactive with a message saying so; for Fibre Channel use <code>--hpe-protocol fc</code>. A dedicated account is recommended; the least NimbleOS role the plugin needs is not verified.</span>
+        <span class="lang-zh">群組只有一個浮動的管理位址：填那一個即可；用戶端使用連接埠 5392。雖然每個群組都有一個叫 <code>default</code> 的 pool，<code>nimble-pool</code> 仍然必填。iSCSI 需要群組事先已啟用 group-scoped target，否則儲存區會維持 inactive，並以訊息說明原因；Fibre Channel 請用 <code>--hpe-protocol fc</code>。建議使用專用帳號；外掛最少需要哪一個 NimbleOS 角色，尚未驗證。</span>
+    </p>
+
+    <h3 class="subsection-title">
         <span class="lang-en">Verify</span>
         <span class="lang-zh">驗證</span>
     </h3>
@@ -889,8 +948,8 @@
         <span class="lang-zh">設定選項</span>
     </h2>
     <p class="section-subtitle">
-        <span class="lang-en">Options the shared host-side layer uses carry the hpe- prefix; options that only mean something on an MSA carry msa-. PVE registers every plugin's options in one schema on the node, and a name declared twice stops every storage on the node &mdash; which is why none of them is named like jt-pve-storage-dellemc's dell- and pvault- options.</span>
-        <span class="lang-zh">共用主機端底層所用的選項以 hpe- 為前置字串；只在 MSA 上才有意義的選項以 msa- 為前置字串。PVE 把每個外掛的選項註冊在節點上的同一份 schema，同一個名稱宣告兩次會讓節點上的每一個儲存都停擺 &mdash; 所以沒有任何一個選項與 jt-pve-storage-dellemc 的 dell-、pvault- 選項同名。</span>
+        <span class="lang-en">Options the shared host-side layer uses carry the hpe- prefix; options that only mean something on an MSA carry msa-, and on a Nimble nimble-. PVE registers every plugin's options in one schema on the node, and a name declared twice stops every storage on the node &mdash; which is why none of them is named like jt-pve-storage-dellemc's dell- and pvault- options.</span>
+        <span class="lang-zh">共用主機端底層所用的選項以 hpe- 為前置字串；只在 MSA 上才有意義的選項以 msa- 為前置字串，只在 Nimble 上才有意義的以 nimble- 為前置字串。PVE 把每個外掛的選項註冊在節點上的同一份 schema，同一個名稱宣告兩次會讓節點上的每一個儲存都停擺 &mdash; 所以沒有任何一個選項與 jt-pve-storage-dellemc 的 dell-、pvault- 選項同名。</span>
     </p>
 
     <h3 class="subsection-title">
@@ -906,22 +965,22 @@
             </tr></thead>
             <tbody>
                 <tr><td><code>hpe-portal</code></td><td>—</td>
-                    <td><span class="lang-en">Management address(es), comma-separated; an address may carry a port. Required, cannot be changed later. An MSA has no floating management address, so list both controllers; the client moves to the next one when one does not answer</span>
-                        <span class="lang-zh">管理位址（可逗號分隔多個），位址可以帶連接埠。必填，且建立後不可變更。MSA 沒有浮動的管理位址，所以請兩個控制器都列入；其中一個不回應時，用戶端會換下一個</span></td></tr>
+                    <td><span class="lang-en">Management address(es), comma-separated; an address may carry a port. Required, cannot be changed later. An MSA has no floating management address, so list both controllers; the client moves to the next one when one does not answer. A Nimble group has one floating management address: give that one</span>
+                        <span class="lang-zh">管理位址（可逗號分隔多個），位址可以帶連接埠。必填，且建立後不可變更。MSA 沒有浮動的管理位址，所以請兩個控制器都列入；其中一個不回應時，用戶端會換下一個。Nimble 群組只有一個浮動的管理位址：填那一個即可</span></td></tr>
                 <tr><td><code>hpe-username</code></td><td>—</td>
-                    <td><span class="lang-en">Account on the array's management API, with the <code>standard</code> role or higher. Required</span><span class="lang-zh">儲存伺服器管理 API 的帳號，需要 <code>standard</code> 或更高的角色。必填</span></td></tr>
+                    <td><span class="lang-en">Account on the array's management API; on an MSA, with the <code>standard</code> role or higher. Required</span><span class="lang-zh">儲存伺服器管理 API 的帳號；MSA 上需要 <code>standard</code> 或更高的角色。必填</span></td></tr>
                 <tr><td><code>hpe-password</code></td><td>—</td>
                     <td><span class="lang-en">Password for that account. Required; never written to <code>storage.cfg</code></span><span class="lang-zh">該帳號的密碼。必填；不會寫進 <code>storage.cfg</code></span></td></tr>
                 <tr><td><code>hpe-ssl-verify</code></td><td><code>0</code></td>
                     <td><span class="lang-en">Verify the array's TLS certificate. With <code>0</code> the connection is still encrypted, but the certificate is not checked</span><span class="lang-zh">是否驗證儲存伺服器的 TLS 憑證。設為 <code>0</code> 時連線仍然加密，只是不檢查憑證</span></td></tr>
                 <tr><td><code>hpe-protocol</code></td><td><code>iscsi</code></td>
-                    <td><span class="lang-en"><code>iscsi</code> or <code>fc</code>. SAS is not implemented</span><span class="lang-zh"><code>iscsi</code> 或 <code>fc</code>。SAS 沒有實作</span></td></tr>
+                    <td><span class="lang-en"><code>iscsi</code> or <code>fc</code>. SAS is not implemented. On a Nimble, iSCSI needs the group-scoped target enabled on the group</span><span class="lang-zh"><code>iscsi</code> 或 <code>fc</code>。SAS 沒有實作。在 Nimble 上，iSCSI 需要群組已啟用 group-scoped target</span></td></tr>
                 <tr><td><code>hpe-host-mode</code></td><td><code>per-node</code></td>
-                    <td><span class="lang-en">One host object per PVE node, or <code>shared</code>: one host object for the whole cluster. A host already in a host group is mapped through it, never moved</span><span class="lang-zh">每個 PVE 節點一個 host 物件，或 <code>shared</code>：整個叢集共用一個 host 物件。已經在 host group 裡的 host 會透過該群組對應，絕不搬動</span></td></tr>
+                    <td><span class="lang-en">One host object per PVE node, or <code>shared</code>: one host object for the whole cluster. A host already in a host group is mapped through it, never moved. On a Nimble it is an initiator group, and one the plugin did not create is never changed</span><span class="lang-zh">每個 PVE 節點一個 host 物件，或 <code>shared</code>：整個叢集共用一個 host 物件。已經在 host group 裡的 host 會透過該群組對應，絕不搬動。在 Nimble 上是 initiator group，而不是外掛建立的 initiator group 絕不修改</span></td></tr>
                 <tr><td><code>hpe-cluster-name</code></td><td><span class="lang-en">the cluster's name</span><span class="lang-zh">叢集名稱</span></td>
-                    <td><span class="lang-en">Middle part of the host object names, <code>pve-&lt;cluster&gt;-&lt;node&gt;</code>. Left unset, <code>pvesm add</code> reads it from <code>/etc/pve/corosync.conf</code></span><span class="lang-zh">host 物件名稱 <code>pve-&lt;cluster&gt;-&lt;node&gt;</code> 的中間部分。未設定時，<code>pvesm add</code> 會從 <code>/etc/pve/corosync.conf</code> 讀出</span></td></tr>
+                    <td><span class="lang-en">Middle part of the host object (on a Nimble, initiator group) names, <code>pve-&lt;cluster&gt;-&lt;node&gt;</code>. Left unset, <code>pvesm add</code> reads it from <code>/etc/pve/corosync.conf</code></span><span class="lang-zh">host 物件（Nimble 上是 initiator group）名稱 <code>pve-&lt;cluster&gt;-&lt;node&gt;</code> 的中間部分。未設定時，<code>pvesm add</code> 會從 <code>/etc/pve/corosync.conf</code> 讀出</span></td></tr>
                 <tr><td><code>hpe-name-prefix</code></td><td><code>pve</code></td>
-                    <td><span class="lang-en">Leading part of every volume name. Only needed when two Proxmox clusters share one array. Set at <code>pvesm add</code> time only, and it must fit the 24-byte budget</span><span class="lang-zh">每一個磁碟區名稱的開頭。只有在兩個 Proxmox 叢集共用同一台儲存伺服器時才需要。只能在 <code>pvesm add</code> 時設定，而且必須放得進 24 bytes 的額度</span></td></tr>
+                    <td><span class="lang-en">Leading part of every volume name. Only needed when two Proxmox clusters share one array. Set at <code>pvesm add</code> time only, and on an MSA it must fit the 24-byte budget</span><span class="lang-zh">每一個磁碟區名稱的開頭。只有在兩個 Proxmox 叢集共用同一台儲存伺服器時才需要。只能在 <code>pvesm add</code> 時設定，而且在 MSA 上必須放得進 24 bytes 的額度</span></td></tr>
                 <tr><td><code>hpe-device-timeout</code></td><td><code>60</code></td>
                     <td><span class="lang-en">Seconds to wait for a volume's block device after it has been mapped</span><span class="lang-zh">磁碟區完成對應之後，等待它的區塊裝置出現的秒數</span></td></tr>
                 <tr><td><code>hpe-portal-probe-timeout</code></td><td><code>2</code></td>
@@ -963,6 +1022,38 @@
             </tbody>
         </table>
     </div>
+
+    <h3 class="subsection-title">
+        <span class="lang-en">Nimble / Alletra 5000/6000 options (nimble-)</span>
+        <span class="lang-zh">Nimble／Alletra 5000/6000 選項（nimble-）</span>
+    </h3>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>
+                <th><span class="lang-en">Option</span><span class="lang-zh">選項</span></th>
+                <th><span class="lang-en">Default</span><span class="lang-zh">預設</span></th>
+                <th><span class="lang-en">Description</span><span class="lang-zh">說明</span></th>
+            </tr></thead>
+            <tbody>
+                <tr><td><code>nimble-pool</code></td><td>—</td>
+                    <td><span class="lang-en">Pool new volumes are created in. Required although every group has one called <code>default</code>: a storage that silently used it would report and fill a pool nobody chose. Cannot be changed later. <code>pvesm status</code> reports this pool's capacity</span><span class="lang-zh">新磁碟區建立在哪個 pool。雖然每個群組都有一個叫 <code>default</code> 的 pool，仍然必填：默默使用它的儲存區，會回報並填滿一個沒有人選過的 pool。建立後不可變更。<code>pvesm status</code> 回報的是這個 pool 的容量</span></td></tr>
+                <tr><td><code>nimble-folder</code></td><td>—</td>
+                    <td><span class="lang-en">Create every volume in this folder, which must already exist in <code>nimble-pool</code>; it is never created or changed. Cannot be changed later</span><span class="lang-zh">每個磁碟區都建立在這個資料夾中，資料夾必須已經存在於 <code>nimble-pool</code> 之中；外掛從不建立或修改它。建立後不可變更</span></td></tr>
+                <tr><td><code>nimble-perfpolicy</code></td><td><span class="lang-en">the array's default</span><span class="lang-zh">儲存伺服器的預設值</span></td>
+                    <td><span class="lang-en">Performance policy for new volumes, by name. It sets the volume's block size, which cannot be changed afterwards</span><span class="lang-zh">新磁碟區的效能原則，以名稱指定。它決定磁碟區的區塊大小，之後無法變更</span></td></tr>
+                <tr><td><code>nimble-subnet</code></td><td><span class="lang-en">every iSCSI data subnet</span><span class="lang-zh">所有 iSCSI 資料子網路</span></td>
+                    <td><span class="lang-en">iSCSI only: log in only to the data addresses of the subnet with this label</span><span class="lang-zh">僅限 iSCSI：只登入標籤為此值之子網路的資料位址</span></td></tr>
+            </tbody>
+        </table>
+    </div>
+    <pre><span class="cmd">pvesm</span> add hpenimble nimble-fc \
+    <span class="flag">--hpe-portal</span> 192.0.2.20 \
+    <span class="flag">--hpe-username</span> pveplugin \
+    <span class="flag">--hpe-password</span> <span class="string">'SecurePassword'</span> \
+    <span class="flag">--hpe-protocol</span> fc \
+    <span class="flag">--nimble-pool</span> default \
+    <span class="flag">--nimble-folder</span> proxmox \
+    <span class="flag">--content</span> images,rootdir</pre>
     <p>
         <span class="lang-en">Full reference, with the ranges and the reasons: <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/CONFIGURATION.md">docs/CONFIGURATION.md</a>.</span>
         <span class="lang-zh">完整說明（包含數值範圍與理由）：<a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/CONFIGURATION_zh-TW.md">docs/CONFIGURATION_zh-TW.md</a>。</span>
@@ -976,11 +1067,12 @@
         <span class="lang-zh">系統架構</span>
     </h2>
     <p class="section-subtitle">
-        <span class="lang-en">A port, not a new design: jt-pve-storage-dellemc's PowerVault family and its shared host-side layer, with the differences HPE's own CLI Reference Guide shows. The shared layer is kept as close to dellemc's as possible, so fixes can move between the two.</span>
-        <span class="lang-zh">這是移植，不是新設計：jt-pve-storage-dellemc 的 PowerVault 系列與它共用的主機端底層，加上 HPE 自己的 CLI Reference Guide 顯示的差異。共用底層盡量與 dellemc 保持一致，讓修正可以在兩者之間移動。</span>
+        <span class="lang-en">A port, not a new design: jt-pve-storage-dellemc's PowerVault family and its shared host-side layer, with the differences HPE's own CLI Reference Guide shows. The shared layer is kept as close to dellemc's as possible, so fixes can move between the two. The Nimble family is a second plugin on the same shared layer, with its own REST client and naming.</span>
+        <span class="lang-zh">這是移植，不是新設計：jt-pve-storage-dellemc 的 PowerVault 系列與它共用的主機端底層，加上 HPE 自己的 CLI Reference Guide 顯示的差異。共用底層盡量與 dellemc 保持一致，讓修正可以在兩者之間移動。Nimble 系列是建在同一個共用底層上的第二個外掛，有自己的 REST 用戶端與命名規則。</span>
     </p>
-    <pre>HPEMSAPlugin                         <span class="comment"># type, options, the _array_* methods</span>
-        |                            <span class="comment"># expressed as MSA CLI commands</span>
+    <pre>HPEMSAPlugin                         <span class="comment"># hpemsa: the _array_* methods as MSA CLI commands</span>
+HPENimblePlugin                      <span class="comment"># hpenimble: the same methods as NimbleOS REST,</span>
+        |                            <span class="comment"># plus offline/online and the connection count</span>
         v
 HPE::Common::BlockBase               <span class="comment"># activation, allocation, device</span>
         |                            <span class="comment"># discovery, snapshots, clones,</span>
@@ -988,6 +1080,8 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
         +-- HPE::MSA::API            <span class="comment"># login, logout, commands, return codes</span>
         |       +-- Common::REST     <span class="comment"># HTTPS transport: portals, timeouts</span>
         +-- HPE::MSA::Naming         <span class="comment"># MSA names (24 bytes)</span>
+        +-- HPE::Nimble::API         <span class="comment"># tokens, requests sent once, codes, 202 jobs</span>
+        +-- HPE::Nimble::Naming      <span class="comment"># Nimble names (215 characters, no '_')</span>
         +-- Common::ISCSI            <span class="comment"># initiator, portal probing, rescan</span>
         +-- Common::FC               <span class="comment"># HBA discovery, WWPN handling</span>
         +-- Common::Multipath        <span class="comment"># SCSI lifecycle, maps, vendor gate</span>
@@ -1035,10 +1129,10 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
             </tr></thead>
             <tbody>
                 <tr><td><span class="lang-en">Perl namespace</span><span class="lang-zh">Perl 命名空間</span></td><td><code>PVE::Storage::Custom::DellEMC::*</code></td><td><code>PVE::Storage::Custom::HPE::*</code></td></tr>
-                <tr><td><span class="lang-en">Option prefixes</span><span class="lang-zh">選項前置字串</span></td><td><code>dell-</code>, <code>pvault-</code></td><td><code>hpe-</code>, <code>msa-</code></td></tr>
+                <tr><td><span class="lang-en">Option prefixes</span><span class="lang-zh">選項前置字串</span></td><td><code>dell-</code>, <code>pvault-</code></td><td><code>hpe-</code>, <code>msa-</code>, <code>nimble-</code></td></tr>
                 <tr><td><span class="lang-en">State</span><span class="lang-zh">狀態目錄</span></td><td><code>/var/lib/pve-storage-dellemc</code></td><td><code>/var/lib/pve-storage-hpe</code></td></tr>
-                <tr><td><span class="lang-en">Multipath drop-in</span><span class="lang-zh">Multipath drop-in</span></td><td><span class="lang-en">dellemc's own file names</span><span class="lang-zh">dellemc 自己的檔名</span></td><td><code>/etc/multipath/conf.d/hpemsa.conf</code></td></tr>
-                <tr><td><span class="lang-en">Vendor gate</span><span class="lang-zh">廠商閘門</span></td><td><code>DellEMC</code>, <code>DELL</code>, <code>EMC</code>, <code>DGC</code></td><td><span class="lang-en">vendor <code>HP</code> or <code>HPE</code> <strong>and</strong> product <code>MSA &lt;model&gt;</code></span><span class="lang-zh">vendor 為 <code>HP</code> 或 <code>HPE</code>，<strong>而且</strong> product 為 <code>MSA &lt;機型&gt;</code></span></td></tr>
+                <tr><td><span class="lang-en">Multipath drop-in</span><span class="lang-zh">Multipath drop-in</span></td><td><span class="lang-en">dellemc's own file names</span><span class="lang-zh">dellemc 自己的檔名</span></td><td><code>/etc/multipath/conf.d/hpemsa.conf</code>, <code>hpenimble.conf</code></td></tr>
+                <tr><td><span class="lang-en">Vendor gate</span><span class="lang-zh">廠商閘門</span></td><td><code>DellEMC</code>, <code>DELL</code>, <code>EMC</code>, <code>DGC</code></td><td><span class="lang-en">vendor <code>HP</code> or <code>HPE</code> <strong>and</strong> product <code>MSA &lt;model&gt;</code>; for a Nimble, vendor <code>Nimble</code> <strong>and</strong> product <code>Server</code>. A pair is never mixed across families</span><span class="lang-zh">vendor 為 <code>HP</code> 或 <code>HPE</code>，<strong>而且</strong> product 為 <code>MSA &lt;機型&gt;</code>；Nimble 則是 vendor 為 <code>Nimble</code>，<strong>而且</strong> product 為 <code>Server</code>。兩個系列的配對絕不混用</span></td></tr>
             </tbody>
         </table>
     </div>
@@ -1087,8 +1181,8 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
         <li><span class="lang-en">Stop tracking the WWID only once the device is verifiably gone.</span><span class="lang-zh">確認裝置確實消失之後，才停止追蹤 WWID。</span></li>
     </ol>
     <p>
-        <span class="lang-en">More in <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/ARCHITECTURE.md">docs/ARCHITECTURE.md</a>.</span>
-        <span class="lang-zh">更多內容請見 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/ARCHITECTURE_zh-TW.md">docs/ARCHITECTURE_zh-TW.md</a>。</span>
+        <span class="lang-en">On a Nimble, step 6 is itself a sequence &mdash; see <a href="#nimble">Nimble / Alletra 5000/6000</a>. More in <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/ARCHITECTURE.md">docs/ARCHITECTURE.md</a>.</span>
+        <span class="lang-zh">在 Nimble 上，第 6 步本身就是一連串的步驟 &mdash; 見 <a href="#nimble">Nimble／Alletra 5000/6000</a>。更多內容請見 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/ARCHITECTURE_zh-TW.md">docs/ARCHITECTURE_zh-TW.md</a>。</span>
     </p>
 </section>
 
@@ -1176,6 +1270,128 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
     </p>
 </section>
 
+<!-- ---- Nimble / Alletra 5000/6000 ---- -->
+<section class="doc-section" id="nimble">
+    <h2 class="section-title">
+        <span class="lang-en">Nimble / Alletra 5000/6000</span>
+        <span class="lang-zh">Nimble／Alletra 5000/6000</span>
+    </h2>
+    <p class="section-subtitle">
+        <span class="lang-en">The second storage type, <code>hpenimble</code>, since 0.8.0. The host side &mdash; devices, multipath, the order of every operation &mdash; is the shared layer's, exactly as for the MSA. What differs is what NimbleOS requires around it. Written from HPE's NimbleOS REST API Reference, HPE's SDKs and the OpenStack Cinder driver; every row is NOT VERIFIED on a Nimble.</span>
+        <span class="lang-zh">第二個 storage type：<code>hpenimble</code>，0.8.0 起。主機端 &mdash; 裝置、multipath、每個操作的順序 &mdash; 用的是共用底層，與 MSA 完全相同。不同的是 NimbleOS 在這些操作前後要求的東西。依 HPE 的 NimbleOS REST API Reference、HPE 的 SDK 與 OpenStack Cinder 驅動撰寫；每一列在 Nimble 上都是 NOT VERIFIED。</span>
+    </p>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>
+                <th><span class="lang-en">Topic</span><span class="lang-zh">項目</span></th>
+                <th><span class="lang-en">NimbleOS</span><span class="lang-zh">NimbleOS</span></th>
+                <th><span class="lang-en">What the plugin does</span><span class="lang-zh">外掛的處理</span></th>
+            </tr></thead>
+            <tbody>
+                <tr>
+                    <td><strong><span class="lang-en">Management API</span><span class="lang-zh">管理 API</span></strong></td>
+                    <td><span class="lang-en">REST v1 on port 5392. <code>POST /v1/tokens</code> logs in and every request carries <code>X-Auth-Token</code>. Sessions are limited; how long an idle token lives is not documented</span><span class="lang-zh">連接埠 5392 上的 REST v1。以 <code>POST /v1/tokens</code> 登入，之後每個請求都帶 <code>X-Auth-Token</code>。session 數量有上限；閒置的 token 能活多久，文件沒有寫</span></td>
+                    <td><span class="lang-en">Logs out with <code>DELETE /v1/tokens/&lt;id&gt;</code>, carrying the token it ends. Every <code>POST</code>, <code>PUT</code> and <code>DELETE</code> is sent once; a 401 gets one fresh login and one resend, and a second 401 is reported as the account's role, not as an expired session</span><span class="lang-zh">以帶著要結束之 token 的 <code>DELETE /v1/tokens/&lt;id&gt;</code> 登出。每個 <code>POST</code>、<code>PUT</code> 與 <code>DELETE</code> 都只送一次；收到 401 時重新登入一次、重送一次，第二次 401 回報為帳號角色的問題，而不是 session 過期</span></td>
+                </tr>
+                <tr>
+                    <td><strong><span class="lang-en">Refusals and jobs</span><span class="lang-zh">拒絕與 job</span></strong></td>
+                    <td><span class="lang-en">An error body is a list of messages, each with a code. A 202 is an asynchronous job</span><span class="lang-zh">錯誤本體是一串訊息，每則各有一個碼。202 代表非同步 job</span></td>
+                    <td><span class="lang-en">Codes are collected from every message and matched as a set, never the text. A job succeeds only when its result says <code>succeeded</code>; a job that cannot be read is reported as &ldquo;outcome not known&rdquo;. A 404 means absent only with the array's own error body</span><span class="lang-zh">從每一則訊息收集碼，當成集合比對，絕不比對文字。job 只有在結果為 <code>succeeded</code> 時才算成功；讀不到的 job 回報為「結果不明」。404 只有帶著儲存伺服器自己的錯誤本體時，才算「不存在」</span></td>
+                </tr>
+                <tr>
+                    <td><strong><span class="lang-en">iSCSI target</span><span class="lang-zh">iSCSI target</span></strong></td>
+                    <td><span class="lang-en">A volume-scoped target (one IQN per volume) or the group-scoped target (one IQN for the group, a LUN per volume)</span><span class="lang-zh">volume-scoped target（每個磁碟區一個 IQN），或 group-scoped target（整個群組一個 IQN，每個磁碟區一個 LUN）</span></td>
+                    <td><span class="lang-en">Group-scoped only. Activation refuses a group whose <code>group_target_enabled</code> is not true or that reports no <code>group_target_name</code>. Every volume is created with <code>iscsi_target_scope group</code>, and a volume under a volume-scoped target is never mapped. The plugin never enables the setting: it is group-wide and changes how every other host's new volumes are exported</span><span class="lang-zh">只支援 group-scoped。群組的 <code>group_target_enabled</code> 不是 true，或沒有回報 <code>group_target_name</code> 時，啟用會被拒絕。每個磁碟區都以 <code>iscsi_target_scope group</code> 建立，掛在 volume-scoped target 下的磁碟區絕不對應。外掛從不自己啟用這個設定：它是群組層級的，會改變其他每一台主機新磁碟區的匯出方式</span></td>
+                </tr>
+                <tr>
+                    <td><strong><span class="lang-en">Group settings</span><span class="lang-zh">群組設定</span></strong></td>
+                    <td><span class="lang-en"><code>unique_name_enabled</code> transforms the names of new volumes, into what is not documented. iSCSI and FC can each be disabled</span><span class="lang-zh"><code>unique_name_enabled</code> 會改寫新磁碟區的名稱，改成什麼樣子文件沒有寫。iSCSI 與 FC 都可以各自停用</span></td>
+                    <td><span class="lang-en">Activation refuses a group with <code>unique_name_enabled</code>, and one that reports the storage's protocol disabled. A volume the array names differently from what was asked is deleted again. The NimbleOS version is logged once and never branched on</span><span class="lang-zh">群組設定了 <code>unique_name_enabled</code>，或回報該儲存區所用的協定已停用時，啟用會被拒絕。儲存伺服器取的名稱與要求的不同時，剛建立的磁碟區會被刪掉。NimbleOS 版本只記錄一次，從不據以分支</span></td>
+                </tr>
+                <tr>
+                    <td><strong><span class="lang-en">Delete</span><span class="lang-zh">刪除</span></strong></td>
+                    <td><span class="lang-en">The volume and all its snapshots must be offline. Taking a volume offline is refused while initiators are connected, unless <code>force</code></span><span class="lang-zh">磁碟區與它所有的快照都必須離線。有 initiator 連著時，設為離線會被拒絕，除非帶 <code>force</code></span></td>
+                    <td><span class="lang-en">After the shared unmap-everywhere order: no access control record left; no snapshot the plugin did not make; the array's <code>num_connections</code> must read 0 within 30 seconds &mdash; a count it does not report refuses; offline without <code>force</code>; delete. A refused delete puts the volume back online, and the message says which state it is in</span><span class="lang-zh">在共用的「先從每台主機解除對應」流程之後：不能留下任何存取控制紀錄；不能有不是外掛建立的快照；儲存伺服器的 <code>num_connections</code> 必須在 30 秒內變成 0 &mdash; 沒有回報這個數字就拒絕；不帶 <code>force</code> 設為離線；刪除。刪除被拒時把磁碟區設回上線，訊息會寫明它目前的狀態</span></td>
+                </tr>
+                <tr>
+                    <td><strong><span class="lang-en">Rollback</span><span class="lang-zh">倒回</span></strong></td>
+                    <td><span class="lang-en">A restore needs the volume offline. What it does to newer snapshots is not documented</span><span class="lang-zh">還原時磁碟區必須離線。它會對較新的快照做什麼，文件沒有寫</span></td>
+                    <td><span class="lang-en">Refused for a volume in a volume collection or with an online snapshot. Then: nothing on this node uses the device (undetermined refuses), flush, remove this node's device, unmap from every host, wait for 0 connections, offline, restore, online. Not remapped: the next start of the guest maps it. Most recent snapshot only, unless <code>hpe-rollback-any-snapshot</code></span><span class="lang-zh">磁碟區屬於 volume collection，或有上線中的快照時拒絕。接著：本節點沒有任何東西在用這個裝置（無法判斷就拒絕）、寫回快取、移除本節點的裝置、從每台主機解除對應、等連線數變成 0、離線、還原、上線。不重新對應：客體下次啟動時再對應。除非設定 <code>hpe-rollback-any-snapshot</code>，否則只能倒回最新的快照</span></td>
+                </tr>
+                <tr>
+                    <td><strong><span class="lang-en">Clones</span><span class="lang-zh">複製</span></strong></td>
+                    <td><span class="lang-en">A clone is a new volume made from a snapshot, which it depends on for its life. It inherits its parent's access control records</span><span class="lang-zh">複製是從快照建立的新磁碟區，終其一生都依賴那個快照。它會繼承來源的存取控制紀錄</span></td>
+                    <td><span class="lang-en">Clones are made only from snapshots: the template marker for a linked clone, a PVE snapshot for a backup's temporary clone. Each is asked for with <code>inherit_acl false</code>, then every record on it is removed and the list read back; if any remain, the clone is deleted again rather than handed out</span><span class="lang-zh">只從快照建立複製：連結複製用範本標記，備份的暫時複製用 PVE 快照。每一次都帶 <code>inherit_acl false</code>，之後移除它身上的每一筆紀錄並重新讀回；只要還有殘留，就把複製刪掉，而不是交出去</span></td>
+                </tr>
+                <tr>
+                    <td><strong><span class="lang-en">Mappings</span><span class="lang-zh">對應</span></strong></td>
+                    <td><span class="lang-en">An access control record without an initiator group grants every initiator; <code>apply_to</code> defaults to <code>both</code>, which also exposes online snapshots</span><span class="lang-zh">沒有 initiator group 的存取控制紀錄會開放給每一個 initiator；<code>apply_to</code> 預設為 <code>both</code>，連上線中的快照也會曝露出去</span></td>
+                    <td><span class="lang-en">The request is built so that it cannot be sent without an initiator group, always with <code>apply_to volume</code>. No LUN is sent: the array chooses</span><span class="lang-zh">請求的組法讓它不可能在沒有 initiator group 的情況下送出，而且一律帶 <code>apply_to volume</code>。不送 LUN：由儲存伺服器挑選</span></td>
+                </tr>
+                <tr>
+                    <td><strong><span class="lang-en">Snapshot expiry</span><span class="lang-zh">快照到期</span></strong></td>
+                    <td><span class="lang-en">A group can delete unmanaged snapshots after a TTL (<code>autoclean_unmanaged_snapshots_enabled</code>), and every PVE snapshot is unmanaged</span><span class="lang-zh">群組可以在 TTL 之後自動刪除未受管的快照（<code>autoclean_unmanaged_snapshots_enabled</code>），而 PVE 的快照全都是未受管的</span></td>
+                    <td><span class="lang-en">Every snapshot is created with <code>expiry_after 0</code>, never expires. A firmware that refuses the field gets the snapshot without it, and a warning says the group may delete PVE's snapshots</span><span class="lang-zh">每一個快照都帶 <code>expiry_after 0</code> 建立，永不過期。韌體不認得這個欄位時，快照會不帶它建立，並以一則警告說明群組可能會刪掉 PVE 的快照</span></td>
+                </tr>
+                <tr>
+                    <td><strong><span class="lang-en">Initiator groups</span><span class="lang-zh">Initiator group</span></strong></td>
+                    <td><span class="lang-en">Whether one initiator can be in two groups is not documented; a mapping grants a volume to every initiator in the group</span><span class="lang-zh">同一個 initiator 能否同時在兩個群組裡，文件沒有寫；一筆對應會把磁碟區開放給群組裡的每一個 initiator</span></td>
+                    <td><span class="lang-en">The plugin creates <code>pve-&lt;cluster&gt;-&lt;node&gt;</code> (or <code>pve-&lt;cluster&gt;-shared</code>), adds this node's initiators to it and never removes any. An operator's group is used only in <code>per-node</code> mode, and only when it holds exactly this node's initiators for the storage's protocol; anything else is refused, naming the group, and the group is never changed</span><span class="lang-zh">外掛建立 <code>pve-&lt;cluster&gt;-&lt;node&gt;</code>（或 <code>pve-&lt;cluster&gt;-shared</code>），把本節點的 initiator 加進去，從不移除任何成員。操作人員建的群組只在 <code>per-node</code> 模式下使用，而且只限它剛好只含本節點、該儲存區協定的 initiator；其他情況一律拒絕並指出群組名稱，群組本身絕不修改</span></td>
+                </tr>
+                <tr>
+                    <td><strong><span class="lang-en">Sizes</span><span class="lang-zh">大小</span></strong></td>
+                    <td><span class="lang-en">Whole MiB; a resize gives the new total, not an increment. No minimum is documented</span><span class="lang-zh">整數 MiB；擴充給的是新的總大小，不是增量。文件沒有寫下限</span></td>
+                    <td><span class="lang-en">Every size is rounded up to whole MiB. A volume only grows, and <code>force</code> is never sent</span><span class="lang-zh">每個大小都向上取整到整數 MiB。磁碟區只會擴充，從不送 <code>force</code></span></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h3 class="subsection-title">
+        <span class="lang-en">Names on the array</span>
+        <span class="lang-zh">儲存伺服器上的名稱</span>
+    </h3>
+    <p>
+        <span class="lang-en">A name may be 215 characters of letters, digits, <code>-</code>, <code>:</code> and <code>.</code>, and has no underscore, so <code>_</code> becomes <code>.</code>. Nothing is shortened or digested. Only PVE's own snapshot alphabet is accepted, so the encoding is one-to-one, and only a disk-like volume (disk, EFI disk, TPM state, cloud-init, EFI enrollment, fleecing image) can carry a snapshot, so every name decodes one way. Generated by the plugin's naming module for storage <code>nimble1</code>, VM 100:</span>
+        <span class="lang-zh">名稱最長 215 個字元，可用英數字、<code>-</code>、<code>:</code> 與 <code>.</code>，沒有底線，所以 <code>_</code> 會換成 <code>.</code>。不截短、不改用摘要。只接受 PVE 自己的快照名稱字元，所以編碼是一對一的；也只有磁碟類的磁碟區（磁碟、EFI 磁碟、TPM 狀態、cloud-init、EFI enrollment、fleecing 映像）可以有快照，所以每個名稱只有一種解讀。以下由外掛的命名模組，針對儲存區 <code>nimble1</code>、VM 100 產生：</span>
+    </p>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>
+                <th><span class="lang-en">Object</span><span class="lang-zh">物件</span></th>
+                <th><span class="lang-en">Example</span><span class="lang-zh">範例</span></th>
+            </tr></thead>
+            <tbody>
+                <tr><td><span class="lang-en">VM disk</span><span class="lang-zh">VM 磁碟</span></td><td><code>pve-nimble1-100-disk0</code></td></tr>
+                <tr><td><span class="lang-en">EFI disk, TPM state</span><span class="lang-zh">EFI 磁碟、TPM 狀態</span></td><td><code>pve-nimble1-100-efidisk0</code>, <code>pve-nimble1-100-tpmstate0</code></td></tr>
+                <tr><td>cloud-init</td><td><code>pve-nimble1-100-cloudinit</code></td></tr>
+                <tr><td><span class="lang-en">Snapshot <code>before_up</code></span><span class="lang-zh">快照 <code>before_up</code></span></td><td><code>pve-nimble1-100-disk0.pve-snap-before.up</code></td></tr>
+                <tr><td><span class="lang-en">Its RAM state</span><span class="lang-zh">它的 RAM 狀態</span></td><td><code>pve-nimble1-100-state-before.up</code></td></tr>
+                <tr><td><span class="lang-en">Template marker</span><span class="lang-zh">範本標記</span></td><td><code>pve-nimble1-100-disk0.pve-base</code></td></tr>
+                <tr><td><span class="lang-en">Temporary clone</span><span class="lang-zh">暫時複製</span></td><td><code>pve-nimble1-100-disk0-tmpsnap-&lt;token&gt;</code></td></tr>
+                <tr><td><span class="lang-en">Initiator group</span><span class="lang-zh">Initiator group</span></td><td><code>pve-mycluster-node1</code>, <code>pve-mycluster-shared</code></td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h3 class="subsection-title">
+        <span class="lang-en">Multipath</span>
+        <span class="lang-zh">Multipath</span>
+    </h3>
+    <p>
+        <span class="lang-en">The drop-in is <code>/etc/multipath/conf.d/hpenimble.conf</code>, for vendor <code>Nimble</code> and product <code>Server</code>: <code>group_by_prio</code>, <code>alua</code>, <code>service-time 0</code>, <code>no_path_retry 30</code>, <code>fast_io_fail_tmo 5</code>, <code>dev_loss_tmo 180</code>. multipath-tools' built-in entry for these arrays queues forever (<code>no_path_retry queue</code>) and HPE's own recommendation adds <code>dev_loss_tmo infinity</code>; neither is written, for the reason in <a href="#multipath-safety">Multipath Safety</a>. <code>no_path_retry 30</code> is HPE's own number. How long a controller failover really takes is not verified.</span>
+        <span class="lang-zh">drop-in 是 <code>/etc/multipath/conf.d/hpenimble.conf</code>，對象為 vendor <code>Nimble</code>、product <code>Server</code>：<code>group_by_prio</code>、<code>alua</code>、<code>service-time 0</code>、<code>no_path_retry 30</code>、<code>fast_io_fail_tmo 5</code>、<code>dev_loss_tmo 180</code>。multipath-tools 對這類儲存伺服器的內建條目會無限排隊（<code>no_path_retry queue</code>），HPE 自己的建議又加上 <code>dev_loss_tmo infinity</code>；兩者都不會寫入，理由見 <a href="#multipath-safety">Multipath 安全規則</a>。<code>no_path_retry 30</code> 是 HPE 自己的數字。控制器切換實際要多久，尚未驗證。</span>
+    </p>
+    <div class="alert alert--warning">
+        <span class="lang-en"><strong>Do not install HPE's Nimble Linux Toolkit on the PVE nodes.</strong> It manages iSCSI sessions and multipath settings of its own, and HPE's own CSI driver documents it as incompatible.</span>
+        <span class="lang-zh"><strong>不要在 PVE 節點上安裝 HPE 的 Nimble Linux Toolkit。</strong>它會自己管理 iSCSI session 與 multipath 設定，HPE 自己的 CSI 驅動文件也說明兩者不相容。</span>
+    </div>
+    <p>
+        <span class="lang-en">More: <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/ARCHITECTURE.md#the-second-family-hpe-nimble--alletra-50006000">ARCHITECTURE</a>, <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/CONFIGURATION.md">CONFIGURATION</a>, <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/NAMING_CONVENTIONS.md">NAMING_CONVENTIONS</a>, <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TROUBLESHOOTING.md#hpe-nimble--alletra-50006000">TROUBLESHOOTING</a>.</span>
+        <span class="lang-zh">更多內容：<a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/ARCHITECTURE_zh-TW.md">ARCHITECTURE</a>、<a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/CONFIGURATION_zh-TW.md">CONFIGURATION</a>、<a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/NAMING_CONVENTIONS_zh-TW.md">NAMING_CONVENTIONS</a>、<a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TROUBLESHOOTING_zh-TW.md">TROUBLESHOOTING</a>。</span>
+    </p>
+</section>
+
 <!-- ---- Multipath safety ---- -->
 <section class="doc-section" id="multipath-safety">
     <h2 class="section-title">
@@ -1216,8 +1432,8 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
                 <tr>
                     <td><span class="lang-en">Avoid <code>no_path_retry queue</code> and <code>dev_loss_tmo infinity</code></span>
                         <span class="lang-zh">避免 <code>no_path_retry queue</code> 與 <code>dev_loss_tmo infinity</code></span></td>
-                    <td><span class="lang-en">With every path down, queued I/O that can never complete puts processes into uninterruptible sleep and the node has to be power-cycled. The plugin's drop-in writes 18 / 5 / 60 (<code>no_path_retry</code> / <code>fast_io_fail_tmo</code> / <code>dev_loss_tmo</code>).</span>
-                        <span class="lang-zh">所有路徑失效時，永遠無法完成的排隊 I/O 會讓行程進入不可中斷睡眠，該節點只能斷電重開。外掛的 drop-in 寫入的是 18 / 5 / 60（<code>no_path_retry</code>／<code>fast_io_fail_tmo</code>／<code>dev_loss_tmo</code>）。</span></td>
+                    <td><span class="lang-en">With every path down, queued I/O that can never complete puts processes into uninterruptible sleep and the node has to be power-cycled. The plugin's drop-ins write 18 / 5 / 60 for an MSA and 30 / 5 / 180 for a Nimble (<code>no_path_retry</code> / <code>fast_io_fail_tmo</code> / <code>dev_loss_tmo</code>).</span>
+                        <span class="lang-zh">所有路徑失效時，永遠無法完成的排隊 I/O 會讓行程進入不可中斷睡眠，該節點只能斷電重開。外掛的 drop-in 對 MSA 寫入 18 / 5 / 60，對 Nimble 寫入 30 / 5 / 180（<code>no_path_retry</code>／<code>fast_io_fail_tmo</code>／<code>dev_loss_tmo</code>）。</span></td>
                 </tr>
                 <tr>
                     <td><span class="lang-en">On PVE 9.3, add no entry for this plugin's WWIDs in <code>/etc/pve/multipath.cfg</code></span>
@@ -1228,8 +1444,8 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
                 <tr>
                     <td><span class="lang-en">The plugin never rewrites a multipath file it did not create</span>
                         <span class="lang-zh">外掛不會改寫非它建立的 multipath 設定檔</span></td>
-                    <td><span class="lang-en">Its own drop-in, <code>hpemsa.conf</code>, carries a version marker; a file without one is treated as operator-owned and left untouched. It is never named <code>pve-*.conf</code>, PVE 9.3's own namespace in that directory.</span>
-                        <span class="lang-zh">它自己的 drop-in &mdash; <code>hpemsa.conf</code> &mdash; 帶有版本標記；沒有標記的檔案視為管理者自有，完全不動。它絕不命名為 <code>pve-*.conf</code>，那是 PVE 9.3 在該目錄裡自己的命名空間。</span></td>
+                    <td><span class="lang-en">Its own drop-ins, <code>hpemsa.conf</code> and <code>hpenimble.conf</code>, carry a version marker; a file without one is treated as operator-owned and left untouched. It is never named <code>pve-*.conf</code>, PVE 9.3's own namespace in that directory.</span>
+                        <span class="lang-zh">它自己的 drop-in &mdash; <code>hpemsa.conf</code> 與 <code>hpenimble.conf</code> &mdash; 帶有版本標記；沒有標記的檔案視為管理者自有，完全不動。它絕不命名為 <code>pve-*.conf</code>，那是 PVE 9.3 在該目錄裡自己的命名空間。</span></td>
                 </tr>
             </tbody>
         </table>
@@ -1247,30 +1463,31 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
             <thead><tr>
                 <th><span class="lang-en">Feature</span><span class="lang-zh">功能</span></th>
                 <th>HPE MSA (<code>hpemsa</code>)</th>
+                <th>HPE Nimble / Alletra 5000/6000 (<code>hpenimble</code>)</th>
             </tr></thead>
             <tbody>
-                <tr><td><span class="lang-en">VM disks and container root filesystems</span><span class="lang-zh">VM 磁碟與容器根檔案系統</span></td><td>✓</td></tr>
-                <tr><td><span class="lang-en">Snapshots</span><span class="lang-zh">快照</span></td><td>✓</td></tr>
+                <tr><td><span class="lang-en">VM disks and container root filesystems</span><span class="lang-zh">VM 磁碟與容器根檔案系統</span></td><td>✓</td><td>✓</td></tr>
+                <tr><td><span class="lang-en">Snapshots</span><span class="lang-zh">快照</span></td><td>✓</td><td>✓</td></tr>
                 <tr><td><span class="lang-en">Snapshot rollback</span><span class="lang-zh">快照倒回</span>
-                    <div class="note"><span class="lang-en">To the most recent snapshot; rolling back past newer ones is refused unless <code>hpe-rollback-any-snapshot 1</code></span><span class="lang-zh">僅限最新的快照；除非設定 <code>hpe-rollback-any-snapshot 1</code>，否則會拒絕跨過較新快照的倒回</span></div></td>
-                    <td>✓</td></tr>
-                <tr><td><span class="lang-en">Snapshot including RAM</span><span class="lang-zh">包含 RAM 的快照</span></td><td>✓</td></tr>
-                <tr><td><span class="lang-en">Templates and linked clones</span><span class="lang-zh">範本與連結複製</span></td><td>✓</td></tr>
-                <tr><td><span class="lang-en">Online grow</span><span class="lang-zh">線上擴充</span></td><td>✓</td></tr>
+                    <div class="note"><span class="lang-en">To the most recent snapshot; rolling back past newer ones is refused unless <code>hpe-rollback-any-snapshot 1</code>. On a Nimble the volume is unmapped from every host and taken offline for the restore</span><span class="lang-zh">僅限最新的快照；除非設定 <code>hpe-rollback-any-snapshot 1</code>，否則會拒絕跨過較新快照的倒回。在 Nimble 上，還原時磁碟區會從每台主機解除對應並設為離線</span></div></td>
+                    <td>✓</td><td>✓</td></tr>
+                <tr><td><span class="lang-en">Snapshot including RAM</span><span class="lang-zh">包含 RAM 的快照</span></td><td>✓</td><td>✓</td></tr>
+                <tr><td><span class="lang-en">Templates and linked clones</span><span class="lang-zh">範本與連結複製</span></td><td>✓</td><td>✓</td></tr>
+                <tr><td><span class="lang-en">Online grow</span><span class="lang-zh">線上擴充</span></td><td>✓</td><td>✓</td></tr>
                 <tr><td><span class="lang-en">Shrink</span><span class="lang-zh">縮小</span>
                     <div class="note"><span class="lang-en">It would truncate the guest filesystem</span><span class="lang-zh">會截斷客體的檔案系統</span></div></td>
-                    <td><span class="lang-en">refused</span><span class="lang-zh">拒絕</span></td></tr>
-                <tr><td><span class="lang-en">Live migration</span><span class="lang-zh">線上遷移</span></td><td>✓</td></tr>
-                <tr><td><span class="lang-en">Rename a snapshot</span><span class="lang-zh">重新命名快照</span></td><td><span class="lang-en">refused</span><span class="lang-zh">拒絕</span></td></tr>
+                    <td><span class="lang-en">refused</span><span class="lang-zh">拒絕</span></td><td><span class="lang-en">refused</span><span class="lang-zh">拒絕</span></td></tr>
+                <tr><td><span class="lang-en">Live migration</span><span class="lang-zh">線上遷移</span></td><td>✓</td><td>✓</td></tr>
+                <tr><td><span class="lang-en">Rename a snapshot</span><span class="lang-zh">重新命名快照</span></td><td><span class="lang-en">refused</span><span class="lang-zh">拒絕</span></td><td><span class="lang-en">refused</span><span class="lang-zh">拒絕</span></td></tr>
                 <tr><td><span class="lang-en">VM config backup volume</span><span class="lang-zh">VM 設定備份磁碟區</span>
-                    <div class="note"><span class="lang-en">Not offered: without the licence an MSA holds 64 snapshots in total, and a second object per snapshot would spend that budget twice</span><span class="lang-zh">不提供：沒有授權時 MSA 總共只能有 64 個快照，每個快照再多一個物件，等於把額度花兩次</span></div></td>
-                    <td>—</td></tr>
-                <tr><td><span class="lang-en">Multipath I/O</span><span class="lang-zh">多路徑 I/O</span></td><td>dm-multipath</td></tr>
-                <tr><td><span class="lang-en">Orphan device reaping</span><span class="lang-zh">殘留裝置清理</span></td><td>✓</td></tr>
-                <tr><td><span class="lang-en">SAS data path</span><span class="lang-zh">SAS 資料路徑</span></td><td><span class="lang-en">not implemented</span><span class="lang-zh">沒有實作</span></td></tr>
+                    <div class="note"><span class="lang-en">Not offered: without the licence an MSA holds 64 snapshots in total, and a second object per snapshot would spend that budget twice. The Nimble family does not offer it either</span><span class="lang-zh">不提供：沒有授權時 MSA 總共只能有 64 個快照，每個快照再多一個物件，等於把額度花兩次。Nimble 系列同樣不提供</span></div></td>
+                    <td>—</td><td>—</td></tr>
+                <tr><td><span class="lang-en">Multipath I/O</span><span class="lang-zh">多路徑 I/O</span></td><td>dm-multipath</td><td>dm-multipath</td></tr>
+                <tr><td><span class="lang-en">Orphan device reaping</span><span class="lang-zh">殘留裝置清理</span></td><td>✓</td><td>✓</td></tr>
+                <tr><td><span class="lang-en">SAS data path</span><span class="lang-zh">SAS 資料路徑</span></td><td><span class="lang-en">not implemented</span><span class="lang-zh">沒有實作</span></td><td><span class="lang-en">not implemented</span><span class="lang-zh">沒有實作</span></td></tr>
                 <tr><td><span class="lang-en">Full clone via the array</span><span class="lang-zh">儲存伺服器端完整複製</span>
                     <div class="note"><span class="lang-en">PVE implements Full Clone as a qemu-img block copy and never calls the plugin for it</span><span class="lang-zh">PVE 以 qemu-img 逐區塊複製實作完整複製，完全不呼叫外掛</span></div></td>
-                    <td><span class="lang-en">not possible</span><span class="lang-zh">無法做到</span></td></tr>
+                    <td><span class="lang-en">not possible</span><span class="lang-zh">無法做到</span></td><td><span class="lang-en">not possible</span><span class="lang-zh">無法做到</span></td></tr>
             </tbody>
         </table>
     </div>
@@ -1311,7 +1528,7 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
                 </tr>
                 <tr>
                     <td><strong>FIRST_RUN</strong></td>
-                    <td><span class="lang-en">For the first person to run it on a real MSA</span><span class="lang-zh">給第一位在真正 MSA 上執行的人</span></td>
+                    <td><span class="lang-en">For the first person to run it on a real MSA or Nimble</span><span class="lang-zh">給第一位在真正 MSA 或 Nimble 上執行的人</span></td>
                     <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/FIRST_RUN.md">English</a> &middot; <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/FIRST_RUN_zh-TW.md">繁體中文</a></td>
                 </tr>
                 <tr>
@@ -1351,8 +1568,8 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
         <span class="lang-zh">驗證狀態</span>
     </h2>
     <p class="section-subtitle">
-        <span class="lang-en">7,208 unit tests run without an array or a device. What they cannot tell you is whether the field names are right or whether a device ever appears; only an MSA can, and none has yet.</span>
-        <span class="lang-zh">7,208 個單元測試在沒有儲存伺服器、也沒有裝置的情況下執行。它們無法告訴你欄位名稱對不對、裝置會不會出現；只有 MSA 能回答，而目前還沒有任何一台跑過。</span>
+        <span class="lang-en">7,213 unit tests run without an array or a device. What they cannot tell you is whether the field names are right or whether a device ever appears; only an MSA or a Nimble can, and neither has yet.</span>
+        <span class="lang-zh">7,213 個單元測試在沒有儲存伺服器、也沒有裝置的情況下執行。它們無法告訴你欄位名稱對不對、裝置會不會出現；只有 MSA 或 Nimble 能回答，而目前兩者都還沒有任何一台跑過。</span>
     </p>
 
     <h3 class="subsection-title">
@@ -1390,6 +1607,20 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
                     <td><span class="lang-en">expected to work; the guide for them (ED5) shows the same commands</span><span class="lang-zh">應可運作；它們的手冊（ED5）列出的指令相同</span></td>
                 </tr>
                 <tr>
+                    <td><strong>Nimble Storage, Alletra 5000 / 6000</strong></td>
+                    <td>Fibre Channel</td>
+                    <td><span class="status-badge status-badge--planned">
+                        <span class="lang-en">not verified</span><span class="lang-zh">未驗證</span></span></td>
+                    <td><span class="lang-en">never run against a Nimble</span><span class="lang-zh">從未在任何 Nimble 上執行過</span></td>
+                </tr>
+                <tr>
+                    <td><strong>Nimble Storage, Alletra 5000 / 6000</strong></td>
+                    <td><span class="lang-en">iSCSI (group-scoped target)</span><span class="lang-zh">iSCSI（group-scoped target）</span></td>
+                    <td><span class="status-badge status-badge--planned">
+                        <span class="lang-en">not verified</span><span class="lang-zh">未驗證</span></span></td>
+                    <td><span class="lang-en">never run against a Nimble</span><span class="lang-zh">從未在任何 Nimble 上執行過</span></td>
+                </tr>
+                <tr>
                     <td><strong><span class="lang-en">Any MSA</span><span class="lang-zh">任何 MSA</span></strong></td>
                     <td>SAS</td>
                     <td><strong><span class="lang-en">not implemented</span><span class="lang-zh">沒有實作</span></strong></td>
@@ -1418,6 +1649,12 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
                     <td><span class="lang-en">The related project saw it on real hardware of the same lineage: listings that are trees, the default-mapping placeholder row, a host addressed as <code>&lt;name&gt;.*</code></span><span class="lang-zh">相關專案在同源實機上看到：樹狀的清單、預設對應的佔位資料列、以 <code>&lt;name&gt;.*</code> 指名的 host</span></td>
                     <td><span class="status-badge status-badge--partial"><span class="lang-en">carried over by expectation</span><span class="lang-zh">依預期沿用</span></span></td></tr>
                 <tr><td><span class="lang-en">Observed on an MSA</span><span class="lang-zh">在 MSA 上觀察到</span></td>
+                    <td>—</td>
+                    <td><span class="status-badge status-badge--planned"><span class="lang-en">nothing yet</span><span class="lang-zh">目前沒有</span></span></td></tr>
+                <tr><td><span class="lang-en">Read in HPE's NimbleOS sources</span><span class="lang-zh">在 HPE 的 NimbleOS 資料中讀到</span></td>
+                    <td><span class="lang-en">The NimbleOS REST API Reference, HPE's SDKs and the integration tests in them, and the Cinder driver: a volume must be offline to be deleted; a clone inherits its parent's records</span><span class="lang-zh">NimbleOS REST API Reference、HPE 的 SDK 及其中的整合測試，以及 Cinder 驅動：磁碟區必須離線才能刪除；複製會繼承來源的紀錄</span></td>
+                    <td><span class="status-badge status-badge--partial"><span class="lang-en">documentation and HPE's code only</span><span class="lang-zh">僅有文件與 HPE 程式碼依據</span></span></td></tr>
+                <tr><td><span class="lang-en">Observed on a Nimble</span><span class="lang-zh">在 Nimble 上觀察到</span></td>
                     <td>—</td>
                     <td><span class="status-badge status-badge--planned"><span class="lang-en">nothing yet</span><span class="lang-zh">目前沒有</span></span></td></tr>
             </tbody>
@@ -1450,9 +1687,41 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
             </tbody>
         </table>
     </div>
+    <h3 class="subsection-title">
+        <span class="lang-en">The questions only a Nimble can answer</span>
+        <span class="lang-zh">只有 Nimble 能回答的問題</span>
+    </h3>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>
+                <th><span class="lang-en">Question</span><span class="lang-zh">問題</span></th>
+                <th><span class="lang-en">Meanwhile</span><span class="lang-zh">在得到答案之前</span></th>
+            </tr></thead>
+            <tbody>
+                <tr><td><span class="lang-en">The iSCSI LUN of an ordinary volume under the group-scoped target. The reference says an iSCSI LUN &ldquo;is 0&rdquo;; if every volume really is LUN 0, iSCSI cannot work</span><span class="lang-zh">group-scoped target 下一般磁碟區的 iSCSI LUN。文件說 iSCSI 的 LUN「是 0」；如果每個磁碟區真的都是 LUN 0，iSCSI 就無法運作</span></td>
+                    <td><span class="lang-en">No LUN is sent; the plugin uses the one the array reports</span><span class="lang-zh">不送 LUN；外掛使用儲存伺服器回報的那一個</span></td></tr>
+                <tr><td><span class="lang-en">How the array counts connections once every mapping is gone, while the group-target session stays up</span><span class="lang-zh">所有對應都移除、而 group target 的 session 仍在時，儲存伺服器怎麼計算連線數</span></td>
+                    <td><span class="lang-en">Delete and rollback wait up to 30 seconds for 0, then refuse and say how many remain</span><span class="lang-zh">刪除與倒回最多等 30 秒讓它變成 0，之後拒絕，並說明還剩幾條</span></td></tr>
+                <tr><td><span class="lang-en">The SCSI strings (<code>Nimble</code> / <code>Server</code>) and the WWID, <code>2</code> + <code>serial_number</code></span><span class="lang-zh">SCSI 字串（<code>Nimble</code>／<code>Server</code>）與 WWID：<code>2</code> 加上 <code>serial_number</code></span></td>
+                    <td><span class="lang-en">From HPE's host library and multipath-tools; a wrong guess means no device is found, never a wrong device</span><span class="lang-zh">來自 HPE 的主機端函式庫與 multipath-tools；猜錯的後果是找不到裝置，而不是動錯裝置</span></td></tr>
+                <tr><td><span class="lang-en">What a restore does to newer snapshots, and what a delete does to snapshots the array made itself</span><span class="lang-zh">還原會對較新的快照做什麼；刪除會對儲存伺服器自己建立的快照做什麼</span></td>
+                    <td><span class="lang-en">Rollback to the most recent snapshot only; a delete is refused while a snapshot the plugin did not make exists</span><span class="lang-zh">只能倒回最新的快照；有不是外掛建立的快照時，刪除會被拒絕</span></td></tr>
+                <tr><td><span class="lang-en">Whether <code>inherit_acl</code> and <code>expiry_after</code> are accepted, and whether snapshot auto-deletion is on by default</span><span class="lang-zh"><code>inherit_acl</code> 與 <code>expiry_after</code> 是否被接受，以及快照自動刪除是否預設開啟</span></td>
+                    <td><span class="lang-en">Both are sent; a refusal is answered by removing the records afterwards, or by a warning</span><span class="lang-zh">兩者都會送；被拒時，前者改為事後移除紀錄，後者改為發出警告</span></td></tr>
+                <tr><td><span class="lang-en">The token's idle lifetime, the session limit, and the least role the plugin needs</span><span class="lang-zh">token 的閒置壽命、session 上限，以及外掛最少需要的角色</span></td>
+                    <td><span class="lang-en">A new login every 10 minutes and a logout at the end; one fresh login on a 401</span><span class="lang-zh">每 10 分鐘重新登入一次，結束時登出；收到 401 時重新登入一次</span></td></tr>
+                <tr><td><span class="lang-en">Whether <code>size</code> is MiB or MB, and the smallest volume (PVE's EFI disk is 528 KiB)</span><span class="lang-zh"><code>size</code> 是 MiB 還是 MB，以及最小的磁碟區大小（PVE 的 EFI 磁碟是 528 KiB）</span></td>
+                    <td><span class="lang-en">MiB, rounded up; no minimum applied</span><span class="lang-zh">以 MiB 計，向上取整；不套用下限</span></td></tr>
+                <tr><td><span class="lang-en">Which operations answer 202, the real structure of an error body, and what <code>unique_name_enabled</code> turns a name into</span><span class="lang-zh">哪些操作會回 202、錯誤本體的實際結構，以及 <code>unique_name_enabled</code> 會把名稱改成什麼</span></td>
+                    <td><span class="lang-en">Any request may become a job; codes are read from every message; such a group is refused</span><span class="lang-zh">任何請求都可能變成 job；從每一則訊息讀取碼；這種群組一律拒絕</span></td></tr>
+                <tr><td><span class="lang-en">How long a controller failover interrupts the paths</span><span class="lang-zh">控制器切換時路徑會中斷多久</span></td>
+                    <td><span class="lang-en"><code>no_path_retry 30</code>, HPE's own number</span><span class="lang-zh"><code>no_path_retry 30</code>，HPE 自己的數字</span></td></tr>
+            </tbody>
+        </table>
+    </div>
     <p>
-        <span class="lang-en">The full register &mdash; 21 items, each with what the code does meanwhile and how to answer it &mdash; and every field name the code reads, are in <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TESTING.md">docs/TESTING.md</a>. Before the first run against an array, work through <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/FIRST_RUN.md">docs/FIRST_RUN.md</a>.</span>
-        <span class="lang-zh">完整的清單 &mdash; 21 項，每一項都寫明在得到答案之前程式怎麼做、以及要怎麼回答 &mdash; 以及程式讀取的每一個欄位名稱，都在 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TESTING_zh-TW.md">docs/TESTING_zh-TW.md</a>。第一次接上儲存伺服器之前，請照著 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/FIRST_RUN_zh-TW.md">docs/FIRST_RUN_zh-TW.md</a> 走一遍。</span>
+        <span class="lang-en">The full register &mdash; 21 items, each with what the code does meanwhile and how to answer it &mdash; and every field name the code reads, are in <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TESTING.md">docs/TESTING.md</a>. The Nimble family has its own register in the same document, <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TESTING.md#not-verified-register-hpe-nimble--alletra-50006000">NOT VERIFIED register: HPE Nimble / Alletra 5000/6000</a>. Before the first run against an array, work through <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/FIRST_RUN.md">docs/FIRST_RUN.md</a>; for a Nimble, its <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/FIRST_RUN.md#hpe-nimble--alletra-50006000">Nimble part</a>.</span>
+        <span class="lang-zh">完整的清單 &mdash; 21 項，每一項都寫明在得到答案之前程式怎麼做、以及要怎麼回答 &mdash; 以及程式讀取的每一個欄位名稱，都在 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TESTING_zh-TW.md">docs/TESTING_zh-TW.md</a>。Nimble 系列在同一份文件裡有自己的清單。第一次接上儲存伺服器之前，請照著 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/FIRST_RUN_zh-TW.md">docs/FIRST_RUN_zh-TW.md</a> 走一遍；Nimble 請走其中的 Nimble 部分。</span>
     </p>
 </section>
 
@@ -1463,8 +1732,8 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
         <span class="lang-zh">疑難排解</span>
     </h2>
     <p class="section-subtitle">
-        <span class="lang-en">Client messages carry an [hpemsa:storeid] prefix and health records an hpe: prefix, so one storage can be grepped out of a busy journal.</span>
-        <span class="lang-zh">用戶端的訊息帶有 [hpemsa:storeid] 前置字串，健康紀錄帶有 hpe: 前置字串，可以從繁忙的 journal 中過濾出單一儲存。</span>
+        <span class="lang-en">Client messages carry an [hpemsa:storeid] or [hpenimble:storeid] prefix and health records an hpe: prefix, so one storage can be grepped out of a busy journal.</span>
+        <span class="lang-zh">用戶端的訊息帶有 [hpemsa:storeid] 或 [hpenimble:storeid] 前置字串，健康紀錄帶有 hpe: 前置字串，可以從繁忙的 journal 中過濾出單一儲存。</span>
     </p>
     <pre><span class="cmd">journalctl</span> <span class="flag">-t</span> pvestatd <span class="flag">-t</span> pvedaemon <span class="flag">--since</span> <span class="string">'30 min ago'</span> | <span class="cmd">grep</span> <span class="flag">-iE</span> <span class="string">'hpe|&lt;storeid&gt;'</span></pre>
     <div class="table-wrap">
@@ -1509,11 +1778,41 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
                     <td><span class="lang-en">Queued I/O to a device with no working path. Check for <code>no_path_retry queue</code>, including in <code>/etc/pve/multipath.cfg</code>, then restart multipathd.</span>
                         <span class="lang-zh">對沒有可用路徑的裝置持續排隊 I/O。請檢查 <code>no_path_retry queue</code>（包含 <code>/etc/pve/multipath.cfg</code>），然後 restart multipathd。</span></td>
                 </tr>
+                <tr>
+                    <td><span class="lang-en">Nimble: activation refused, naming <code>group_target_enabled</code>, <code>unique_name_enabled</code>, <code>iscsi_enabled</code> or <code>fc_enabled</code></span><span class="lang-zh">Nimble：啟用被拒，訊息指出 <code>group_target_enabled</code>、<code>unique_name_enabled</code>、<code>iscsi_enabled</code> 或 <code>fc_enabled</code></span></td>
+                    <td><span class="lang-en">A group-wide setting the plugin needs, and never changes. Whether to change it is the array operator's decision; for iSCSI the group-scoped target must be enabled.</span>
+                        <span class="lang-zh">外掛需要、但從不更改的群組層級設定。要不要改，由儲存伺服器的操作人員決定；iSCSI 需要啟用 group-scoped target。</span></td>
+                </tr>
+                <tr>
+                    <td><span class="lang-en">Nimble: delete or rollback refused, the array still counts connections</span><span class="lang-zh">Nimble：刪除或倒回被拒，儲存伺服器仍算到連線</span></td>
+                    <td><span class="lang-en">A host the array counts as connected may still be using the volume, and the plugin never forces it offline. Look at the volume's connections on the array. A count the array does not report refuses as well.</span>
+                        <span class="lang-zh">儲存伺服器算到的某台主機可能還在使用這個磁碟區，而外掛絕不強制離線。請到儲存伺服器上查看該磁碟區的連線。儲存伺服器沒有回報連線數時，同樣會拒絕。</span></td>
+                </tr>
+                <tr>
+                    <td><span class="lang-en">Nimble: a message says a volume is OFFLINE on the array</span><span class="lang-zh">Nimble：訊息說某個磁碟區在儲存伺服器上是 OFFLINE</span></td>
+                    <td><span class="lang-en">A delete or a restore was refused after the volume was taken offline, and setting it back online failed too. Set it online on the array before starting the guest.</span>
+                        <span class="lang-zh">磁碟區設為離線之後，刪除或還原被拒，而設回上線也失敗。啟動客體之前，請先在儲存伺服器上把它設為上線。</span></td>
+                </tr>
+                <tr>
+                    <td><span class="lang-en">Nimble: a clone was created with its parent's mappings and discarded</span><span class="lang-zh">Nimble：複製帶著來源的對應建立，已被丟棄</span></td>
+                    <td><span class="lang-en">The plugin could not remove the records the clone inherited, so it did not hand out a clone visible to the template's hosts. If the message says it could not be deleted either, delete it on the array.</span>
+                        <span class="lang-zh">外掛無法移除複製繼承來的紀錄，所以不會交出一個範本的主機都看得到的複製。訊息若說它也刪不掉，請到儲存伺服器上刪除。</span></td>
+                </tr>
+                <tr>
+                    <td><span class="lang-en">Nimble: this node's initiators are in an initiator group this plugin did not create</span><span class="lang-zh">Nimble：本節點的 initiator 在一個不是外掛建立的 initiator group 裡</span></td>
+                    <td><span class="lang-en">That group is used only when it holds exactly this node's initiators, in <code>per-node</code> mode. Otherwise make it so on the array, or take the initiators out of it.</span>
+                        <span class="lang-zh">只有在 <code>per-node</code> 模式、而且該群組剛好只含本節點的 initiator 時，才會使用它。否則請在儲存伺服器上把它調整成那樣，或把這些 initiator 移出該群組。</span></td>
+                </tr>
+                <tr>
+                    <td><span class="lang-en">Nimble: the array refused <code>expiry_after</code></span><span class="lang-zh">Nimble：儲存伺服器拒絕了 <code>expiry_after</code></span></td>
+                    <td><span class="lang-en">The snapshot was made without it. On a group with <code>autoclean_unmanaged_snapshots_enabled</code>, the array will delete PVE's snapshots after its TTL; turn the setting off on the group.</span>
+                        <span class="lang-zh">快照已在不帶這個欄位的情況下建立。群組若開著 <code>autoclean_unmanaged_snapshots_enabled</code>，儲存伺服器會在 TTL 到期後刪掉 PVE 的快照；請在群組上關閉這個設定。</span></td>
+                </tr>
             </tbody>
         </table>
     </div>
     <p>
-        <span class="lang-en">Full guide, keyed by the message you see: <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TROUBLESHOOTING.md">docs/TROUBLESHOOTING.md</a>.</span>
+        <span class="lang-en">Full guide, keyed by the message you see: <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TROUBLESHOOTING.md">docs/TROUBLESHOOTING.md</a>, with the Nimble messages in <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TROUBLESHOOTING.md#hpe-nimble--alletra-50006000">their own section</a>.</span>
         <span class="lang-zh">完整指南（依看到的訊息查詢）：<a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TROUBLESHOOTING_zh-TW.md">docs/TROUBLESHOOTING_zh-TW.md</a>。</span>
     </p>
 </section>
@@ -1569,6 +1868,26 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
                     <td><span class="status-badge status-badge--partial"><span class="lang-en">needs a read-only MSA account</span><span class="lang-zh">需要一個 MSA 唯讀帳號</span></span></td>
                 </tr>
                 <tr>
+                    <td>N1&ndash;N2</td><td>0.7.0</td>
+                    <td><span class="lang-en">Nimble groundwork: the per-family device gate, the NimbleOS client, its naming, a fake Nimble</span><span class="lang-zh">Nimble 的基礎工作：每個系列各自的裝置閘門、NimbleOS 用戶端、命名規則、假 Nimble</span></td>
+                    <td><span class="status-badge status-badge--supported"><span class="lang-en">done</span><span class="lang-zh">已完成</span></span></td>
+                </tr>
+                <tr>
+                    <td>N3</td><td>0.8.0</td>
+                    <td><span class="lang-en">The <code>hpenimble</code> plugin</span><span class="lang-zh"><code>hpenimble</code> 外掛</span></td>
+                    <td><span class="status-badge status-badge--supported"><span class="lang-en">done, against the fake Nimble</span><span class="lang-zh">已完成（對假 Nimble）</span></span></td>
+                </tr>
+                <tr>
+                    <td>N4</td><td>0.9.0</td>
+                    <td><span class="lang-en">Nimble documentation and this site</span><span class="lang-zh">Nimble 的文件與本網站</span></td>
+                    <td><span class="status-badge status-badge--supported"><span class="lang-en">done</span><span class="lang-zh">已完成</span></span></td>
+                </tr>
+                <tr>
+                    <td>&mdash;</td><td>0.x</td>
+                    <td><span class="lang-en">Real NimbleOS answers replace the fake Nimble's assumptions</span><span class="lang-zh">以真正的 NimbleOS 回答取代假 Nimble 的假設</span></td>
+                    <td><span class="status-badge status-badge--partial"><span class="lang-en">needs a read-only Nimble account</span><span class="lang-zh">需要一個 Nimble 唯讀帳號</span></span></td>
+                </tr>
+                <tr>
                     <td>7</td><td>1.0.0</td>
                     <td><span class="lang-en">A full run on a real MSA</span><span class="lang-zh">在真正的 MSA 上完整跑過</span></td>
                     <td><span class="status-badge status-badge--planned"><span class="lang-en">needs hardware</span><span class="lang-zh">需要實機</span></span></td>
@@ -1605,6 +1924,15 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
         <span class="lang-en">Changelog</span>
         <span class="lang-zh">變更紀錄</span>
     </h2>
+
+    <div class="changelog-entry">
+        <div class="changelog-version">v0.9.0~beta1</div>
+        <div class="changelog-date">2026-12-09</div>
+        <div class="changelog-summary">
+            <span class="lang-en">Documentation for the Nimble / Alletra 5000/6000 family, in both languages and on this site: a read-only first capture for a Nimble and the hands-on steps after it, the list of what only a Nimble can answer, troubleshooting, naming, architecture and configuration. An iSCSI activation reads the group once instead of twice. The message for two storage ids that produce one volume-name prefix now describes the Nimble's rule as well as the MSA's. Never run on an HPE MSA or a Nimble.</span>
+            <span class="lang-zh">Nimble／Alletra 5000/6000 系列的文件，中英文與本網站都有：給 Nimble 的唯讀初次擷取與之後的實際操作步驟、只有 Nimble 能回答的問題清單、疑難排解、命名、架構與設定。iSCSI 啟用時群組只讀一次，不再讀兩次。兩個儲存區 ID 產生同一個磁碟區名稱前置字串時的訊息，現在也說明 Nimble 的規則，不只 MSA 的。從未在 HPE MSA 或 Nimble 上跑過。</span>
+        </div>
+    </div>
 
     <div class="changelog-entry">
         <div class="changelog-version">v0.8.0~beta1</div>
@@ -1754,8 +2082,8 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
 <footer class="footer">
     <div class="footer__content">
         <div class="footer__text">
-            <span class="lang-en">MIT License &middot; An independent community project. HPE and MSA are trademarks of Hewlett Packard Enterprise; not affiliated with or endorsed by Hewlett Packard Enterprise</span>
-            <span class="lang-zh">MIT 授權 &middot; 獨立社群專案。HPE 與 MSA 是 Hewlett Packard Enterprise 的商標；與 Hewlett Packard Enterprise 沒有任何隸屬或背書關係</span>
+            <span class="lang-en">MIT License &middot; An independent community project. HPE, MSA, Nimble Storage and Alletra are trademarks of Hewlett Packard Enterprise; not affiliated with or endorsed by Hewlett Packard Enterprise</span>
+            <span class="lang-zh">MIT 授權 &middot; 獨立社群專案。HPE、MSA、Nimble Storage 與 Alletra 是 Hewlett Packard Enterprise 的商標；與 Hewlett Packard Enterprise 沒有任何隸屬或背書關係</span>
         </div>
         <div class="footer__text">Jason Cheng (Jason Tools) &lt;jason@jason.tools&gt;</div>
     </div>

@@ -2,23 +2,41 @@
 
 繁體中文：[TESTING_zh-TW.md](TESTING_zh-TW.md)
 
-**No HPE MSA has run any of this plugin.** There is no MSA simulator (HPE's
-community answer, 2021), and no MSA has been available to the project.
-Everything the plugin sends to an array and everything it reads back was
-written from HPE's documentation:
+**No HPE MSA, and no HPE Nimble or Alletra 5000/6000, has run any of this
+plugin.** There is no MSA simulator (HPE's community answer, 2021), no
+NimbleOS simulator this project can use, and neither array has been
+available to the project. Everything the plugin sends to an array and
+everything it reads back was written from HPE's documentation. For the MSA
+(`hpemsa`):
 
 - *HPE MSA 2070/2072 CLI Reference Guide*, ED4, September 2026
 - *HPE MSA 1060/2060/2062 CLI Reference Guide*, ED5, September 2023
 - *HPE MSA 2070/2072 Storage Management Guide*, ED1
 
-Every command and every field name below is **NOT VERIFIED** until a real MSA
-has answered it, and stays so in this document until the answer is recorded
-here together with the model and firmware it came from.
+For HPE Nimble Storage and HPE Alletra 5000/6000 (`hpenimble`, since 0.8.0):
 
-This document is the register of what is unverified. If you have an MSA, even
-with a read-only account, the section
+- HPE's *NimbleOS REST API Reference* (the online pages of versions 3.1.0.0,
+  4.4.0.0 and 5.2.1.0)
+- HPE's own code: the Python and Go SDKs (whose object documentation is
+  generated from the REST schema, and whose tests were written against real
+  arrays), the Ansible modules, `common-host-libs`
+- the OpenStack Cinder driver for Nimble, written largely by Nimble's own
+  engineers
+- multipath-tools' built-in device table
+
+Chapter 13 of the development specification gives the source of every
+NimbleOS fact the code uses, and its 13.9 the questions only an array can
+answer.
+
+Every command and every field name below is **NOT VERIFIED** until a real
+array has answered it, and stays so in this document until the answer is
+recorded here together with the model and firmware it came from.
+
+This document is the register of what is unverified, one register per
+family. If you have an MSA, even with a read-only account, the section
 [How a first tester can help](#how-a-first-tester-can-help) is the most useful
-thing you can do for this project.
+thing you can do for this project. On a Nimble or an Alletra 5000/6000, it is
+step N0 of [FIRST_RUN.md](FIRST_RUN.md#hpe-nimble--alletra-50006000).
 
 ---
 
@@ -61,6 +79,19 @@ The only real array responses in this repository are three ME4024 answers in
 `t/fixtures/me4024/`. `t/fixtures/msa/` does not exist yet: it is waiting for
 the first real MSA output.
 
+**The Nimble family has no such lineage.** Its client is shaped after the
+related project's PowerStore family (JSON REST, objects addressed by id,
+asynchronous jobs), but no array of the NimbleOS line has run any code of
+either project. Its levels of evidence are therefore weaker, and the register
+for it says which one each assumption rests on:
+
+| Level | Meaning | Example |
+|---|---|---|
+| Read in HPE's REST reference | an online page of HPE's NimbleOS REST API Reference documents it | a volume must be offline to be deleted; a clone inherits its parent's access control records |
+| HPE's code | HPE's SDKs, Ansible modules or host libraries do it, or HPE's SDK tests (run against real arrays) expect it | the WWID is `2` + the serial number; the restore of an online volume fails |
+| Cinder | the OpenStack driver does it | an initiator group is created first and its initiators added one by one |
+| Observed on a NimbleOS array | — | **nothing yet** |
+
 ---
 
 ## What runs without hardware
@@ -72,7 +103,7 @@ make unit-nopve      # the suite as CI runs it, on a machine without Proxmox VE
 make release-check   # all of the above, plus version consistency
 ```
 
-`make unit` runs about 7,200 tests on a Proxmox VE node (7,208 at 0.8.0; the
+`make unit` runs about 7,200 tests on a Proxmox VE node (7,213 at 0.9.0; the
 run prints the exact figure, and `make release-check`
 compares the documentation site's figure against it). None of them needs an
 array or a device. Tests that load `PVE::Storage::Plugin` skip themselves on
@@ -84,25 +115,32 @@ CI does.
 | `t/00-packaging.t` | `debian/postrm` and `make uninstall` never reach jt-pve-storage-dellemc's files or state directories |
 | `t/01-naming.t` | name round trips and the ownership gate |
 | `t/02-rest.t` | the transport's retry policy, sessions, the strict logout, and that a command which changes something is sent once |
-| `t/03-multipath.t` | the multipath helpers that do not touch the kernel; the vendor gate needs vendor **and** product |
+| `t/03-multipath.t` | the multipath helpers that do not touch the kernel; the vendor gate needs vendor **and** product, from the same family (an MSA vendor with a Nimble product is nobody's) |
 | `t/04-fc.t`, `t/05-state.t` | WWPN handling; WWID tracking and health state, in a temporary directory |
 | `t/06-blockbase.t` | operation order: unmap before delete, and the cleanup after a failed map (snapshot purge before a delete is in `t/10` and `t/19`) |
 | `t/09-msa-api.t` | the shape of every request the MSA client sends, against a fake user agent |
 | `t/10-msa-plugin.t` | the plugin, one method at a time |
 | `t/11-imports.t` | source rules Perl does not enforce, full-width punctuation in the Chinese documents, and that no test loads an installed dellemc module |
-| `t/12-adverse.t` | a real HTTP server that misbehaves on purpose: accepts and never answers, stops mid-body, answers 200 with HTML. Every case fails quickly, names the storage, never hangs |
+| `t/12-adverse.t` | a real HTTP server that misbehaves on purpose: accepts and never answers, stops mid-body, answers 200 with HTML. Every case fails quickly, names the storage, never hangs. One section for each family's client |
 | `t/13-hostile.t` | corrupt state files, objects this storage does not own, storage ids carrying path traversal or shell metacharacters, sixteen-way concurrent allocation |
 | `t/14-parsing.t` | missing, renamed and wrongly typed fields in every parser. A wrong field name must fail safe, not be acted on |
-| `t/15-pve-contract.t` | the installed `PVE::Storage::Plugin`, read rather than remembered; this plugin registered beside every installed third-party plugin |
-| `t/16-docs.t` | documentation drift, including the field table below |
+| `t/15-pve-contract.t` | the installed `PVE::Storage::Plugin`, read rather than remembered; both plugins registered beside every installed third-party plugin |
+| `t/16-docs.t` | documentation drift, including both field tables below |
 | `t/17-coexistence.t` | option names, state directories and node paths that must not collide with jt-pve-storage-dellemc |
 | `t/18-fake-msa.t` | the real client over HTTPS against the fake MSA, and that the fake **refuses** the mistakes this family has made before |
 | `t/19-msa-lifecycle.t` | a whole VM's life: create, map, snapshot, rollback, template, linked clone, resize, delete, against the fake MSA |
 | `t/20-msa-limits.t` | the MSA's own limits: MSA-DP+ minimum size, snapshot licence, 1024 volumes, snapshot retention, 24-byte names |
+| `t/21-nimble-naming.t` | Nimble names: every generated name is one the array accepts, decodes back to the input that made it, and is exactly one of volume, snapshot, template marker or temporary clone. About 35 names built to break it, and 16,000 random ones |
+| `t/22-nimble-api.t` | the shape of every request the Nimble client sends, against a stub user agent: a write sent once, one fresh login on a 401, refusals recognised by code, a failed job never read as done, every page of a listing, a name filter confirmed, no access control record without an initiator group, `inherit_acl` false on a clone |
+| `t/23-fake-nimble.t` | the real client over HTTPS against the fake Nimble; and that the fake **refuses** what NimbleOS is documented to refuse, each refusal proven by sending the mistake on purpose |
+| `t/24-nimble-parsing.t` | missing, renamed and wrongly typed fields in every Nimble row: an unknown size is undef, not 0; an unreadable `online` is "not known"; a WWID only from a real serial number; a job with a junk result is not a success |
+| `t/25-nimble-plugin.t` | the plugin against a stub client, by the ORDER of its calls: unmap everywhere, a connection count of 0, offline without force, act, back online on a refusal; clone mapping removal; initiator group adoption and refusal; activation refusals |
+| `t/26-nimble-lifecycle.t` | a whole VM's life against the fake Nimble, over HTTPS: create, map, snapshot, rollback, template, linked clone, resize, delete. The fake records what must never happen (`force`, an access control record without an initiator group, an inherited mapping left on a clone), and the test asserts none did |
 
-What these tests cannot tell you: whether the MSA accepts the commands as
-written, whether the field names are the ones it sends, or whether a device
-ever appears on the node. Only an MSA can, and none has yet.
+What these tests cannot tell you: whether the MSA or the NimbleOS group
+accepts the requests as written, whether the field names are the ones it
+sends, or whether a device ever appears on the node. Only an array can, and
+none has yet.
 
 ### The fake MSA
 
@@ -146,6 +184,55 @@ The fake has already been wrong once in the client's favour: its first
 version read `pattern` as a prefix match where HPE says "contain", and the
 client passed because the fake agreed with it. When the fake and a real MSA
 disagree, the MSA wins and the fake is corrected.
+
+### The fake Nimble
+
+`t/fake/nimble.py` is the same idea for NimbleOS: a fake group over real
+HTTPS, driven by the real client and transport (`t/23`, `t/26`, and the
+Nimble section of `t/12`). It is not a model of NimbleOS; it knows only the
+requests this plugin sends, and its value is in what it refuses and in what
+it records.
+
+What it refuses, each from spec chapter 13 (and so from HPE's REST
+reference, HPE's SDKs or Cinder):
+
+| Refusal | Why it is there |
+|---|---|
+| Any request without a live `X-Auth-Token` (`401`, `SM_http_unauthorized`); a logout (`DELETE /v1/tokens/<id>`) without one, the session kept; more live sessions than `--max-sessions` (`SM_err_max_sessions_reached`) | a logout that does not carry the token ends nothing, and the array's session limit is real |
+| A request argument it does not know (`SM_unexpected_arg`); `inherit_acl` under `--old-inherit-acl`, `expiry_after` under `--old-expiry` | older NimbleOS releases may not know either; the client must fall back and say so |
+| A `pageSize` above its maximum (`SM_too_large_page_size`); and it answers listings in small pages | a client that reads one page sees a short listing, which reads as "absent" |
+| A name outside the documented rules (215 characters, `[A-Za-z0-9:.-]`, not starting with `-`, `:` or `.`; 64 for an initiator group); a duplicate name | there is no underscore on NimbleOS |
+| A size that is not whole MiB; a smaller size without `force` (`SM_vol_size_decreased`) | sizes are MiB and absolute |
+| Taking a volume offline while it has a mapping and a simulated connection (`SM_vol_has_connections`), unless `force` | cinder always sends `force`; this plugin must not, and the fake records it if it does |
+| Deleting a volume that is online, has an online snapshot (`SM_vol_has_online_snap`), has a cloned snapshot (`SM_vol_has_clone`) or is in a volume collection (`SM_vol_assoc_volcoll`); deleting a cloned snapshot (`SM_snap_has_clone`) | HPE's Delete page: the volume and all its snapshots must be offline |
+| Restoring an online volume (`SM_err_vol_not_offline_on_restore`, or `SM_ebusy` with `--restore-busy-code`) | HPE's own tests show the restore of an online volume failing |
+| A snapshot listing without a volume filter | HPE's SDK tests always give one |
+| An initiator without `initiator_group_id`; an iSCSI initiator without `label`; an FC WWPN not in the colon form; an initiator already in another group (`SM_duplicate_initiator`) | the documented request bodies |
+| A folder not in the volume's pool; a performance policy that does not exist | folder names are unique per pool only |
+| An operation set to `fail` in its control interface answers `202` and its job finishes `done` / `failed` without having run | HPE's SDK reads a failed job as success; this client must not |
+
+What it does that a careless client would not notice, and records: a clone
+**inherits** its parent's access control records unless `inherit_acl` is
+false; an access control record without an initiator group is **accepted**
+and grants every initiator; `apply_to` defaults to `both`. Between them,
+`t/23` and `t/26` assert that none of these was ever sent or left in place,
+nor `force`, a `lun`, an `agent_type`, a `pageSize`, or an initiator's
+`ip_address` or alias.
+
+What it does **not** know, and therefore does not test:
+
+- **Codes for refusals HPE does not document.** Those whose name starts with
+  `FAKE_` are the fake's own (deleting an online volume, an invalid name, a
+  snapshot listing without a filter).
+- **What a connection is.** The fake counts connections only where a test
+  sets them; whether a GST session counts after its record is gone is
+  register item N2.
+- The LUN the array chooses, the job a real group would make of a request,
+  the token's real lifetime, the order of messages in a real error body.
+- Anything below the management interface: LUNs, paths, devices.
+
+When the fake and a real group disagree, the group wins and the fake is
+corrected.
 
 ---
 
@@ -192,6 +279,56 @@ That message comes from `get_managed_capacity` when no pool row carries a
 capacity field it recognises (item 14). Run `show pools` on the array and
 compare the field names with the pools rows in the table below. Please report
 what the array sent: that is a field name this project has wrong.
+
+---
+
+## NOT VERIFIED register: HPE Nimble / Alletra 5000/6000
+
+Every item is an assumption the `hpenimble` code makes about a NimbleOS
+group. Items N1 to N20 are the questions of the development specification's
+13.9, in its order of risk; the rest are what the code assumes besides.
+Each says what the code does until an array answers, which is always chosen
+to fail safe. The steps named in the last column are in
+[FIRST_RUN.md](FIRST_RUN.md#hpe-nimble--alletra-50006000).
+
+| # | Question | Why it matters | Meanwhile | How to answer it |
+|---|---|---|---|---|
+| N1 | The iSCSI LUN of an ordinary volume (`agent_type` `none`) under the Group Scoped Target. HPE's ACR page says an iSCSI LUN "will be 0", and documents 0–2047 only for OpenStackV2 volumes | if every volume is LUN 0 under GST, iSCSI cannot work at all (Cinder switched to `openstackv2` for GST, perhaps for this reason) | no `lun` is sent; the array chooses and the plugin reads it back. `agent_type` is never sent, so it stays `none` | existing records' `lun` (step N0), then step N3 |
+| N2 | Under GST, whether an iSCSI session that stays logged in to the group's target counts in a volume's `num_connections` after the volume's last access control record is gone, and how long the count takes to fall | the delete and rollback sequences wait for 0 before taking the volume offline | after removing every record, wait up to 30 seconds for `num_connections` to read 0; refuse if it does not, or if it is not reported. Never `force` | steps N4 and N9 |
+| N3 | The host's WWID is `2` + the lower-case `serial_number` (33 characters), from page 0x83's EUI-64 designator, with no NAA designator; the same for snapshots and clones | a wrong rule means a device that is waited for and never found | the WWID is built only from exactly 32 hex digits. Every device action is confirmed by the kernel's identification of the device, so a wrong rule finds nothing; it never finds the wrong device | `scsi_id -g -u`, `sg_inq -p 0x83`, against `serial_number` (steps N0, N3, N12) |
+| N4 | What a restore does to snapshots newer than the one restored, and whether the restore makes a snapshot of its own (so that it fails when the snapshot limit is reached) | PVE would go on listing snapshots the group may have discarded | `hpe-rollback-any-snapshot` is 0 by default: only the most recent snapshot can be rolled back to | step N9 |
+| N5 | Whether deleting a volume deletes its remaining snapshots (including ones the group made itself) and its access control records | the plugin must not delete an operator's snapshot along with a volume | the delete is refused while the volume has any snapshot this plugin did not make; every record is removed first, by the plugin | step N10 |
+| N6 | Whether a clone inherits its parent's access control records, and which NimbleOS releases accept `inherit_acl` | a linked clone would be mapped to every host its template is mapped to | `inherit_acl` false is sent; on `SM_unexpected_arg` the clone is made without it and a warning is logged once. Either way every record on the new clone is removed and the listing read again; a clone that still has one is deleted again, and the clone fails | step N12 |
+| N7 | Whether `autoclean_unmanaged_snapshots_enabled` is on by default, and whether `expiry_after` 0 is accepted when a snapshot is created (HPE's 5.2.1.0 Create page does not list it) | every PVE snapshot is unmanaged, so autoclean would delete them after `group_snapshot_ttl` | `expiry_after` 0 is always sent; on `SM_unexpected_arg` the snapshot is made without it and a warning, naming the group's autoclean setting and TTL, is logged once | `groups.json` (step N0), step N8 |
+| N8 | The token's idle lifetime; the session limit and the answer when it is reached; whether a refused role is 401 or 403, and its code; the least role the plugin needs | sessions are scarce; a 401 means "invalid token" **or** "the role may not do this" (HPE's Errors page) | a new login every 600 seconds at most; one fresh login and one resend on a 401, and a second 401 is reported as the role or the token, never as an expired session; every session is given back with `DELETE /v1/tokens/<id>` carrying the token; `SM_err_max_sessions_reached` is explained | sessions counted an hour apart ("While it runs"); a test account with a smaller role |
+| N9 | Whether one IQN or WWPN can be in two initiator groups; what returns `SM_acl_scope_overlap` | decides what to do when an operator already made an initiator group for the node | an initiator group this plugin did not create is never changed. It is used only in `per-node` mode, when it holds exactly this node's initiators and has this storage's protocol; anything else is refused, naming it. A refusal that might mean "already there" is checked by reading the group back | step N1, on a node an operator already registered |
+| N10 | The length, characters and uniqueness scope of an iSCSI initiator's `label` | it is required | the IQN itself, as Cinder does | `initiators.json` after step N1 |
+| N11 | The SCSI vendor and product strings, `Nimble` and `Server`, on Nimble Storage and Alletra 5000/6000, FC and iSCSI; the logical and physical block sizes | the device gate and the multipath drop-in need both strings; a 4Kn device breaks PVE's EFI disk | the gate requires vendor `Nimble` **and** product `Server` (multipath-tools' table and HPE's host libraries); nothing is set about block size beyond `nimble-perfpolicy` | `/sys/block/sdX/device/{vendor,model}`, `/sys/block/sdX/queue/*` (steps N0, N3) |
+| N12 | `size` is MiB (HPE's SDK says mebibytes, the REST reference megabytes); the smallest volume; whether PVE's EFI disk (540672 bytes, rounded up to 1 MiB) can be created | every size | whole MiB, rounded up; no minimum is applied on this family | step N6 |
+| N13 | Which operations answer `202` (create, clone, snapshot, resize, map, delete) | a snapshot runs inside PVE's guest filesystem freeze, so a job there is time the guest is frozen | every `202` is followed to its job; it counts as done only when `state` is `done` **and** `result` is `succeeded`; a job not finished after 300 seconds, or one that cannot be read, is "outcome not known", never success | steps N8 and N14 |
+| N14 | The real error body: the order of `messages`, `code` and `severity`, where the protocol code and the detail code sit | expected refusals are recognised by code | the codes of **every** message are collected into a set and matched there, never the text; a 404 means "absent" only with the array's own `messages` body; a GET answered with `messages` is refused as partial | `not-found.json` (step N0); every refusal message |
+| N15 | What `unique_name_enabled` does to a name, and when | the plugin finds every volume by the name it chose | activation is refused while it is true; a volume created under another name than the one asked for is deleted again and the create fails | `groups.json` |
+| N16 | Whether `iscsi_automatic_connection_method` and `iscsi_connection_rebalancing` redirect or cut sessions logged in directly to each data address | dropped sessions are path failures | the plugin logs in to each data address of the active network configuration on subnets that carry iSCSI (`type` with `data`, or `allow_iscsi`), never to the discovery address; `no_path_retry` is a number | "While it runs" |
+| N17 | How long a controller failover interrupts every path, on iSCSI and FC | decides `no_path_retry` | the drop-in `hpenimble.conf` writes `no_path_retry 30` and `dev_loss_tmo 180`. multipath-tools' built-in `no_path_retry queue` and HPE's recommended `dev_loss_tmo infinity` are not used (rule 4: queued I/O with every path down hangs processes) | step N16 |
+| N18 | Whether `?name=` matches exactly, and whether it ignores case; whether names are case-sensitive | lookups by name | every row is compared exactly; a miss is confirmed against the unfiltered listing, and a hit there is logged once ("Please report it") | `name-filter*.json` (step N0) |
+| N19 | Whether a snapshot name is unique per volume or per group | a duplicate refusal | this plugin's snapshot names carry their volume's name, so no two of them are the same in either scope | — |
+| N20 | What a group that enforces encryption answers to a create without a cipher | creates fail | nothing is sent about encryption; `SM_encryption_group_cipher_override` is explained in the message | a create on such a group |
+| N21 | The refusal of a restore of an online volume: `SM_err_vol_not_offline_on_restore` (HPE's Go SDK), `SM_vol_not_offline_on_restore` (HPE's own SDK test), or `SM_ebusy` on older NimbleOS | explaining a refused restore | the volume is always taken offline first, so none of them is expected; both spellings carry the same hint, and no decision depends on any of them | the first restore refused on a real group |
+| N22 | The name rules: at most 215 characters for a volume or snapshot, `[A-Za-z0-9:.-]`, not starting with `-`, `:` or `.`; at most 64 for an initiator group; no underscore | every name this plugin creates | `_` becomes `.`, `:` is never generated, nothing is shortened; a PVE snapshot name outside PVE's own alphabet is refused, not substituted. See [NAMING_CONVENTIONS.md](NAMING_CONVENTIONS.md) | the first allocation and snapshot |
+| N23 | The filters `pool_id`, `vol_id` (volumes, snapshots, access control records) and `role` filter as documented; a snapshot listing needs a volume | a filter that returns nothing reads as "absent" | each filtered answer is checked row by row; an empty one is read again unfiltered (volumes), against `num_snaps` and with `vol_name` (snapshots), or against the volume row's own `access_control_records`, and a difference is logged once ("Please report it") | the journal while it runs |
+| N24 | The login answer: `201`, `data.session_token` of 31–32 alphanumerics, `data.id`; the logout by id | sessions | a token of 8–256 alphanumerics is accepted; without an id the session cannot be given back, which is logged once | step N0 |
+| N25 | A volume's `online`, `num_connections`, `online_snaps`, `volcoll_id` are what HPE documents | the delete and rollback sequences | an `online` that cannot be read counts as online (the volume is taken offline anyway); a missing `num_connections` refuses; a volume in a volume collection, or with an online snapshot, is not rolled back | step N3, N9 |
+| N26 | FC: an initiator is added as a WWPN in the colon form `aa:bb:...`; the group's FC target exports every volume | the FC data path | the colon form is sent, and WWPNs are compared without separators or case on both sides | an FC group |
+| N27 | Which NimbleOS releases and models carry what this plugin uses: GST, `inherit_acl`, `expiry_after`; HPE's SDKs cover NimbleOS 5.0 and later; Alletra 5000/6000 run NimbleOS 6.x | older CS-series arrays may lack them | nothing branches on the version: the code reads fields and codes. `version_current` is logged once per storage | `groups.json` from as many releases as possible |
+| N28 | The field names in the table below | every row the plugin reads | an unreadable value is "not known", and a destructive path refuses on it (`t/24`) | step N0 |
+
+Not supported, rather than unverified: a Volume Scoped Target (iSCSI through
+per-volume targets), multi-tenant access on port 443, Peer Persistence
+(synchronous replication), and volume collections, which the plugin never
+creates: it refuses to roll back a member of one, and the array refuses to
+delete one (`SM_vol_assoc_volcoll`).
+
+**SAS is not implemented** on this family either.
 
 ---
 
@@ -390,6 +527,13 @@ name.
 
 ## How a first tester can help
 
+**On a Nimble Storage or Alletra 5000/6000 group:** step N0 of
+[FIRST_RUN.md](FIRST_RUN.md#hpe-nimble--alletra-50006000) is the read-only
+capture, over the same REST interface the plugin uses. It answers register
+items N1 (from existing records), N3, N11, N14, N15, N18, N24 and N28, and
+part of N7 and N16, without installing anything. The rest of this section is
+about the MSA.
+
 Phase 6 of this project is replacing the test fixtures with real MSA output.
 That needs **an account with the `monitor` role on any MSA 2060, 2062 or
 2070** — a reseller's demo unit, a customer's array, an HPE pre-sales lab.
@@ -471,9 +615,36 @@ with each result. **Nothing below has been run.**
 | 16 | 65 snapshots without the licence | the 65th is refused, and the message names the licence | not run |
 | 17 | Both iSCSI and Fibre Channel | items 2 to 15 on each | not run |
 
+For the first run on a Nimble Storage or Alletra 5000/6000 group
+([FIRST_RUN.md](FIRST_RUN.md#hpe-nimble--alletra-50006000) has the steps).
+**Nothing below has been run.**
+
+| # | Test | Pass criteria | Result |
+|---|---|---|---|
+| N1 | `pvesm add hpenimble` | storage active; initiator group `pve-<cluster>-<node>` with this node's initiators; on iSCSI, sessions to `group_target_name` | not run |
+| N2 | Capacity | matches the pool in the GUI within 1% | not run |
+| N3 | Group unreachable | storage goes inactive within `hpe-status-timeout`; other storages unaffected | not run |
+| N4 | Create two disks | two volumes with different LUNs; a multipath device for each, every path present | not run |
+| N5 | Write and read back | `dd` through `/dev/mapper`, checksums match | not run |
+| N6 | Delete a disk | volume gone within 30 seconds of the unmap; no device, map or sd path left | not run |
+| N7 | Size units, EFI disk | a 4 MiB volume is 4194304 bytes on the node; the EFI disk is created | not run |
+| N8 | Grow a disk | guest sees the new size | not run |
+| N9 | Snapshot | snapshot offline, `expiry_after` 0, no warning | not run |
+| N10 | Rollback | data back at the snapshot state; volume online afterwards; newer snapshots' fate recorded | not run |
+| N11 | Template and linked clone | clone in seconds; no inherited access control record; the template cannot be deleted while the clone exists | not run |
+| N12 | `vzdump --mode snapshot` and restore | both succeed; no temporary clone left | not run |
+| N13 | Live migration | no I/O interruption; records to both nodes' initiator groups | not run |
+| N14 | Controller failover | I/O resumes; time with every path down recorded | not run |
+| N15 | Sessions over a day | the plugin's session count stays flat | not run |
+| N16 | Both iSCSI and Fibre Channel | N1 to N14 on each | not run |
+
 ## Before 1.0.0
 
 1.0.0 is the on-hardware release. It needs: the full matrix above on an MSA
 2070 (or 2060) over both FC and iSCSI; an answer for every item in the
 register; coexistence with jt-pve-storage-dellemc verified on the same node;
 and every NOT VERIFIED in these documents still true, or removed.
+
+For `hpenimble`, verification on hardware means the same: its matrix on a
+Nimble Storage or Alletra 5000/6000 group over FC and iSCSI, and an answer
+for every item in its register.

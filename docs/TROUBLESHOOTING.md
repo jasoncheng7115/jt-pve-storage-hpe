@@ -2,12 +2,19 @@
 
 繁體中文：[TROUBLESHOOTING_zh-TW.md](TROUBLESHOOTING_zh-TW.md)
 
-This plugin has never run against an HPE MSA. Every array-facing message below
-was written from HPE's CLI Reference Guide and tested against a fake MSA, so a
-message that does not fit what you see may itself be the defect. When a
+This plugin has never run against an HPE MSA or an HPE Nimble / Alletra
+5000/6000. Every array-facing message below was written from HPE's
+documentation and tested against a fake array, so a message that does not fit
+what you see may itself be the defect. When a
 failure lands on a field or behaviour listed in [TESTING.md](TESTING.md), that
 is the first place to look, and the array's own JSON output is what settles it
 ([FIRST_RUN.md](FIRST_RUN.md) says how to capture it).
+
+The array-facing sections are about the MSA (`hpemsa`) unless they say
+otherwise; the `hpenimble` storage type has its own section,
+[HPE Nimble / Alletra 5000/6000](#hpe-nimble--alletra-50006000). The host-side
+sections (devices in use, stale maps, D state, the PVE 9.3 SAN views) apply to
+both.
 
 ## Where the messages are
 
@@ -16,6 +23,7 @@ The plugin writes in three forms:
 | Form | Source | Example |
 |---|---|---|
 | `[hpemsa:<storeid>] ...` | the MSA client: login, commands, the array's answers | `[hpemsa:msa1] command 'create volume ...' failed: ...` |
+| `[hpenimble:<storeid>] ...` | the Nimble client: login, requests, jobs, the array's answers | `[hpenimble:nimble1] DELETE /volumes/<id> failed: HTTP 409: ... (SM_vol_has_clone)` |
 | `hpe: [ERROR\|WARNING\|INFO] storage '<storeid>' ...` | the health record of the status poll | `hpe: [ERROR] storage 'msa1' OUTAGE - ...` |
 | `Storage '<storeid>': ...` and plain sentences | the plugin itself | `Storage 'msa1': the array reports 930 volumes ...` |
 
@@ -131,7 +139,7 @@ the pool.
 
 ## Storage ids and names
 
-Every name this plugin creates on the array fits in **24 bytes**, the MSA
+On an MSA, every name this plugin creates on the array fits in **24 bytes**, the MSA
 2070's limit for a snapshot name, because a linked clone is created as a
 snapshot. So only the **first 6 characters** of the storage id go into a
 volume name, and punctuation in it is folded to `_`:
@@ -549,8 +557,10 @@ multipath -ll     # maps with every path failed
 ```
 
 The drop-in this plugin writes, `/etc/multipath/conf.d/hpemsa.conf`, sets
-`no_path_retry 18`, `fast_io_fail_tmo 5` and `dev_loss_tmo 60`. Do not edit it
-(the plugin rewrites it); remove whatever overrides it, then:
+`no_path_retry 18`, `fast_io_fail_tmo 5` and `dev_loss_tmo 60`;
+`/etc/multipath/conf.d/hpenimble.conf` sets `no_path_retry 30`,
+`fast_io_fail_tmo 5` and `dev_loss_tmo 180`. Do not edit them
+(the plugin rewrites them); remove whatever overrides them, then:
 
 ```bash
 systemctl restart multipathd     # restart, not reload
@@ -590,6 +600,506 @@ array's own instant clone.
 
 ---
 
+## HPE Nimble / Alletra 5000/6000
+
+Everything above this section is about the MSA unless it says otherwise; the
+sections on the host side (devices in use, stale maps, D state, the PVE 9.3
+SAN views) apply to both types. This section is the `hpenimble` storage type.
+**No NimbleOS array has run any of it.** Every message here was written from
+HPE's NimbleOS REST API Reference, HPE's SDKs and the OpenStack Cinder driver,
+and tested against a fake NimbleOS group (`t/fake/nimble.py`).
+[TESTING.md](TESTING.md) lists what is NOT VERIFIED; a message that does not
+fit what the array shows may itself be the defect, and the array's JSON is
+what settles it ([FIRST_RUN.md](FIRST_RUN.md) says how to capture it).
+
+The client's own messages start `[hpenimble:<storeid>]`. Where a refusal
+carries one of the array's message codes (`SM_...`), the code is quoted in
+brackets after the array's text and a hint follows on the next line. The
+plugin decides by those codes, never by the text: quote both in a report.
+
+Once an hour per storage, activation logs `Storage '<storeid>': NimbleOS
+<version> on group '<group>'. This plugin has not been verified against any
+NimbleOS release.` That line is for reports, not a fault; it is the first
+thing to quote.
+
+To look at the array the way the plugin does, log in to the REST API on port
+5392 (documented by HPE; the commands are NOT VERIFIED on an array), and give
+the session back when done:
+
+```bash
+G=https://<group-management-address>:5392
+read -r TOKEN ID < <(curl -sk -X POST "$G/v1/tokens" \
+    -d '{"data":{"username":"<user>","password":"<password>"}}' |
+    python3 -c 'import json,sys; d=json.load(sys.stdin)["data"]; print(d["session_token"], d["id"])')
+
+# One volume, the fields the plugin decides on
+curl -sk -H "X-Auth-Token: $TOKEN" "$G/v1/volumes/detail?name=<volume>" |
+    python3 -c 'import json,sys
+for v in json.load(sys.stdin)["data"]:
+    print({k: v.get(k) for k in ("id","name","online","num_connections","num_snaps","volcoll_name","iscsi_target_scope","serial_number")})'
+
+# The session holds one of a limited number of slots: give it back
+curl -sk -X DELETE -H "X-Auth-Token: $TOKEN" "$G/v1/tokens/$ID"
+```
+
+### Activation refused: the group's settings
+
+The plugin reads the group once per activation and refuses before it changes
+anything on the node (no iSCSI login, no multipath drop-in, no initiator
+group). Every one of these is a **group-wide** setting: changing it affects
+every host attached to the group, not only this cluster. The plugin never
+changes it; that is the array operator's decision.
+
+**`Storage '<storeid>': the group does not have the group-scoped iSCSI target
+enabled (group_target_enabled is false). This plugin supports iSCSI through the
+Group Scoped Target only.`** (or `... is not reported`). With a volume-scoped
+target every volume has its own iSCSI target, always at LUN 0, and a host has
+to log in and out per volume; this plugin's iSCSI data path logs in once per
+storage, which is the Group Scoped Target. If the group has Fibre Channel,
+`hpe-protocol fc` does not need it. "Not reported" means the group row carried
+no `group_target_enabled` at all: send the `GET /v1/groups/detail` JSON.
+
+**`... reports the group-scoped iSCSI target as enabled but gives no
+group_target_name, so there is no target to log in to.`** The group says GST
+is on but names no target. Send the groups JSON.
+
+**`... the group has unique_name_enabled set, which transforms the names of new
+volumes.`** The plugin finds every volume by the name it chose; what the group
+turns names into is not documented (spec 13.9, question 15). Use a group with
+the setting off. The same condition caught after a create reads `the array
+created the volume as 'X', not 'Y'. The group transforms new volume names
+(unique_name_enabled) ...`, followed by `The volume was deleted again.` or
+`It could NOT be deleted again: delete 'X' on the array.` In the second case,
+delete it there; it is the volume that create just made.
+
+**`... the group reports iSCSI as disabled (iscsi_enabled) ...`** / **`...
+Fibre Channel as disabled (fc_enabled) ...`.** The storage's `hpe-protocol`
+names a protocol the group has turned off. Use the other protocol, or enable
+it on the group.
+
+**`Storage '<storeid>': could not read the group's settings, which this plugin
+checks before it uses the array: ...`.** The reason follows. The usual ones:
+
+- `authentication failed: the array refused the login (...)`: check
+  `hpe-username`, the password in `/etc/pve/priv/storage/<storeid>.pw`, and
+  that the account is not locked out.
+- `... answered 404 without the array's error body; cannot tell whether the
+  object exists`: something other than NimbleOS answered, typically a wrong
+  port in `hpe-portal` (the API is on 5392) or a proxy.
+- `the array listed N groups; a NimbleOS management address answers for
+  exactly one`: `hpe-portal` is not a group's management address.
+- `GET ... answered with messages (...); a partial answer is not used`: the
+  array answered a read with messages attached, which HPE's SDK treats as a
+  partial answer. Send the response.
+
+`hpe-portal` is the group's one floating management address. Unlike the MSA,
+a Nimble group has one; there is no second controller address to list.
+
+### Initiator groups
+
+Each node is an initiator group `pve-<cluster>-<node>` (`hpe-host-mode
+shared`: one `pve-<cluster>-shared`) holding this node's IQN or WWPNs, created
+for `hpe-protocol`'s protocol. Initiators are added to it when a node gains
+new ones; none is ever removed. An initiator group the plugin did not create
+is never changed. Whether one initiator can be in two groups is not documented
+(spec 13.9, question 9), and an access control record gives a volume to
+**every** initiator of its group, so a group the plugin cannot account for is
+refused rather than used.
+
+**`Initiator group 'pve-...' exists on the array for 'fc', and this storage
+uses 'iscsi'.`** (or the reverse). One cluster's group names are the same for
+both protocols, and a group has one protocol. Give one of the storages another
+`hpe-cluster-name`, or use the same protocol for both.
+
+**`This node's initiator(s) are in initiator group 'X' on the array, which this
+plugin did not create and which does not hold exactly this node's
+initiators.`** Someone registered this node by hand, in a group that also
+holds other initiators (or misses some of this node's). A volume mapped to it
+would be visible to every initiator in it. Either make that group hold exactly
+this node's initiators, or remove this node's initiators from it so that
+`pve-<cluster>-<node>` can be created. The variant `... which is for 'fc', not
+'iscsi'` means the group holds exactly this node but for the other protocol.
+
+**`This node's initiator(s) are in initiator group(s) 'X', 'Y' on the array,
+which this plugin did not create. They are spread over several groups.`** /
+**`... In 'hpe-host-mode shared' the cluster's group is 'pve-<cluster>-shared',
+and an initiator already in another group cannot be added to it.`** In shared
+mode an operator's group is never adopted, because the cluster's group must
+hold every node. Remove the initiators from those groups, or use
+`hpe-host-mode per-node` with one group per node holding exactly that node's
+initiators.
+
+**`Initiator '<iqn-or-wwpn>' is already registered in another initiator group
+on the array. Remove it there, or use that group.`** The array refused to add
+this node's initiator (`SM_duplicate_initiator` or `SM_eexist`), and reading
+the group back showed it is not in this plugin's group. The refusal is not
+read as "already there" for that reason.
+
+**`Storage '<storeid>': this node's initiators are already in initiator group
+'X', which holds exactly them and nothing else. It is used as this node's
+group and is not changed.`** Informational, once an hour: an operator's group
+is being used, in per-node mode, because it holds exactly this node and the
+protocol matches. Mappings go to that group.
+
+**`Storage '<storeid>': initiator group 'pve-...' also holds <initiators>,
+which this node does not have. Every volume mapped to this node is visible to
+them too.`** A warning, once an hour, in per-node mode. Usually an old HBA's
+WWPN or a reinstalled node's previous IQN. The plugin never removes members;
+remove them on the array if they are no longer this node.
+
+**`initiator group 'X' is for 'fc', this storage for 'iscsi'`** when mapping,
+or the array's `SM_multi_protocol_access_not_supported`: a group of the other
+protocol. Same remedy as the first entry.
+
+**`volume 'X' is exported under a volume-scoped iSCSI target ('volume'); this
+plugin supports the group-scoped target only`.** Every volume this plugin
+creates is created with `iscsi_target_scope` `group`. A volume that reads
+`volume` was either changed on the array or the array did not take the
+setting: send that volume's JSON.
+
+**`The array has no free LUN for this initiator group.`** (`SM_no_available_lun`).
+The array chooses the LUN; the plugin never sends one. Unmap volumes this
+node no longer needs. How the array numbers LUNs under the Group Scoped
+Target is spec 13.9's first question.
+
+### Deleting a volume is refused
+
+`qm destroy`, removing a disk, and deleting a template all end in the same
+sequence. NimbleOS deletes only an **offline** volume, and refuses to take a
+volume offline while initiators are connected unless asked to force it, which
+this plugin never does: a forced offline pulls the disk from under whatever
+host still has it open. So, after unmapping it from every host and removing
+this node's device (as on the MSA), the plugin:
+
+1. checks that no access control record is left;
+2. checks that it has no snapshot this plugin did not make;
+3. waits up to 30 seconds for the array's own connection count
+   (`num_connections`) to read 0;
+4. takes it offline, without force;
+5. deletes it; if the array refuses, puts it back online.
+
+The task log reads `Failed to delete volume '...'. The array refused it.`,
+then `Array error:` and one of the reasons below. Where the reason starts
+`Cannot delete volume`, it is the plugin's check, not the array's answer. The
+disk stays in the VM configuration in every case; the volume is unmapped from
+every host, and the next start of the guest maps it again.
+
+**`Cannot delete volume 'X': it is still mapped (...) after this plugin
+unmapped it from every host it knows of.`** An access control record came
+back or could not be removed (`every initiator (a record with no initiator
+group)` names a record someone made by hand with no group, which grants the
+volume to every initiator). Remove the records on the array, then retry.
+
+**`Cannot delete volume 'X': it has snapshot(s) this plugin did not make:
+...`.** NimbleOS would delete them with the volume (spec 13.9, question 5),
+and they are not this plugin's. Some may have been made by the array itself
+during a restore or a resize: those are safe to delete on the array. Delete
+or keep the others there, then retry.
+
+**`Cannot delete volume 'X': the array still counts N connection(s) to volume
+'X' 30s after every mapping this plugin knows of was removed.`** A host the
+array still counts as connected may be using the volume. See which initiators
+are connected in the array's management interface. If none should be, this
+may be how NimbleOS counts an iSCSI session that outlives its mapping under
+the Group Scoped Target, which is not documented (spec 13.9, question 2):
+retry after a minute, and if it never reaches 0 on an unused volume, report
+it. Never set the volume offline with force.
+
+**`Cannot delete volume 'X': the array does not report how many initiators are
+connected to volume 'X' (num_connections), so whether a host is still using it
+cannot be established.`** The volume row carried no usable
+`num_connections`. "Cannot tell" refuses, as everywhere in this plugin. Send
+the volume's JSON.
+
+**`Cannot delete volume 'X': the array refused to take it offline, so it was
+not deleted and is still online.`** The array's reason follows (for example
+`SM_vol_has_connections`). Nothing was changed.
+
+**`The array refused to delete volume 'X'. It has been set back online and is
+otherwise unchanged.`** The array's code follows. The common ones:
+`SM_vol_has_clone` (a linked clone or a temporary clone depends on it: delete
+the clone first), `SM_vol_has_online_snap` (a snapshot is online: set it
+offline on the array), `SM_vol_assoc_volcoll` (an operator put the volume in a
+volume collection: remove it from the collection on the array; the plugin
+never does).
+
+**`... It could NOT be set back online and is OFFLINE on the array: set it
+online there before using it (...)`.** The delete failed **and** the volume
+stayed offline. It is intact, but no host can use it until it is online again:
+see [A volume left offline](#a-volume-left-offline) below.
+
+**`... It was already offline before this attempt and is left so.`** The
+volume was offline before the plugin touched it; it is left as it was.
+
+### Rollback refused
+
+A restore on NimbleOS also needs the volume offline, so a PVE rollback is a
+sequence: the volume and snapshot exist; the volume is not in a volume
+collection and has no online snapshot; this node's device is not in use
+(undecidable refuses); the host cache is flushed; this node's device is
+removed; the volume is unmapped from every host; the connection count reaches
+0; offline; restore; online. It is not mapped again afterwards: the next start
+of the guest does that, and finds a device built after the restore.
+
+The "most recent snapshot only" rule and `hpe-rollback-any-snapshot` are the
+same as on the MSA (above): what a NimbleOS restore does to newer snapshots is
+not documented (spec 13.9, question 4).
+
+| Message (after the `Cannot roll back ...` or `Failed to roll back ...` prefix) | Meaning |
+|---|---|
+| `volume 'X' belongs to a volume collection ('C'), which this plugin never sets up.` | Its schedules and replication are the operator's; a restore would cut across them. Remove the volume from the collection on the array first |
+| `volume 'X' has an online snapshot. Set it offline on the array first.` | As it says |
+| `whether device ... is in use could not be determined` / `device ... is still in use. Stop the VM first.` | As for a delete. Refused before anything changed |
+| `this node's device ... for it could not be removed (...). Nothing on the array was changed.` | The local map could not be flushed; see the stale-map section above |
+| `the array did not answer which hosts it is mapped to. This node's device was removed; nothing on the array was changed` | Retry once the array answers; the next start of the guest brings the device back |
+| `unmapping it from 'H' failed, so the array would refuse to take it offline. Nothing was restored` | The array's error follows |
+| `the array still counts N connection(s) ...` / `does not report how many initiators are connected` | As for a delete |
+| `the array refused to take it offline, so nothing was restored. It is unmapped from every host; the next start of the guest maps it again.` | The array's reason follows |
+
+**`The array refused to restore volume 'X' to snapshot 'S'; its contents are
+unchanged. It has been set back online.`** The array's code follows. A
+restore can be refused when the snapshot limit is reached
+(`SM_limit_snap_vol`, `_pool`, `_group`): HPE's documentation suggests a
+restore takes a snapshot of its own first (spec 13.5), which is NOT VERIFIED.
+An online volume is refused with a code HPE spells two ways
+(`SM_err_vol_not_offline_on_restore` and `SM_vol_not_offline_on_restore`),
+or `SM_ebusy` on older NimbleOS; the plugin takes the volume offline first, so
+seeing one of them means the offline did not hold.
+
+**`... It could NOT be set back online and is OFFLINE on the array: set it
+online there (...)`** and **`Volume 'X' was restored to snapshot 'S', but could
+not be set back online and is OFFLINE on the array: set it online there before
+starting the guest (...)`.** The second means the restore **did** happen. In
+both cases see the next entry.
+
+### A volume left offline
+
+A refused delete or restore leaves the volume offline only when bringing it
+back online also failed, and the message says so in capitals. To see it, use
+the array's management interface, or the REST call at the top of this section:
+`online` is `false`. To bring it online, set it online in the management
+interface, or with the documented REST call (NOT VERIFIED on an array), using
+the volume's `id` from that listing:
+
+```bash
+curl -sk -X PUT -H "X-Auth-Token: $TOKEN" "$G/v1/volumes/<id>" \
+    -d '{"data":{"online":true}}'
+```
+
+Never add `force`, here or for taking a volume offline: it acts on a volume
+with connected initiators, which is the case the plugin's checks exist for.
+Give the session back afterwards (`DELETE /v1/tokens/<id>`, as above). Then
+start the guest; its disk is mapped again on start.
+
+### Snapshots and clones
+
+**`Storage '<storeid>': the array refused 'expiry_after' when snapshot 'S' was
+created, so it was created without it.`** Every snapshot is created with
+`expiry_after` 0, "never expires". A group with
+`autoclean_unmanaged_snapshots_enabled` deletes unmanaged snapshots after its
+`group_snapshot_ttl`, and every PVE snapshot is unmanaged. This NimbleOS does
+not accept the field (`SM_unexpected_arg`), so the snapshot was made without
+it; the message says whether this group's autoclean is on. It is not logged
+when the group reports autoclean off. When it is, the
+array **will** delete PVE's snapshots while PVE still lists them: turn
+autoclean off on the group, or do not rely on snapshots of this storage. A
+snapshot that is really gone cannot be brought back; remove it from the VM
+configuration with `qm delsnapshot <vmid> <snap> --force`. Whether 6.x ships
+with autoclean on is spec 13.9, question 7.
+
+**`Clone 'T' was created with its parent's mappings, and the array still lists
+N of them.`** (or `removing them failed (...)`). A NimbleOS clone inherits its
+parent's access control records unless created with `inherit_acl` false, and
+the plugin removes whatever it has anyway before handing it out. These records
+would not go, so the clone was not handed out: a linked clone mapped to every
+host its template is mapped to is not one to use. `The clone was deleted
+again.` ends it. `It could NOT be deleted again: delete 'T' on the array.`
+means the clone is still on the array and may still carry the template's
+mappings: delete it there.
+
+**`Storage '<storeid>': the array refused 'inherit_acl' on a clone, so each new
+clone briefly carries its parent's mappings until this plugin removes them.`**
+A warning, once an hour. Older NimbleOS does not know the field
+(`SM_unexpected_arg`). Clones still work; for the moment between creation and
+removal of the records, the new clone is visible to the template's hosts.
+Which releases accept the field is spec 13.9, question 6.
+
+**`Cannot rename volume 'X': it has N snapshot(s), and on this array a
+snapshot's name is built from its volume's. Delete the snapshots first.`** PVE
+renames a volume when a disk is reassigned to another VM. A renamed volume's
+snapshots would decode to a volume that no longer exists: PVE would stop
+seeing them and nothing would delete them.
+
+**`The snapshot name '...' cannot be stored on this array`.** Only PVE's own
+snapshot alphabet is accepted (a letter, then letters, digits, `-`, `_`). See
+[NAMING_CONVENTIONS.md](NAMING_CONVENTIONS.md).
+
+**`the array reports N snapshot(s) of volume 'X' but lists none; the snapshot
+listing is not trusted`.** The volume's `num_snaps` and the snapshot listing
+disagree even after the second documented filter was tried. Refused, because
+"no snapshots" ahead of a delete is what lets a volume go with snapshots still
+on it. Send both JSONs.
+
+### Jobs, sessions and permissions
+
+**`array job <id> did not finish within 300s (last state: ...); whether the
+operation took effect is not known. Check on the array before retrying.`**
+NimbleOS answers some requests with 202 and a job. The plugin waits up to 300
+seconds for the job and accepts only a result of `succeeded`. This message,
+and `could not read the state of array job ...`, `array job <id> is no longer
+listed`, `... accepted for asynchronous processing (202) without a job id`,
+mean exactly what they say: the outcome is **not known**. Look on the array
+(the volume, snapshot or mapping named in the task log) before retrying;
+every create, delete and change is sent once, and a retry that assumes failure
+can make a second volume. Which requests return 202 is spec 13.9, question
+13.
+
+**`array job <id> finished with result '<result>' (<codes>); the operation is
+not treated as done`** / **`array job <id> was canceled`.** The array says the
+job did not succeed. Its codes and hints follow.
+
+**`The array refused the request with 401 after a fresh login: the account's
+role does not allow this operation, or the array would not issue a usable
+token.`** A 401 on NimbleOS means an invalid token **or** an action the
+account's role may not perform. The plugin logs in again once on a 401 and
+resends once; a second 401 is not an expired session. Check the account's
+role. Which role the plugin needs at least is not established (spec 13.9,
+question 8); a dedicated account is recommended
+([CONFIGURATION.md](CONFIGURATION.md)).
+
+**`The array's limit on management sessions is reached.`** (`SM_err_max_sessions_reached`).
+The limit is not documented. The plugin gives every session back with
+`DELETE /v1/tokens/<id>` carrying its token. Sessions held by other tools or left by them occupy the slots; end
+them on the array. `the login answered without a token id; this session cannot
+be ended from here` means the plugin could not give one back: report it.
+
+**`The group enforces encryption, which this plugin does not configure.`**
+(`SM_encryption_group_cipher_override`). Not supported in this version.
+
+### Messages that ask to be reported
+
+These are warnings, logged once per API client rather than on every call, from checks that guard against a filter
+the array reads differently than documented. The plugin works around each one
+correctly; the warning exists so that the first tester tells us which it was.
+Please send the line and the package version.
+
+| Warning | What the plugin did |
+|---|---|
+| `the array's '?name=' filter on <collection> did not return '<name>', but the unfiltered listing does.` | Lookups read the whole listing instead (correct, slower) |
+| `the array's 'pool_id' filter on volumes returned nothing, but N volume(s) of that pool are listed without it` | Filtered locally |
+| `the array's 'vol_id' filter on snapshots returned nothing for a volume with snapshots; 'vol_name' found them.` | Used `vol_name` |
+| `the array's access control record listing returned nothing for a volume whose own row lists N` | Used the volume's own records |
+
+**`not using N data address(es) whose subnet the array does not report as
+carrying iSCSI: ...`.** Only data addresses on a subnet whose `type` includes
+`data`, or whose `allow_iscsi` is true, are used as iSCSI portals. Expected
+when a subnet is management-only; if the addresses listed should carry iSCSI,
+send the `network_configs` JSON.
+
+**`Storage '<storeid>': the array reports no iSCSI data address on a subnet
+labelled 'L' (nimble-subnet).`** `nimble-subnet` names a subnet label that
+none of the active network configuration's data addresses carries. Labels are
+compared exactly. Check the label in the array's network configuration.
+
+**`The array accepted the request but 'X' was still not listed after 30s.`**
+The create was accepted and the volume did not appear. Check on the array
+whether it exists before retrying.
+
+### Capacity
+
+**`Pool 'X' (nimble-pool) does not exist on the array.`** / **`pool 'X' does not
+exist on this array`.** `nimble-pool` is the pool's name as the array spells
+it. It is fixed; with no volume created yet, remove the storage and add it
+again. **`Folder 'F' (nimble-folder) does not exist in pool 'X'`** and
+**`Performance policy 'P' (nimble-perfpolicy) does not exist`**: the folder
+must already exist in that pool, and the policy by that name; neither is ever
+created.
+
+**`could not read capacity figures for pool 'X' (capacity, usage)`.** The
+fields read are `capacity`, `usage` and `free_space` (NOT VERIFIED). Send the
+`GET /v1/pools/detail` JSON. **`the array reports the usage figures of pool
+'X' as not valid right now`**: the pool's `usage_valid` is false; it clears
+when the array has finished computing usage.
+
+### The device never appears
+
+Read the section above on `The device for volume '...' (WWID ...) did not
+appear within 60s` first; for a Nimble two things differ:
+
+- The **vendor gate** is vendor `Nimble` **and** product `Server`, the strings
+  multipath-tools' table gives for Nimble and Alletra 5000/6000 (NOT
+  VERIFIED).
+- The **WWID** is expected to be `2` followed by the volume's
+  `serial_number` in lower case, 33 characters (from HPE's host library, not
+  from documentation; NOT VERIFIED). A `3` instead means the array also
+  reports an NAA identifier, which `scsi_id` prefers.
+
+```bash
+cat /sys/block/sdX/device/vendor /sys/block/sdX/device/model
+/lib/udev/scsi_id -g -u /dev/sdX
+sg_inq -p 0x83 /dev/sdX
+cat /etc/multipath/conf.d/hpenimble.conf
+```
+
+If either differs from the above, report it with the volume's
+`serial_number`: nothing can work until they match. If `rollback` warns
+`the array reported no usable serial number for it`, the same applies.
+
+There is no documented fixed leading part of a Nimble WWID, so the LVM
+`global_filter` advice above has no ready pattern for this family: derive a
+narrow one from `multipath -ll` on your own nodes, never a bare
+`/dev/mapper/2.*`.
+
+### Multipath for Nimble
+
+The drop-in this plugin writes, `/etc/multipath/conf.d/hpenimble.conf`, is:
+
+```
+devices {
+    device {
+        vendor               "^Nimble"
+        product              "^Server"
+        path_grouping_policy group_by_prio
+        prio                 alua
+        failback             immediate
+        path_selector        "service-time 0"
+        path_checker         tur
+        fast_io_fail_tmo     5
+        no_path_retry        30
+        dev_loss_tmo         180
+    }
+}
+```
+
+Two values differ on purpose from what you will find elsewhere:
+
+- multipath-tools' built-in entry for these arrays has `no_path_retry
+  queue`, and
+- HPE's own recommended configuration has `dev_loss_tmo infinity`.
+
+Neither is used. With `queue`, I/O to a device whose every path is down waits
+forever, and every process that touches it (QEMU, `vgs`, PVE's daemons) ends
+in uninterruptible sleep; see the D-state section above. `no_path_retry 30` is
+HPE's own number (30 × the default 5-second polling interval, 150 seconds of
+queueing), and `dev_loss_tmo 180` is above it so the paths outlive the retry
+window. How long a controller failover actually interrupts the paths is not
+known (spec 13.9, question 17): if a failover outlasts 150 seconds, guests see
+I/O errors instead of a pause. Report what you measure rather than raising
+the values to `queue`. Nimble iSCSI connection rebalancing may also briefly
+drop paths (spec 13.9, question 16).
+
+Do not edit the file (the plugin rewrites it), and do not add per-WWID
+`multipaths` entries or Datacenter → SAN settings for these LUNs (see the PVE
+9.3 section below).
+
+**Do not install the Nimble Linux Toolkit (NLT, including its connection
+manager NCM) on PVE nodes.** It manages iSCSI sessions and multipath settings
+itself, and HPE's own CSI driver documentation says it is incompatible and
+must not be installed alongside. It would compete with this plugin for the
+same sessions and the same configuration.
+
+---
+
 ## PVE 9.3: the SAN views list this plugin's volumes as unused
 
 Two operations destroy a LUN, and Proxmox VE 9.3 offers this plugin's LUNs to
@@ -616,7 +1126,9 @@ everywhere.
 Before acting on a LUN there, look it up on the array. A volume of this plugin
 is named `pve-<storeid>-...` (or `<hpe-name-prefix>-<storeid>-...`). On a node
 with an `hpemsa` storage, a LUN whose vendor is HP or HPE and whose product is
-an MSA should be assumed to be one until the array says otherwise.
+an MSA should be assumed to be one until the array says otherwise; on a node
+with an `hpenimble` storage, the same holds for a LUN whose vendor is Nimble
+and whose product is Server.
 
 Datacenter → SAN also manages multipath for PVE's own SAN storage, and one
 setting there overrides this plugin: a per-WWID entry can set **No Path Retry**
@@ -635,11 +1147,13 @@ pveversion -v | head -5
 dpkg -l jt-pve-storage-hpe jt-pve-storage-dellemc 2>/dev/null | grep ^ii
 journalctl -t pvestatd -t pvedaemon --since '30 min ago' | grep -iE 'hpe|<storeid>'
 multipath -ll
-cat /etc/multipath/conf.d/hpemsa.conf
+cat /etc/multipath/conf.d/hpemsa.conf     # or hpenimble.conf
 iscsiadm -m session                       # or the FC commands above
 sed 's/hpe-password.*/hpe-password ***/' /etc/pve/storage.cfg
 ```
 
-And from the array, for the same period: the event log (`show events`) and the
-JSON of whichever `show` command the message names. The plugin reports what
+And from the array, for the same period: on an MSA, the event log (`show
+events`) and the JSON of whichever `show` command the message names; on a
+Nimble, the group's event log and the JSON of the object the message names
+(`GET /v1/volumes/detail?name=...` and so on). The plugin reports what
 the array told it; the array usually said more.
