@@ -7,6 +7,15 @@ Versioning: the patch number increments per release and runs to .99 before
 the minor number moves — 0.1.0, 0.1.1, … 0.1.99, then 0.2.0. Every 0.x
 release is a prerelease; 1.0.0 is the on-hardware test pass.
 
+## [0.6.1~beta1] - 2026-12-09
+
+### Fixed
+- An iSCSI port the array reported only by number as Error (2), Not Present
+  (3) or Disconnected (6), or with a Fault health (2), was offered to the
+  login loop as usable: the text field was read first and the number then
+  compared as if it were text. Both fields are read now, and either one
+  saying unusable is enough (HPE CLI Reference, port basetype).
+
 ## [0.6.0~beta1] - 2026-12-09
 
 ### Fixed

@@ -5,6 +5,13 @@ English version: [CHANGELOG.md](CHANGELOG.md)
 
 版本規則：小版號逐次遞增，到 .99 才進位到次版號：0.1.0、0.1.1、……、0.1.99，然後 0.2.0。所有 0.x 版本都屬於預先發行版；1.0.0 的門檻是實機測試通過。
 
+## [0.6.1~beta1] - 2026-12-09
+
+### 修正
+- 儲存伺服器只以數字回報為 Error（2）、Not Present（3）或 Disconnected（6），或 health 為
+  Fault（2）的 iSCSI 連接埠，原本會被當成可用而交給登入流程：程式先讀文字欄位，再把數字當成文字比對。
+  現在兩個欄位都會讀，任一個說不可用就算（HPE CLI Reference，port basetype）。
+
 ## [0.6.0~beta1] - 2026-12-09
 
 ### 修正

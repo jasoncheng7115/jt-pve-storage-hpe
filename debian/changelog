@@ -1,3 +1,11 @@
+jt-pve-storage-hpe (0.6.1~beta1-1) unstable; urgency=medium
+
+  * BETA RELEASE. Not for production use. Never run on an HPE MSA.
+  * An iSCSI port reported unusable only by its status-numeric or
+    health-numeric is no longer offered to the login loop.
+
+ -- Jason Cheng (Jason Tools) <jason@jason.tools>  Wed, 09 Dec 2026 23:30:00 +0800
+
 jt-pve-storage-hpe (0.6.0~beta1-1) unstable; urgency=medium
 
   * BETA RELEASE. Not for production use. Never run on an HPE MSA.

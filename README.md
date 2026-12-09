@@ -6,7 +6,7 @@ HPE MSA storage plugin for Proxmox VE.
 
 > ## ⚠️ BETA — NEVER RUN ON AN HPE MSA
 >
-> **This is 0.6.0~beta1.** Since 0.4.0, installing
+> **This is 0.6.1~beta1.** Since 0.4.0, installing
 > it registers the `hpemsa` storage type on the node. Nothing in it has run
 > against an HPE MSA, and there is no simulator to run it against: everything
 > array-facing is written from HPE's published CLI Reference Guide, tested

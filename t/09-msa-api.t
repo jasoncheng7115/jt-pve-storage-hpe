@@ -879,6 +879,27 @@ is($API->wwn_to_wwid(undef), undef, 'undef WWN');
                 # not make the storage unusable.
                 { media => 'iSCSI', 'target-id' => 'iqn.1988-11.com.dell:01.me5',
                   'ip-address' => '10.0.0.14' },
+                # Only the numbers (Table 98): Not Present (3), Disconnected
+                # (6), Error (2), and a Fault health (2). Reading the text
+                # first and then comparing the number as text kept these.
+                { media => 'iSCSI', 'target-id' => 'iqn.1988-11.com.dell:01.me5',
+                  'ip-address' => '10.0.0.15', 'status-numeric' => 3 },
+                { media => 'iSCSI', 'target-id' => 'iqn.1988-11.com.dell:01.me5',
+                  'ip-address' => '10.0.0.16', 'status-numeric' => 6 },
+                { media => 'iSCSI', 'target-id' => 'iqn.1988-11.com.dell:01.me5',
+                  'ip-address' => '10.0.0.17', 'status-numeric' => 2 },
+                { media => 'iSCSI', 'target-id' => 'iqn.1988-11.com.dell:01.me5',
+                  'ip-address' => '10.0.0.18', status => 'Up', 'status-numeric' => 0,
+                  'health-numeric' => 2 },
+                # The text and the number disagreeing: either one saying
+                # unusable is enough.
+                { media => 'iSCSI', 'target-id' => 'iqn.1988-11.com.dell:01.me5',
+                  'ip-address' => '10.0.0.19', status => 'Up', 'status-numeric' => 6 },
+                # Up (0) and Warning (1) by number alone are usable.
+                { media => 'iSCSI', 'target-id' => 'iqn.1988-11.com.dell:01.me5',
+                  'ip-address' => '10.0.0.20', 'status-numeric' => 0 },
+                { media => 'iSCSI', 'target-id' => 'iqn.1988-11.com.dell:01.me5',
+                  'ip-address' => '10.0.0.21', 'status-numeric' => 1 },
             ],
         }) if $path =~ m{/show/ports};
         return reply(ok_status());
@@ -887,8 +908,8 @@ is($API->wwn_to_wwid(undef), undef, 'undef WWN');
     my $portals = $api->iscsi_portals();
 
     is_deeply([map { $_->{portal} } @$portals],
-        ['10.0.0.11:3260', '10.0.0.14:3260'],
-        'only usable iSCSI ports with a real address are offered');
+        ['10.0.0.11:3260', '10.0.0.14:3260', '10.0.0.20:3260', '10.0.0.21:3260'],
+        'only usable iSCSI ports with a real address are offered, by text or by number');
 
     is($portals->[0]{iqn}, 'iqn.1988-11.com.dell:01.me5',
         "the target IQN comes from 'Target ID', as documented");

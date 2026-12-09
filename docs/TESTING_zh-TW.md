@@ -247,7 +247,8 @@ make release-check   # 以上全部，再加上版本一致性檢查
 | `ip-address` | `port`、`iscsi-port` | iSCSI portal 位址；`0.0.0.0`、`::` 以及任何不是位址的值都會跳過 | 在 `iscsi-port` 中已記載 |
 | `primary-ip-address` | `port`、`iscsi-port` | `ip-address` 不存在時的位址 | 備援 |
 | `status` | `port` | `Not Present`、`Disconnected` 或 `Error` 時不使用該連接埠 | 已記載 |
-| `status-numeric` | `port` | 只有 `status` 不存在時才讀 | 已記載 |
+| `status-numeric` | `port` | 與 `status` 一起讀：2 Error、3 Not Present、6 Disconnected 代表不可用，任一個欄位這麼說就算 | 已記載 |
+| `health-numeric` | `port` | 與 `health` 一起讀：2 Fault 代表不可用 | 已記載 |
 | `health` | `port` | `Fault` 時不使用該連接埠 | 已記載 |
 
 `show initiators`（`initiator` 底下的資料列）在用戶端中有實作，但外掛沒有呼叫它。

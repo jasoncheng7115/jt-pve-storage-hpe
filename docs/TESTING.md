@@ -306,7 +306,8 @@ grep every basetype for a field name, not only the first one found.
 | `ip-address` | `port`, `iscsi-port` | the iSCSI portal address; `0.0.0.0`, `::` and anything not an address are skipped | documented in `iscsi-port` |
 | `primary-ip-address` | `port`, `iscsi-port` | the address when `ip-address` is missing | fallback |
 | `status` | `port` | `Not Present`, `Disconnected` or `Error` drops the port | documented |
-| `status-numeric` | `port` | read only when `status` is missing | documented |
+| `status-numeric` | `port` | read beside `status`: 2 Error, 3 Not Present, 6 Disconnected mean unusable, whichever field says so | documented |
+| `health-numeric` | `port` | read beside `health`: 2 Fault means unusable | documented |
 | `health` | `port` | `Fault` drops the port | documented |
 
 `show initiators` (rows under `initiator`) is implemented in the client and

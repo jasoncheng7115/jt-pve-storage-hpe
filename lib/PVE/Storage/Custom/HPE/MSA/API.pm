@@ -1593,16 +1593,34 @@ sub volume_unmap {
 # without the probe a discovery and a login timeout. When the field is absent
 # the port is kept — an unfamiliar firmware should not make the storage
 # unusable.
+# The port basetype (2070 CLI Reference, Table 98): status-numeric Up (0),
+# Warning (1), Error (2), Not Present (3), Disconnected (6); health-numeric
+# Fault (2). The text and the number are two fields and both are read: a
+# row carrying only the number was taken for usable when the text was read
+# first and the number compared as if it were text (rule 25). Unusable if
+# EITHER says so.
+use constant PORT_STATUS_UNUSABLE => { 2 => 1, 3 => 1, 6 => 1 };
+use constant PORT_HEALTH_FAULT    => 2;
+
 sub _port_is_usable {
     my ($self, $port) = @_;
 
-    my $status = $port->{status} // $port->{'status-numeric'};
-    return 1 unless defined $status && length $status;
+    my $num = sub {
+        my ($v) = @_;
+        return (defined $v && !ref($v) && $v =~ /\A\d+\z/) ? $v + 0 : undef;
+    };
+    my $text = sub {
+        my ($v) = @_;
+        return (defined $v && !ref($v)) ? lc($v) : '';
+    };
 
-    return 0 if lc($status) =~ /not\s*present|disconnected|error/;
+    my $status = $num->($port->{'status-numeric'});
+    return 0 if defined $status && PORT_STATUS_UNUSABLE->{$status};
+    return 0 if $text->($port->{status}) =~ /not\s*present|disconnected|error/;
 
-    my $health = $port->{health};
-    return 0 if defined $health && lc($health) eq 'fault';
+    my $health = $num->($port->{'health-numeric'});
+    return 0 if defined $health && $health == PORT_HEALTH_FAULT;
+    return 0 if $text->($port->{health}) eq 'fault';
 
     return 1;
 }

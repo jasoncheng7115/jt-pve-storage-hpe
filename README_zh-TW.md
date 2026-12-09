@@ -6,7 +6,7 @@ HPE MSA 儲存伺服器的 Proxmox VE 儲存外掛。
 
 > ## ⚠️ 測試版：從未在 HPE MSA 上跑過
 >
-> **這是 0.6.0~beta1。** 從 0.4.0 起，安裝後會在節點上註冊 `hpemsa` storage type。
+> **這是 0.6.1~beta1。** 從 0.4.0 起，安裝後會在節點上註冊 `hpemsa` storage type。
 > 這裡沒有任何東西在 HPE MSA 上跑過，也沒有模擬器可以跑：所有面向儲存伺服器的部分都依照
 > HPE 公開的 CLI Reference Guide 撰寫，拿一個會拒絕手冊上說儲存伺服器會拒絕之請求的假 MSA
 > （`t/fake/msa.py`）測試，在實機上跑過之前一律標為 `NOT VERIFIED`。

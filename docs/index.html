@@ -10,14 +10,14 @@
 <meta property="og:description" content="HPE MSA storage plugin for Proxmox VE. Snapshots, linked clones, multipath. Beta, never run on an HPE MSA. Open source, MIT License.">
 <meta property="og:url" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/">
 <meta property="og:site_name" content="jt-pve-storage-hpe">
-<meta property="og:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.6.0">
+<meta property="og:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.6.1">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="jt-pve-storage-hpe — HPE MSA Storage Plugin for Proxmox VE">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="jt-pve-storage-hpe">
 <meta name="twitter:description" content="HPE MSA storage plugin for Proxmox VE. Beta. Open source, MIT License.">
-<meta name="twitter:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.6.0">
+<meta name="twitter:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.6.1">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -39,7 +39,7 @@
 </header>
 
 <div class="hero">
-    <div class="hero__badge">v0.6.0~beta1 <span class="hero__badge-sep"></span> MIT License</div>
+    <div class="hero__badge">v0.6.1~beta1 <span class="hero__badge-sep"></span> MIT License</div>
     <h1>
         <span class="lang-en">HPE MSA storage plugin for Proxmox VE</span>
         <span class="lang-zh">HPE MSA 儲存伺服器的 Proxmox VE 儲存外掛</span>
@@ -266,6 +266,13 @@ make deb      # builds ../jt-pve-storage-hpe_&lt;version&gt;_all.deb</pre>
 
 <section id="changelog">
     <h2><span class="lang-en">Changelog</span><span class="lang-zh">變更紀錄</span></h2>
+
+    <div class="changelog-entry">
+        <div class="changelog-version">v0.6.1~beta1</div>
+        <div class="changelog-date">2026-12-09</div>
+        <p class="lang-en">An iSCSI port the array reported unusable only by number (Error, Not Present, Disconnected, or a Fault health) was offered to the login loop; both the text and the number are read now, and either one is enough. Never run on an HPE MSA.</p>
+        <p class="lang-zh">儲存伺服器只以數字回報為不可用（Error、Not Present、Disconnected，或 health 為 Fault）的 iSCSI 連接埠，原本會被交給登入流程；現在文字與數字都會讀，任一個說不可用就算。從未在 HPE MSA 上跑過。</p>
+    </div>
 
     <div class="changelog-entry">
         <div class="changelog-version">v0.6.0~beta1</div>
