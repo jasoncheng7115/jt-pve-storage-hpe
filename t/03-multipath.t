@@ -6,6 +6,19 @@
 use strict;
 use warnings;
 
+# State goes to a temporary directory unless the caller chose one. `make unit`
+# sets PVE_HPE_STATE_DIR; a test run by hand with `prove` did not, and wrote a
+# WWID record into the node's own /var/lib/pve-storage-hpe (0.5.0).
+# t/11-imports.t checks that every test file carries this.
+BEGIN {
+    unless ($ENV{PVE_HPE_STATE_DIR}) {
+        require File::Temp;
+        my $d = File::Temp::tempdir(CLEANUP => 1);
+        @ENV{qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR)} = ("$d/lib", "$d/run");
+        mkdir $_ for @ENV{qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR)};
+    }
+}
+
 use Test::More;
 
 use PVE::Storage::Custom::HPE::Common::Multipath qw(

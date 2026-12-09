@@ -5,6 +5,30 @@ English version: [CHANGELOG.md](CHANGELOG.md)
 
 版本規則：小版號逐次遞增，到 .99 才進位到次版號：0.1.0、0.1.1、……、0.1.99，然後 0.2.0。所有 0.x 版本都屬於預先發行版；1.0.0 的門檻是實機測試通過。
 
+## [0.5.0~beta1] - 2026-12-09
+
+### 新增
+- **MSA-DP+ 的最小磁碟區。** HPE：「For an MSA-DP+ disk group, the minimum volume size is
+  8GiB.」PVE 的 EFI 磁碟（540672 bytes）、TPM 狀態與 cloud-init 磁碟（4 MiB）都低於這個下限，
+  而且都已經對齊 4 MiB 的單位，只檢查單位的話它們都會通過。外掛只在配置磁碟區時問
+  `show disk-groups pool <pool>`，確認 pool 裡有沒有 MSA-DP+ disk group，結果記五分鐘；
+  比下限小的磁碟區會拉高到 8 GiB，並在作業紀錄裡寫明。問不到儲存伺服器時照樣套用下限。
+  HPE 沒有說太小的磁碟區是被拒絕還是被拉高；假 MSA 會拒絕。NOT VERIFIED。
+- **快照授權。** 快照被拒絕時，外掛會問 `show license`，只有儲存伺服器自己統計的使用中快照數
+  已經到達授權上限，訊息才會提到授權。絕不從拒絕訊息的文字推斷。NOT VERIFIED。
+- **整台 1024 個磁碟區。** `status()` 把它原本就讀取的 `show pools` 中每個 pool 的 `volumes`
+  加總，到 90% 時警告一次。輪詢不會多送任何指令。
+- `create volume` 帶上 `usage-type virtualization`（資訊性質；2070 與 2060 手冊都有）。
+- `t/20-msa-limits.t`：每一項限制都用真正的外掛、用戶端與 HTTPS 傳輸對假 MSA 測試。假 MSA 現在有
+  RAID6 的 pool A 和 MSA-DP+ 的 pool B，會執行快照授權上限，也會回報各 pool 的磁碟區數量。
+  放回五個缺陷時，這個測試確實會失敗。
+
+### 修正
+- 不經 `make unit`、直接用 `prove -Ilib t/` 執行測試時，會寫進節點自己的
+  `/var/lib/pve-storage-hpe` 與 `/var/run/pve-storage-hpe`：`t/06-blockbase.t` 在那裡留下一筆
+  已安裝的外掛會讀到的 WWID 紀錄。現在每個測試檔在載入任何東西之前，都會改用暫存目錄；
+  沒有這麼做的測試檔會讓 `t/11-imports.t` 失敗。
+
 ## [0.4.0~beta1] - 2026-12-09
 
 ### 新增

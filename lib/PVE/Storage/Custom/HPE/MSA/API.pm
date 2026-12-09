@@ -64,6 +64,15 @@ use constant {
     # 'create volume': "The maximum volume size is 128 TiB".
     MAX_VOLUME_SIZE => 128 * 1024 ** 4,
 
+    # 'create volume': "For an MSA-DP+ disk group, the minimum volume size is
+    # 8GiB." The disk-groups basetype's raidtype-numeric for MSA-DP+ is 2.
+    DP_PLUS_MIN_SIZE    => 8 * 1024 ** 3,
+    RAIDTYPE_DP_PLUS    => 2,
+
+    # Storage Management Guide: "A maximum of 1024 virtual volumes can exist
+    # per system." Whether snapshots count is NOT VERIFIED (spec 4.2).
+    MAX_SYSTEM_VOLUMES  => 1024,
+
     # The array's own session lifetime is 30 minutes of inactivity; re-login
     # well before that rather than discovering it mid-operation.
     SESSION_TTL => 900,
@@ -462,12 +471,53 @@ sub system_get {
     return $self->_objects($data, 'system')->[0];
 }
 
+# The system's volume count as the last get_managed_capacity read it, or
+# undef. See MAX_SYSTEM_VOLUMES.
+sub system_volume_count { return $_[0]->{_system_volume_count} }
+
 sub pool_list {
     my ($self, %opts) = @_;
 
     my $data = $self->_cmd(['show', 'pools'], %opts);
 
     return $self->_objects($data, 'pools');
+}
+
+# Whether a pool holds an MSA-DP+ disk group, where the minimum volume size
+# is 8 GiB (spec 4.1). 1 or 0; undef when the listing succeeded but named no
+# disk group of that pool, which proves nothing either way. Dies when the
+# array could not be asked.
+#
+# 'show disk-groups pool <pool>' is documented, and is still checked to have
+# filtered (rule 38): a row that names another pool is dropped, a row that
+# names none is kept. Both 'raidtype-numeric' (2) and 'raidtype' ('MSA-DP+')
+# are read, and either one is enough (rule 25: every candidate, not the
+# first defined). NOT VERIFIED on hardware.
+sub pool_is_dp_plus {
+    my ($self, $pool, %opts) = @_;
+
+    die $self->_msg("asking about a pool's disk groups needs a pool name") . "\n"
+        unless defined $pool && length $pool;
+
+    my $data = $self->_cmd(['show', 'disk-groups', 'pool', $pool], %opts);
+    my $rows = $self->_objects($data, 'disk-groups');
+
+    my $seen = 0;
+    for my $row (@$rows) {
+        next unless ref($row) eq 'HASH';
+
+        my $named = $row->{pool};
+        next if defined $named && !ref($named) && length $named && $named ne $pool;
+        $seen++;
+
+        my $numeric = $row->{'raidtype-numeric'};
+        my $text    = $row->{raidtype};
+        return 1 if defined $numeric && !ref($numeric)
+                 && $numeric =~ /\A\d+\z/ && $numeric == RAIDTYPE_DP_PLUS;
+        return 1 if defined $text && !ref($text) && $text =~ /\AMSA-DP\+\z/i;
+    }
+
+    return $seen ? 0 : undef;
 }
 
 # ($total, $used, $available) in bytes, over one pool or all of them.
@@ -486,6 +536,17 @@ sub get_managed_capacity {
 
     my ($total, $available) = (0, 0);
     my $matched = 0;
+
+    # The pools basetype's 'volumes' ("the number of volumes in the pool"),
+    # summed over EVERY pool, because the 1024 ceiling is per system. Read
+    # from the listing this already made, so status() pays nothing for it
+    # (rule 18). undef when no row carries a number.
+    my $count;
+    for my $pool (@$pools) {
+        my $v = ref($pool) eq 'HASH' ? $pool->{volumes} : undef;
+        $count = ($count // 0) + $v if defined $v && !ref($v) && $v =~ /\A\d+\z/;
+    }
+    $self->{_system_volume_count} = $count;
 
     for my $pool (@$pools) {
         my $name = $pool->{name} // $pool->{'name-numeric'} // '';
@@ -667,6 +728,10 @@ sub volume_create {
         if defined $opts{snapshot_retention} && length $opts{snapshot_retention};
     push @tokens, 'tier-affinity', $opts{tier_affinity}
         if defined $opts{tier_affinity} && length $opts{tier_affinity};
+    # Informational on the array ("the purpose of the volume"), in both the
+    # 2070 (ED4) and the 2060 (ED5) guide, in this position.
+    push @tokens, 'usage-type', $opts{usage_type}
+        if defined $opts{usage_type} && length $opts{usage_type};
     push @tokens, 'volume-group', $opts{volume_group}
         if defined $opts{volume_group} && length $opts{volume_group};
     push @tokens, $name;
@@ -794,9 +859,52 @@ sub volume_wwid {
 sub snapshot_create {
     my ($self, $volume, $snapshot, %opts) = @_;
 
-    $self->_cmd(['create', 'snapshots', 'volumes', $volume, $snapshot], %opts);
+    eval { $self->_cmd(['create', 'snapshots', 'volumes', $volume, $snapshot], %opts) };
+    my $error = $@;
+    return $snapshot unless $error;
 
-    return $snapshot;
+    # Was it the licence? Asked of the array rather than read from the
+    # refusal (rule 30): without the Advanced Data Services licence an MSA
+    # holds 64 snapshots in total, a linked clone is one, and vzdump's
+    # snapshot mode takes one more for the length of a backup. The message
+    # names the licence only when the array's own count says the limit is
+    # reached — a cause that was established, not a guess.
+    my $licence = eval { $self->snapshot_licence(%opts) };
+    if ($licence && $licence->{in_use} >= $licence->{max}) {
+        chomp(my $e = $error);
+        die "$e\n  The array reports $licence->{in_use} of $licence->{max} licensed"
+          . " snapshots in use: the snapshot licence limit is reached. A linked"
+          . " clone counts as a snapshot. Delete snapshots on this array, or"
+          . " install HPE MSA Advanced Data Services.\n";
+    }
+
+    die $error;
+}
+
+# { max, in_use } from 'show license' (the license basetype:
+# 'max-snapshots', "allowed by the installed license", and
+# 'in-use-snapshots'), or undef when the answer does not carry both as
+# numbers. 'base-max-snapshots' stands in for a zero or missing
+# 'max-snapshots', which is what an unlicensed system may report.
+# NOT VERIFIED on hardware.
+sub snapshot_licence {
+    my ($self, %opts) = @_;
+
+    my $data = $self->_cmd(['show', 'license'], %opts);
+    my $row  = $self->_objects($data, 'license')->[0];
+    return undef unless ref($row) eq 'HASH';
+
+    my $num = sub {
+        my ($v) = @_;
+        return (defined $v && !ref($v) && $v =~ /\A\d+\z/) ? $v + 0 : undef;
+    };
+
+    my $max = $num->($row->{'max-snapshots'});
+    $max = $num->($row->{'base-max-snapshots'}) unless $max;
+    my $in_use = $num->($row->{'in-use-snapshots'});
+
+    return undef unless $max && defined $in_use;
+    return { max => $max, in_use => $in_use };
 }
 
 # From the CLI Reference:

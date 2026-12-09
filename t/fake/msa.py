@@ -23,8 +23,16 @@ marked otherwise:
   parents    a 'show volumes' row's volume-parent is the parent's SERIAL
              number, a 'show snapshots' row's is its NAME (Table 151 against
              the snapshots basetype), so a client reading the wrong one fails.
+  licence    'show license' reports base-max-snapshots 64 and the snapshots in
+             use; a 'create snapshots' past the limit is refused
+             (--max-snapshots). Linked clones count, as they are snapshots.
   sizes      aligned to 4 MiB by rounding DOWN; 'expand' is additive.
   volumes    'create volume' needs 'pool'; 'show volumes' has no 'type all'.
+  DP+        pool A is one RAID6 disk group, pool B one MSA-DP+ group; a
+             volume under 8 GiB in pool B is REFUSED ("For an MSA-DP+ disk
+             group, the minimum volume size is 8GiB"). Whether the real array
+             refuses or raises it is not documented; refusing is the stricter
+             of the two, so the client has to raise it itself.
   delete     a volume or snapshot with child snapshots is refused; so is a
              mapped one (the ME rule dellemc observed).
   rollback   needs 'prompt yes'; the snapshot must be of that volume.
@@ -63,6 +71,13 @@ HOSTS = {}              # name -> {"initiators": [...]}
 MAPS = []               # {"volume", "host", "lun", "access"}
 SERIAL = [0]
 MAX_SESSIONS = [4]
+MAX_SNAPSHOTS = [64]
+
+DISK_GROUPS = [         # (name, pool, raidtype, raidtype-numeric)
+    ("dgA01", "A", "RAID6", 11),
+    ("dgB01", "B", "MSA-DP+", 2),
+]
+DP_PLUS_MIN = 8 * 2**30
 
 RC_FAIL = -10000        # this fake's own generic refusal
 RC_HOST_NAME_IN_USE = -10389
@@ -195,8 +210,24 @@ def cmd(tokens):
         total = 10 * 2**40
         return {"pools": [{"object-name": "pools", "name": p,
                            "total-size-numeric": total // BLOCK,
-                           "total-avail-numeric": (total - used) // BLOCK}
+                           "total-avail-numeric": (total - used) // BLOCK,
+                           "volumes": sum(1 for v in VOLUMES.values() if v["pool"] == p)}
                           for p in ("A", "B")]}
+
+    if (verb, obj) == ("show", "license"):
+        in_use = sum(1 for v in VOLUMES.values() if v.get("parent"))
+        return {"license": [{"object-name": "license", "license-key": "",
+                             "platform-max-snapshots": 1024,
+                             "base-max-snapshots": 64, "max-snapshots": MAX_SNAPSHOTS[0],
+                             "in-use-snapshots": in_use}]}
+
+    if (verb, obj) == ("show", "disk-groups"):
+        opts, rest = parse(args, (0, 1), ("pool",), ("detail",))
+        rows = [{"object-name": "disk-group", "name": n, "pool": p,
+                 "raidtype": rt, "raidtype-numeric": rn, "storage-type": "Virtual"}
+                for n, p, rt, rn in DISK_GROUPS
+                if "pool" not in opts or p == opts["pool"]]
+        return {"disk-groups": rows}
 
     if (verb, obj) == ("show", "volumes"):
         opts, rest = parse(args, (0, 1), ("pattern", "pool", "type"), ("details",))
@@ -222,8 +253,11 @@ def cmd(tokens):
 
     if (verb, obj) == ("create", "volume"):
         opts, rest = parse(args, 1, ("pool", "size", "snapshot-retention-priority",
-                                     "tier-affinity", "volume-group", "access",
-                                     "lun", "initiator", "ports"))
+                                     "tier-affinity", "usage-type", "volume-group",
+                                     "access", "lun", "initiator", "ports"))
+        if opts.get("usage-type", "other") not in (
+                "database", "virtualization", "email", "files", "other"):
+            raise Refused(f"Invalid usage-type '{opts['usage-type']}'.")
         name = rest[0]
         if "pool" not in opts:
             raise Refused("The 'pool' parameter is required.")
@@ -235,6 +269,9 @@ def cmd(tokens):
         size = size_bytes(opts["size"])
         if size < MIB4:
             raise Refused("The volume size is too small.")
+        if any(p == opts["pool"] and rn == 2 for _, p, _, rn in DISK_GROUPS) \
+                and size < DP_PLUS_MIN:
+            raise Refused("For an MSA-DP+ disk group, the minimum volume size is 8GiB.")
         serial = new_serial()
         VOLUMES[name] = {"name": name, "id": f"V{SERIAL[0]}", "pool": opts["pool"],
                          "size": size, "serial": serial, "wwn": "600C0FF" + serial[6:31].upper(),
@@ -290,6 +327,10 @@ def cmd(tokens):
         names = rest[0].split(",")
         if len(sources) != len(names):
             raise Refused("The number of snapshot names does not match the number of volumes.")
+        in_use = sum(1 for v in VOLUMES.values() if v.get("parent"))
+        if in_use + len(names) > MAX_SNAPSHOTS[0]:
+            raise Refused("Unable to create the snapshot because the maximum number"
+                          " of snapshots has been reached.")
         for src, name in zip(sources, names):
             if src not in VOLUMES:
                 raise Refused(f"The volume '{src}' was not found.")
@@ -526,8 +567,10 @@ def main():
     ap.add_argument("--port", type=int, default=0)
     ap.add_argument("--cert", required=True)
     ap.add_argument("--max-sessions", type=int, default=4)
+    ap.add_argument("--max-snapshots", type=int, default=64)
     a = ap.parse_args()
     MAX_SESSIONS[0] = a.max_sessions
+    MAX_SNAPSHOTS[0] = a.max_snapshots
 
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), H)
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)

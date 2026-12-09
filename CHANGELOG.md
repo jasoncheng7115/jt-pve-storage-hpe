@@ -7,6 +7,41 @@ Versioning: the patch number increments per release and runs to .99 before
 the minor number moves — 0.1.0, 0.1.1, … 0.1.99, then 0.2.0. Every 0.x
 release is a prerelease; 1.0.0 is the on-hardware test pass.
 
+## [0.5.0~beta1] - 2026-12-09
+
+### Added
+- **MSA-DP+ minimum volume size.** HPE: "For an MSA-DP+ disk group, the
+  minimum volume size is 8GiB." PVE's EFI disk (540672 bytes), TPM state and
+  cloud-init disks (4 MiB) are all below it and all already aligned to the
+  4 MiB granularity, so a check of the granularity alone passes them. The
+  plugin asks `show disk-groups pool <pool>` whether the pool holds an
+  MSA-DP+ group, on the allocation path only, remembered for five minutes,
+  and raises a smaller volume to 8 GiB with a line in the task log. When the
+  array cannot be asked, the minimum is applied anyway. HPE does not say
+  whether the array refuses a smaller volume or raises it; the fake MSA
+  refuses. NOT VERIFIED.
+- **The snapshot licence.** When a snapshot is refused, the plugin asks
+  `show license`, and names the licence only when the array's own count of
+  snapshots in use has reached the licensed maximum. It is never inferred
+  from the wording of the refusal. NOT VERIFIED.
+- **1024 volumes per system.** `status()` sums the `volumes` count of every
+  pool from the `show pools` listing it already reads, and warns once at 90%.
+  No command is added to the poll.
+- `create volume` carries `usage-type virtualization` (informational; in
+  both the 2070 and 2060 guides).
+- `t/20-msa-limits.t`: each limit through the real plugin, client and HTTPS
+  transport against the fake MSA, which now has a RAID6 pool A and an
+  MSA-DP+ pool B, enforces a snapshot licence and reports per-pool volume
+  counts. It was shown to fail when five defects were put back.
+
+### Fixed
+- A test run by hand with `prove -Ilib t/`, rather than through `make unit`,
+  wrote into the node's own `/var/lib/pve-storage-hpe` and
+  `/var/run/pve-storage-hpe`: `t/06-blockbase.t` left a WWID record there
+  that an installed plugin would read. Every test file now falls back to a
+  temporary directory before it loads anything, and `t/11-imports.t` fails
+  on one that does not.
+
 ## [0.4.0~beta1] - 2026-12-09
 
 ### Added

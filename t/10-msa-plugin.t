@@ -563,6 +563,18 @@ sub answer {
             { name => 'B', 'total-size-numeric' => 8_000_000, 'total-avail-numeric' => 8_000_000 },
         ] };
     }
+    if ($verb eq 'show' && $obj eq 'disk-groups') {
+        # As t/fake/msa.py: pool A is RAID6, pool B MSA-DP+ (t/20 tests the
+        # minimum that follows from it).
+        my %o = @t;
+        return { 'disk-groups' => [
+            grep { !defined $o{pool} || $_->{pool} eq $o{pool} }
+            { 'object-name' => 'disk-group', name => 'dgA01', pool => 'A',
+              raidtype => 'RAID6', 'raidtype-numeric' => 11 },
+            { 'object-name' => 'disk-group', name => 'dgB01', pool => 'B',
+              raidtype => 'MSA-DP+', 'raidtype-numeric' => 2 },
+        ] };
+    }
     if ($verb eq 'show' && $obj eq 'volumes') {
         shift @t if @t && $t[0] eq 'details';
         my (%kw, @pos);
@@ -825,7 +837,7 @@ block(sub {
     $P->_array_create_volume($scfg, $store, 'pve-msa1-100-d0', 1024 ** 3);
     my ($create) = sent(qr/^create volume /);
     is($create, 'create volume pool A size 1073741824B snapshot-retention-priority'
-              . ' never-delete pve-msa1-100-d0',
+              . ' never-delete usage-type virtualization pve-msa1-100-d0',
         "the pool and never-delete reach 'create volume', the name last");
     is($VOL{'pve-msa1-100-d0'}{retention}, 'never-delete',
         '... so the array will not delete a snapshot PVE still lists');

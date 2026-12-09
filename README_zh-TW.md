@@ -6,7 +6,7 @@ HPE MSA 儲存伺服器的 Proxmox VE 儲存外掛。
 
 > ## ⚠️ 測試版：從未在 HPE MSA 上跑過
 >
-> **這是 0.4.0~beta1，第一個包含儲存外掛的版本：** 安裝後會在節點上註冊 `hpemsa` storage type。
+> **這是 0.5.0~beta1。** 從 0.4.0 起，安裝後會在節點上註冊 `hpemsa` storage type。
 > 這裡沒有任何東西在 HPE MSA 上跑過，也沒有模擬器可以跑：所有面向儲存伺服器的部分都依照
 > HPE 公開的 CLI Reference Guide 撰寫，拿一個會拒絕手冊上說儲存伺服器會拒絕之請求的假 MSA
 > （`t/fake/msa.py`）測試，在實機上跑過之前一律標為 `NOT VERIFIED`。
@@ -49,7 +49,7 @@ HPE MSA 和 Dell PowerVault ME4／ME5 使用同源的控制器平台，本外掛
 | 1 | 0.2.0 | 共用的主機端底層，移植自 jt-pve-storage-dellemc | **已完成** |
 | 2 | 0.3.0 | `HPE::MSA::API`：session、指令、JSON、回傳碼 | **已完成** |
 | 3 | 0.4.0 | `hpemsa` 外掛：磁碟區、對應、快照、倒回、擴充、複製、匯出匯入 | **已完成**（對假 MSA） |
-| 4 | 0.5.0 | MSA 特有的限制：MSA-DP+ 最小容量、快照保留、授權上限 | 尚未開始 |
+| 4 | 0.5.0 | MSA 特有的限制：MSA-DP+ 最小容量、快照保留、授權上限 | **已完成**（對假 MSA） |
 | 5 | 0.6.0 | 文件與文件網站 | 尚未開始 |
 | 6 | 0.x | 以真正的 MSA 輸出取代測試資料 | 需要一個 MSA 唯讀帳號 |
 | 7 | 1.0.0 | 在真正的 MSA 上完整跑過 | 需要實機 |
@@ -76,6 +76,12 @@ pvesm add hpemsa msa1 \
 - `hpe-protocol` 是 `iscsi` 或 `fc`。SAS 沒有實作。
 - `msa-snapshot-retention`（預設 `never-delete`）會套用到每個新磁碟區，pool 的快照空間用完時，
   儲存伺服器就不會刪掉 PVE 還列著的快照。
+- **MSA-DP+ pool 上的每個磁碟區至少 8 GiB**，這是 HPE 在 DP+ 上的下限。PVE 的 EFI 磁碟
+  （528 KiB）、TPM 狀態與 cloud-init 磁碟（4 MiB）會以 8 GiB 建立，作業紀錄裡會寫明。
+  pool 是虛擬的，多出來的部分在寫入之前不佔實體空間。
+- 快照被拒絕、而儲存伺服器自己的數字顯示快照授權已滿時（沒有 HPE MSA Advanced Data Services
+  時是 64 個，連結複製也算一個），錯誤訊息會直接說明。儲存伺服器的磁碟區達到上限 1024 個的
+  90% 時，`pvestatd` 的紀錄會發出警告。
 - `msa-volume-group`、`msa-tier-affinity`、`msa-lun-id-base` 是選填。和相關專案共用的選項
   （`hpe-host-mode`、`hpe-cluster-name`、各項逾時）行為與 jt-pve-storage-dellemc 相同。
   完整文件在 0.6.0。

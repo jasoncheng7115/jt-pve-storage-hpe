@@ -17,6 +17,19 @@
 use strict;
 use warnings;
 
+# State goes to a temporary directory unless the caller chose one. `make unit`
+# sets PVE_HPE_STATE_DIR; a test run by hand with `prove` did not, and wrote a
+# WWID record into the node's own /var/lib/pve-storage-hpe (0.5.0).
+# t/11-imports.t checks that every test file carries this.
+BEGIN {
+    unless ($ENV{PVE_HPE_STATE_DIR}) {
+        require File::Temp;
+        my $d = File::Temp::tempdir(CLEANUP => 1);
+        @ENV{qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR)} = ("$d/lib", "$d/run");
+        mkdir $_ for @ENV{qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR)};
+    }
+}
+
 # The terminology guard below matches a literal Chinese term against file
 # content read through an encoding layer. Without this the literal is bytes,
 # the content is characters, and the match never fires — 152 assertions passed
@@ -687,6 +700,38 @@ for my $file (sort @files) {
     my $seeded = "use PVE::Storage::Custom::" . "DellEMC::PowerVault::Naming;";
     ok($seeded =~ /PVE::Storage::Custom::Dell(?:EMC::|[A-Za-z]*Plugin\b)/,
         'the pattern catches a seeded DellEMC use line');
+}
+
+# ---------------------------------------------------------------------------
+# No test may write into the node's own state directory
+#
+# WwidState falls back to /var/lib/pve-storage-hpe when PVE_HPE_STATE_DIR is
+# unset. `make unit` sets it; `prove -Ilib t/` by hand does not, and in 0.5.0
+# t/06 left a WWID record for '3600test' in the node's real directory, where
+# the installed plugin would read it. Every test file therefore sets its own
+# temporary directory when none was given, before anything is loaded.
+# ---------------------------------------------------------------------------
+
+{
+    opendir(my $dh, 't') or die "t: $!";
+    my @tests = sort grep { /\.t\z/ && -f "t/$_" } readdir($dh);
+    closedir($dh);
+    cmp_ok(scalar(@tests), '>', 10, 'found the test files to check (a guard that scans none passes)');
+
+    my @bare;
+    for my $t (@tests) {
+        open(my $fh, '<', "t/$t") or die "t/$t: $!";
+        my $src = do { local $/; <$fh> };
+        close($fh);
+        # The fallback, in a BEGIN block, above the first project module.
+        my $fallback = $src =~ /^BEGIN\s*\{.*?^\s*unless\s*\(\s*\$ENV\{PVE_HPE_STATE_DIR\}\s*\)/ms
+            ? $-[0] : undef;
+        my ($first_use) = $src =~ /^use PVE::Storage::Custom::/m ? ($-[0]) : (length $src);
+        push @bare, $t unless defined $fallback && $fallback < $first_use;
+    }
+    is_deeply(\@bare, [],
+        'every test file falls back to a temporary state directory before loading the plugin')
+        or diag('add the BEGIN block that t/06-blockbase.t carries');
 }
 
 done_testing();

@@ -29,7 +29,7 @@
 </header>
 
 <div class="hero">
-    <div class="hero__badge">v0.4.0~beta1 <span class="hero__badge-sep"></span> MIT License</div>
+    <div class="hero__badge">v0.5.0~beta1 <span class="hero__badge-sep"></span> MIT License</div>
     <h1>
         <span class="lang-en">HPE MSA storage plugin for Proxmox VE</span>
         <span class="lang-zh">HPE MSA 儲存伺服器的 Proxmox VE 儲存外掛</span>
@@ -106,7 +106,7 @@
         <tr>
             <td>4 · 0.5.0</td>
             <td><span class="lang-en">MSA-specific limits</span><span class="lang-zh">MSA 特有的限制</span></td>
-            <td><span class="lang-en">In progress</span><span class="lang-zh">進行中</span></td>
+            <td><span class="lang-en">Done, against the fake MSA</span><span class="lang-zh">已完成（對假 MSA）</span></td>
         </tr>
         <tr>
             <td>5 · 0.6.0</td>
@@ -120,8 +120,8 @@
         </tr>
     </table>
     <p>
-        <span class="lang-en">4,099 unit tests run without an array or a device. What they cannot tell you is whether the field names are right or whether a device ever appears; only an MSA can, and none has yet.</span>
-        <span class="lang-zh">4,099 個單元測試在沒有儲存伺服器、也沒有裝置的情況下執行。它們無法告訴你欄位名稱對不對、裝置會不會出現；只有 MSA 能回答，而目前還沒有任何一台跑過。</span>
+        <span class="lang-en">4,158 unit tests run without an array or a device. What they cannot tell you is whether the field names are right or whether a device ever appears; only an MSA can, and none has yet.</span>
+        <span class="lang-zh">4,158 個單元測試在沒有儲存伺服器、也沒有裝置的情況下執行。它們無法告訴你欄位名稱對不對、裝置會不會出現；只有 MSA 能回答，而目前還沒有任何一台跑過。</span>
     </p>
 </section>
 
@@ -137,6 +137,13 @@ make deb      # builds ../jt-pve-storage-hpe_&lt;version&gt;_all.deb</pre>
 
 <section>
     <h2><span class="lang-en">Changelog</span><span class="lang-zh">變更紀錄</span></h2>
+
+    <div class="changelog-entry">
+        <div class="changelog-version">v0.5.0~beta1</div>
+        <div class="changelog-date">2026-12-09</div>
+        <p class="lang-en">The MSA's own limits. On an MSA-DP+ pool every volume is at least 8 GiB, HPE's minimum there: PVE's EFI, TPM and cloud-init disks are raised to it, with a line in the task log, because each of them is below it while already aligned to the 4 MiB granularity. A refused snapshot names the snapshot licence only when the array's own <code>show license</code> count says it is full. <code>status()</code> warns at 90% of the 1024 volumes an MSA holds, from the pool listing it already reads. Each limit is tested against the fake MSA, which now refuses as the guide says the array does. Never run on an HPE MSA.</p>
+        <p class="lang-zh">MSA 自己的限制。MSA-DP+ pool 上的每個磁碟區至少 8 GiB，這是 HPE 在 DP+ 上的下限：PVE 的 EFI、TPM 與 cloud-init 磁碟都會拉高到這個大小，並在作業紀錄裡寫明，因為它們都低於下限，卻又都已經對齊 4 MiB 的單位。快照被拒絕時，只有儲存伺服器自己的 <code>show license</code> 數字顯示已滿，訊息才會提到快照授權。<code>status()</code> 用原本就讀取的 pool 清單，在達到 MSA 上限 1024 個磁碟區的 90% 時警告。每一項限制都對假 MSA 測過，假 MSA 現在會照手冊所說的方式拒絕。從未在 HPE MSA 上跑過。</p>
+    </div>
 
     <div class="changelog-entry">
         <div class="changelog-version">v0.4.0~beta1</div>

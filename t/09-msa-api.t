@@ -15,6 +15,19 @@
 use strict;
 use warnings;
 
+# State goes to a temporary directory unless the caller chose one. `make unit`
+# sets PVE_HPE_STATE_DIR; a test run by hand with `prove` did not, and wrote a
+# WWID record into the node's own /var/lib/pve-storage-hpe (0.5.0).
+# t/11-imports.t checks that every test file carries this.
+BEGIN {
+    unless ($ENV{PVE_HPE_STATE_DIR}) {
+        require File::Temp;
+        my $d = File::Temp::tempdir(CLEANUP => 1);
+        @ENV{qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR)} = ("$d/lib", "$d/run");
+        mkdir $_ for @ENV{qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR)};
+    }
+}
+
 use Test::More;
 use HTTP::Response;
 use HTTP::Headers;
@@ -1564,10 +1577,11 @@ sub fixture {
     is(scalar @{ $ua->requests }, $before, '... and nothing was sent');
 
     $api->volume_create('pve-msa1-100-d0', 1024 ** 3, pool => 'B',
-        snapshot_retention => 'never-delete', tier_affinity => 'performance');
+        snapshot_retention => 'never-delete', tier_affinity => 'performance',
+        usage_type => 'virtualization', volume_group => 'vg1');
     my $path = $ua->last_request->uri->path;
     like($path,
-        qr{/api/create/volume/pool/B/size/1073741824B/snapshot-retention-priority/never-delete/tier-affinity/performance/pve-msa1-100-d0$},
+        qr{/api/create/volume/pool/B/size/1073741824B/snapshot-retention-priority/never-delete/tier-affinity/performance/usage-type/virtualization/volume-group/vg1/pve-msa1-100-d0$},
         'the parameters go in the documented order, the name last');
 }
 

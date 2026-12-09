@@ -6,7 +6,7 @@ HPE MSA storage plugin for Proxmox VE.
 
 > ## ⚠️ BETA — NEVER RUN ON AN HPE MSA
 >
-> **This is 0.4.0~beta1, the first version with a storage plugin:** installing
+> **This is 0.5.0~beta1.** Since 0.4.0, installing
 > it registers the `hpemsa` storage type on the node. Nothing in it has run
 > against an HPE MSA, and there is no simulator to run it against: everything
 > array-facing is written from HPE's published CLI Reference Guide, tested
@@ -56,7 +56,7 @@ neither package's removal touches the other's files.
 | 1 | 0.2.0 | Shared host-side layer, ported from jt-pve-storage-dellemc | **done** |
 | 2 | 0.3.0 | `HPE::MSA::API`: sessions, commands, JSON, return codes | **done** |
 | 3 | 0.4.0 | `hpemsa` plugin: volumes, mappings, snapshots, rollback, resize, clone, export/import | **done** (against the fake MSA) |
-| 4 | 0.5.0 | MSA-specific limits: MSA-DP+ minimum size, snapshot retention, licence limits | not started |
+| 4 | 0.5.0 | MSA-specific limits: MSA-DP+ minimum size, snapshot retention, licence limits | **done** (against the fake MSA) |
 | 5 | 0.6.0 | Documentation and documentation site | not started |
 | 6 | 0.x | Real MSA output replaces the test fixtures | needs a read-only MSA account |
 | 7 | 1.0.0 | Full run on a real MSA | needs hardware |
@@ -89,6 +89,14 @@ pvesm add hpemsa msa1 \
 - `msa-snapshot-retention` (default `never-delete`) is given to every new
   volume, so the array never deletes a snapshot PVE still lists when the
   pool's snapshot space runs out.
+- **On an MSA-DP+ pool every volume is at least 8 GiB**, HPE's minimum
+  there. PVE's EFI disk (528 KiB), TPM state and cloud-init disks (4 MiB)
+  are created at 8 GiB, and the task log says so. The pool is virtual, so
+  the difference takes no physical space until it is written.
+- When a snapshot is refused and the array's own count says the snapshot
+  licence is full (64 without HPE MSA Advanced Data Services, a linked clone
+  among them), the error says so. `pvestatd`'s log warns when the array
+  holds 90% of its 1024 volumes.
 - `msa-volume-group`, `msa-tier-affinity` and `msa-lun-id-base` are
   optional. The options shared with the related projects (`hpe-host-mode`,
   `hpe-cluster-name`, the timeouts) behave as in jt-pve-storage-dellemc.

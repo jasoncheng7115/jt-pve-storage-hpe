@@ -15,7 +15,7 @@ use PVE::Storage::Custom::HPE::MSA::Naming;
 use PVE::Storage::Custom::HPE::Common::FC qw(get_fc_wwpns_raw);
 use PVE::Storage::Custom::HPE::Common::ISCSI qw(get_initiator_name);
 
-our $VERSION = '0.4.0~beta1';
+our $VERSION = '0.5.0~beta1';
 
 # HPE MSA 2070/2072 (Gen7), and 2060/2062/1060 (Gen6) expected to work. The
 # host-side work is BlockBase's; this module translates between PVE's names
@@ -335,8 +335,40 @@ sub _array_ping {
 sub _array_get_capacity {
     my ($class, $scfg, %opts) = @_;
 
-    return $class->_api($scfg, %opts)->get_managed_capacity(
-        pool => $scfg->{'msa-pool'}, %opts);
+    my $api = $class->_api($scfg, %opts);
+    my @capacity = $api->get_managed_capacity(pool => $scfg->{'msa-pool'}, %opts);
+
+    $class->_check_volume_ceiling($scfg, $api->system_volume_count, %opts);
+
+    return @capacity;
+}
+
+# An MSA holds at most 1024 volumes per system, and every PVE disk, template
+# marker and linked clone is one — perhaps every snapshot too (NOT VERIFIED,
+# spec 4.2). Reaching the ceiling turns into refused allocations and refused
+# snapshots with nothing in PVE to say why, so the count is reported before
+# it is reached. From the pools listing status() already read, through
+# _warn_once (rule 35): this runs on every poll.
+use constant VOLUME_CEILING_WARN => 0.9;
+
+sub _check_volume_ceiling {
+    my ($class, $scfg, $count, %opts) = @_;
+
+    return unless defined $count;
+
+    my $max = PVE::Storage::Custom::HPE::MSA::API::MAX_SYSTEM_VOLUMES();
+    return if $count < int($max * VOLUME_CEILING_WARN);
+
+    my $storeid = $opts{storeid}
+        // $PVE::Storage::Custom::HPE::Common::BlockBase::CURRENT_STOREID // '?';
+
+    $class->_warn_once($storeid, 'volume-ceiling',
+        "Storage '$storeid': the array reports $count volumes in its pools, of"
+      . " the $max an MSA allows per system. New disks, clones and snapshots"
+      . " will be refused once it is full. Delete unused volumes, templates or"
+      . " snapshots on this array.");
+
+    return;
 }
 
 sub _array_get_volume {
@@ -383,6 +415,8 @@ sub _array_create_volume {
     my %args = (
         pool               => $scfg->{'msa-pool'},
         snapshot_retention => $scfg->{'msa-snapshot-retention'} // 'never-delete',
+        # What the array's own interface shows as the volume's purpose.
+        usage_type         => 'virtualization',
     );
     $args{volume_group} = $scfg->{'msa-volume-group'}
         if defined $scfg->{'msa-volume-group'} && length $scfg->{'msa-volume-group'};
@@ -390,12 +424,84 @@ sub _array_create_volume {
         if defined $scfg->{'msa-tier-affinity'}
         && $scfg->{'msa-tier-affinity'} ne 'no-affinity';
 
+    my $min = $class->_min_volume_size($scfg, $api, %opts);
+    if ($min && $size < $min) {
+        warn "Volume '$name': raising " . _human($size) . " to " . _human($min)
+           . ", the smallest volume an MSA-DP+ pool allows\n";
+        $size = $min;
+    }
+
     $api->volume_create($name, $size, %args, %opts);
 
     # Every caller maps or queries the volume straight after this returns.
     $class->_await_volume($scfg, $name, %opts);
 
     return $name;
+}
+
+# The smallest volume the storage's pool takes, in bytes: 8 GiB when the pool
+# holds an MSA-DP+ disk group (spec 4.1), otherwise 0 (only the 4 MiB
+# granularity, which the client applies).
+#
+# dellemc lesson 80, a second time: PVE's EFI disk is 540672 bytes and its
+# TPM state and cloud-init disks 4 MiB, all under the minimum, and every one
+# of them is already aligned to the granularity — a size check that knows
+# only the granularity passes them. HPE's guide does not say whether the
+# array refuses a smaller volume or silently raises it, so this plugin raises
+# it first and says so.
+#
+# When the answer cannot be had — the listing failed, or named no disk group
+# of this pool — the minimum is applied anyway. MSA pools are virtual, so a
+# larger small volume costs no physical space; a refused one fails a VM
+# creation, and a silently resized one is a size PVE did not ask for.
+#
+# Asked on the allocation path only, never from status() (rule 18), and
+# remembered per storage and pool for five minutes.
+my %MIN_SIZE_CACHE;
+use constant MIN_SIZE_TTL => 300;
+
+sub _min_volume_size {
+    my ($class, $scfg, $api, %opts) = @_;
+
+    my $pool = $scfg->{'msa-pool'};
+    my $dp_min = PVE::Storage::Custom::HPE::MSA::API::DP_PLUS_MIN_SIZE();
+    return $dp_min unless defined $pool && length $pool;
+
+    my $storeid = $opts{storeid}
+        // $PVE::Storage::Custom::HPE::Common::BlockBase::CURRENT_STOREID // '';
+    my $key = join("\0", $storeid, $scfg->{'hpe-portal'} // '', $pool);
+
+    my $hit = $MIN_SIZE_CACHE{$key};
+    return $hit->{min} if $hit && (time() - $hit->{at}) < MIN_SIZE_TTL && $hit->{at} <= time();
+
+    my $dp = eval { $api->pool_is_dp_plus($pool, %opts) };
+    my $err = $@;
+
+    my $min;
+    if ($err || !defined $dp) {
+        my $why = $err ? do { my $e = $err; chomp $e; "the array could not be asked: $e" }
+                       : "the array listed no disk group in pool '$pool'";
+        $class->_warn_once($storeid, 'dp-plus-unknown',
+            "Storage '$storeid': cannot tell whether pool '$pool' is MSA-DP+ ($why)."
+          . " Volumes smaller than " . _human($dp_min) . " are raised to it.");
+        $min = $dp_min;
+    } else {
+        $min = $dp ? $dp_min : 0;
+    }
+
+    # A failed answer is not remembered: the next allocation asks again.
+    $MIN_SIZE_CACHE{$key} = { min => $min, at => time() } unless $err;
+
+    return $min;
+}
+
+sub _human {
+    my ($bytes) = @_;
+    return "$bytes bytes" unless defined $bytes && $bytes =~ /\A\d+\z/;
+    for my $u (['GiB', 1024 ** 3], ['MiB', 1024 ** 2], ['KiB', 1024]) {
+        return sprintf('%g %s', $bytes / $u->[1], $u->[0]) if $bytes >= $u->[1];
+    }
+    return "$bytes bytes";
 }
 
 # Wait for a named object to become visible. Returns 1 as soon as it is;
