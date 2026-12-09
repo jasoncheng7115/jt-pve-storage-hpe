@@ -336,6 +336,58 @@ my @ALL_DOCS;
 }
 
 # ---------------------------------------------------------------------------
+# The site's layout is the related projects' layout
+#
+# The jt-pve-storage sites share one layout: top navigation, a sidebar of
+# sidebar__link entries, a hero, and doc-section blocks (Jason, 2026-12-09:
+# only the palette is HPE's). A first version of this site was a page of its
+# own design, and nothing failed. Ported from dellemc's navigation check: a
+# link without the class renders as bare text between the styled ones; a
+# link to a missing section scrolls nowhere; a section no link reaches is
+# one nobody finds.
+# ---------------------------------------------------------------------------
+
+{
+    my $html = slurp("$DOCS/index.html") // '';
+
+    for my $part (qw(top-nav sidebar__search sidebar__heading main-content
+                     hero__title content-wrap section-title footer)) {
+        like($html, qr/class="[^"]*\b\Q$part\E\b/, "the site has the shared layout's $part");
+    }
+    like($html, qr/<nav class="sidebar" id="sidebar">/, '... and its sidebar');
+
+    my @targets;
+    my @unstyled;
+    my ($sidebar) = $html =~ m{<nav class="sidebar" id="sidebar">(.*?)</nav>}s;
+    $sidebar //= '';
+    while ($sidebar =~ /<a href="#([^"]+)"([^>]*)>/g) {
+        my ($target, $attrs) = ($1, $2);
+        if ($attrs =~ /\bsidebar__link\b/) { push @targets, $target }
+        else                                { push @unstyled, $target }
+    }
+    is_deeply(\@unstyled, [], 'every sidebar link carries sidebar__link')
+        or diag("  @unstyled");
+    cmp_ok(scalar(@targets), '>', 10, 'the sidebar was actually parsed');
+
+    my %section = map { $_ => 1 }
+        ($html =~ /<section class="doc-section" id="([^"]+)"/g),
+        ($html =~ /<section class="hero" id="(hero)"/g);
+    my @dangling = grep { !$section{$_} } @targets;
+    is_deeply(\@dangling, [], 'every sidebar link points at a section that exists')
+        or diag("  @dangling");
+
+    my %linked = map { $_ => 1 } @targets;
+    my @unreachable = grep { !$linked{$_} } sort keys %section;
+    is_deeply(\@unreachable, [], 'every section is reachable from the sidebar')
+        or diag("  @unreachable");
+
+    # The palette is the one thing that differs, and it must be HPE's.
+    my $css = slurp("$DOCS/style.css") // '';
+    like($css, qr/--indigo:\s*#01a982/i, "the accent is HPE green");
+    unlike($css, qr/#0076ce/i, "and Dell blue is gone");
+}
+
+# ---------------------------------------------------------------------------
 # A document may not offer a data path the code has no option for
 #
 # SAS is not implemented: hpe-protocol's enum has no 'sas', so a SAS-attached

@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>jt-pve-storage-hpe -- HPE MSA Storage Plugin for Proxmox VE (beta)</title>
 <meta name="description" content="Open-source HPE MSA 2070/2072 storage plugin for Proxmox VE: one VM disk is one MSA volume, over Fibre Channel or iSCSI with dm-multipath. Beta, never run on an HPE MSA. MIT License.">
+
+<!-- Open Graph -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="jt-pve-storage-hpe">
 <meta property="og:description" content="HPE MSA storage plugin for Proxmox VE. Snapshots, linked clones, multipath. Beta, never run on an HPE MSA. Open source, MIT License.">
@@ -14,323 +16,1742 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="jt-pve-storage-hpe — HPE MSA Storage Plugin for Proxmox VE">
+
+<!-- Twitter Card -->
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="jt-pve-storage-hpe">
 <meta name="twitter:description" content="HPE MSA storage plugin for Proxmox VE. Beta. Open source, MIT License.">
 <meta name="twitter:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.6.1">
+
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<!-- One hand-written page, both languages in it. The documents themselves
-     are Markdown on GitHub and are linked by absolute URL: this site is
-     served from /docs, where a relative .md link would serve raw Markdown.
-     t/16-docs.t checks every link here. -->
+<!-- One hand-written page, both languages in it, in the layout every
+     jt-pve-storage site shares (ported from jt-pve-storage-dellemc; only the
+     palette in style.css is HPE's). The documents themselves are Markdown on
+     GitHub and are linked by absolute URL: this site is served from /docs,
+     where a relative .md link would serve raw Markdown. t/16-docs.t checks
+     every link here, the sidebar against the sections, and the layout. -->
 
+<!-- ======== Top Nav ======== -->
 <header class="top-nav">
-    <div class="top-nav__brand">jt-pve-storage-hpe</div>
+    <div class="top-nav__brand">
+        <div class="top-nav__brand-icon">HP</div>
+        <span>
+            <span>jt-pve-storage-hpe</span>
+        </span>
+    </div>
     <div class="top-nav__actions">
         <button class="lang-toggle" onclick="toggleLang()" title="Switch Language">
             <span class="lang-en">繁體中文</span>
             <span class="lang-zh">English</span>
         </button>
-        <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe" class="github-link" target="_blank" rel="noopener">
+            <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+            <span>GitHub</span>
+        </a>
+        <button class="hamburger" onclick="toggleSidebar()" aria-label="Menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+        </button>
     </div>
 </header>
 
-<div class="hero">
-    <div class="hero__badge">v0.6.1~beta1 <span class="hero__badge-sep"></span> MIT License</div>
-    <h1>
-        <span class="lang-en">HPE MSA storage plugin for Proxmox VE</span>
-        <span class="lang-zh">HPE MSA 儲存伺服器的 Proxmox VE 儲存外掛</span>
-    </h1>
-    <p>
-        <span class="lang-en">One VM disk is one MSA volume, over Fibre Channel or iSCSI with dm-multipath. Ported from the PowerVault family of jt-pve-storage-dellemc.</span>
-        <span class="lang-zh">一顆 VM 磁碟對應一個 MSA 磁碟區，透過 Fibre Channel 或 iSCSI 搭配 dm-multipath。移植自 jt-pve-storage-dellemc 的 PowerVault 系列。</span>
-    </p>
-</div>
-
-<nav class="page-nav">
-    <a href="#features"><span class="lang-en">What it does</span><span class="lang-zh">功能</span></a>
-    <a href="#install"><span class="lang-en">Install</span><span class="lang-zh">安裝</span></a>
-    <a href="#docs"><span class="lang-en">Documentation</span><span class="lang-zh">文件</span></a>
-    <a href="#scope"><span class="lang-en">Scope</span><span class="lang-zh">範圍</span></a>
-    <a href="#status"><span class="lang-en">Status</span><span class="lang-zh">狀態</span></a>
-    <a href="#building"><span class="lang-en">Building</span><span class="lang-zh">建置</span></a>
-    <a href="#changelog"><span class="lang-en">Changelog</span><span class="lang-zh">變更紀錄</span></a>
+<!-- ======== Sidebar ======== -->
+<div class="sidebar-overlay" onclick="toggleSidebar()"></div>
+<nav class="sidebar" id="sidebar">
+    <div class="sidebar__search">
+        <input type="text" class="sidebar__search-input" id="sidebarSearch" placeholder="Search..." oninput="filterSidebar(this.value)">
+    </div>
+    <div class="sidebar__section">
+        <div class="sidebar__heading">
+            <span class="lang-en">Getting Started</span>
+            <span class="lang-zh">快速開始</span>
+        </div>
+        <a href="#hero" class="sidebar__link">
+            <span class="lang-en">Overview</span>
+            <span class="lang-zh">概覽</span>
+        </a>
+        <a href="#disclaimer" class="sidebar__link">
+            <span class="lang-en">Disclaimer &amp; Risk</span>
+            <span class="lang-zh">免責聲明與風險</span>
+        </a>
+        <a href="#models" class="sidebar__link">
+            <span class="lang-en">Supported Models</span>
+            <span class="lang-zh">支援機型</span>
+        </a>
+        <a href="#features" class="sidebar__link">
+            <span class="lang-en">Features</span>
+            <span class="lang-zh">功能特性</span>
+        </a>
+        <a href="#operations" class="sidebar__link">
+            <span class="lang-en">PVE Operations</span>
+            <span class="lang-zh">支援的操作</span>
+        </a>
+        <a href="#why-hardware" class="sidebar__link">
+            <span class="lang-en">Why Hardware</span>
+            <span class="lang-zh">為何需要實機</span>
+        </a>
+        <a href="#how-to-help" class="sidebar__link">
+            <span class="lang-en">How to Help</span>
+            <span class="lang-zh">如何協助</span>
+        </a>
+        <a href="#requirements" class="sidebar__link">
+            <span class="lang-en">Requirements</span>
+            <span class="lang-zh">系統需求</span>
+        </a>
+    </div>
+    <div class="sidebar__section">
+        <div class="sidebar__heading">
+            <span class="lang-en">Setup</span>
+            <span class="lang-zh">安裝設定</span>
+        </div>
+        <a href="#installation" class="sidebar__link">
+            <span class="lang-en">Installation</span>
+            <span class="lang-zh">安裝</span>
+        </a>
+        <a href="#upgrading" class="sidebar__link">
+            <span class="lang-en">Upgrading</span>
+            <span class="lang-zh">升級</span>
+        </a>
+        <a href="#quickstart" class="sidebar__link">
+            <span class="lang-en">Quick Start</span>
+            <span class="lang-zh">快速入門</span>
+        </a>
+        <a href="#configuration" class="sidebar__link">
+            <span class="lang-en">Configuration</span>
+            <span class="lang-zh">設定選項</span>
+        </a>
+    </div>
+    <div class="sidebar__section">
+        <div class="sidebar__heading">
+            <span class="lang-en">Architecture</span>
+            <span class="lang-zh">架構</span>
+        </div>
+        <a href="#architecture" class="sidebar__link">
+            <span class="lang-en">System Architecture</span>
+            <span class="lang-zh">系統架構</span>
+        </a>
+        <a href="#msa-limits" class="sidebar__link">
+            <span class="lang-en">MSA Limits</span>
+            <span class="lang-zh">MSA 的限制</span>
+        </a>
+        <a href="#multipath-safety" class="sidebar__link">
+            <span class="lang-en">Multipath Safety</span>
+            <span class="lang-zh">Multipath 安全規則</span>
+        </a>
+        <a href="#supported-features" class="sidebar__link">
+            <span class="lang-en">Supported Features</span>
+            <span class="lang-zh">功能支援表</span>
+        </a>
+    </div>
+    <div class="sidebar__section">
+        <div class="sidebar__heading">
+            <span class="lang-en">Reference</span>
+            <span class="lang-zh">參考資料</span>
+        </div>
+        <a href="#documentation" class="sidebar__link">
+            <span class="lang-en">Documentation</span>
+            <span class="lang-zh">文件</span>
+        </a>
+        <a href="#verification" class="sidebar__link">
+            <span class="lang-en">Verification Status</span>
+            <span class="lang-zh">驗證狀態</span>
+        </a>
+        <a href="#troubleshooting" class="sidebar__link">
+            <span class="lang-en">Troubleshooting</span>
+            <span class="lang-zh">疑難排解</span>
+        </a>
+        <a href="#status" class="sidebar__link">
+            <span class="lang-en">Project Status</span>
+            <span class="lang-zh">專案狀態</span>
+        </a>
+        <a href="#building" class="sidebar__link">
+            <span class="lang-en">Building</span>
+            <span class="lang-zh">建置</span>
+        </a>
+        <a href="#changelog" class="sidebar__link">
+            <span class="lang-en">Changelog</span>
+            <span class="lang-zh">變更紀錄</span>
+        </a>
+        <a href="#related" class="sidebar__link">
+            <span class="lang-en">Related Projects</span>
+            <span class="lang-zh">相關專案</span>
+        </a>
+        <a href="#acknowledgments" class="sidebar__link">
+            <span class="lang-en">Acknowledgments</span>
+            <span class="lang-zh">致謝</span>
+        </a>
+    </div>
 </nav>
 
-<main>
+<!-- ======== Main Content ======== -->
+<main class="main-content">
 
-<section id="disclaimer">
-    <div class="callout">
-        <p class="lang-en"><strong>Beta, never run on an HPE MSA.</strong> From 0.4.0 the package registers the <code>hpemsa</code> storage type; use it only on a test cluster with a test array. Nothing here has run on an HPE MSA, and there is no simulator to run it on: everything that talks to the array is written from HPE's published CLI Reference Guide and is marked <code>NOT VERIFIED</code> until a real MSA has run it.</p>
-        <p class="lang-zh"><strong>測試版，從未在 HPE MSA 上跑過。</strong>從 0.4.0 起，套件會註冊 <code>hpemsa</code> storage type；只在測試用叢集與測試用儲存伺服器上使用。這裡沒有任何東西在 HPE MSA 上跑過，也沒有模擬器可以跑：所有面向儲存伺服器的部分都依照 HPE 公開的 CLI Reference Guide 撰寫，在實機上跑過之前一律標為 <code>NOT VERIFIED</code>。</p>
+<!-- ---- Hero ---- -->
+<section class="hero" id="hero">
+    <div class="hero__grid-bg"></div>
+    <div class="hero__glow"></div>
+    <div class="hero__glow-left"></div>
+    <div class="hero__content">
+        <div class="hero__badge">v0.6.1~beta1 <span class="hero__badge-sep"></span> MIT License</div>
+        <h1 class="hero__title">jt-pve-storage-hpe</h1>
+        <p class="hero__project-desc">
+            <span class="lang-en">HPE MSA Storage Plugin for Proxmox VE</span>
+            <span class="lang-zh">HPE MSA 儲存伺服器的 Proxmox VE 儲存外掛</span>
+        </p>
+        <p class="hero__subtitle">
+            <span class="lang-en">One PVE storage type, <code>hpemsa</code>, for the HPE MSA 2070/2072. Direct volume provisioning &mdash; one VM disk is one MSA volume &mdash; over Fibre Channel or iSCSI with dm-multipath, so the array's own snapshots, rollback and linked clones act on a single VM disk. Ported from the PowerVault ME family of jt-pve-storage-dellemc, which shares the MSA's controller platform. Beta: never run on an HPE MSA.</span>
+            <span class="lang-zh">一個 PVE storage type：<code>hpemsa</code>，對應 HPE MSA 2070／2072。採用直接配置磁碟區的模型 &mdash; 一顆 VM 磁碟就是一個 MSA 磁碟區 &mdash; 透過 Fibre Channel 或 iSCSI 搭配 dm-multipath，讓儲存伺服器自己的快照、倒回與連結複製都以一顆 VM 磁碟為單位運作。移植自 jt-pve-storage-dellemc 的 PowerVault ME 系列，兩者使用同源的控制器平台。測試版：從未在 HPE MSA 上跑過。</span>
+        </p>
+        <div class="hero__actions">
+            <a href="#installation" class="btn btn--primary">
+                <span class="lang-en">Install Guide</span>
+                <span class="lang-zh">安裝指南</span>
+            </a>
+            <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe" class="btn btn--outline" target="_blank" rel="noopener">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+                GitHub
+            </a>
+        </div>
     </div>
 </section>
 
-<section id="features">
-    <h2><span class="lang-en">What it does</span><span class="lang-zh">功能</span></h2>
+<div class="content-wrap">
+
+<!-- ---- Disclaimer ---- -->
+<section class="doc-section" id="disclaimer">
+    <h2 class="section-title">
+        <span class="lang-en">Disclaimer &amp; Risk</span>
+        <span class="lang-zh">免責聲明與風險</span>
+    </h2>
+    <div class="alert alert--danger">
+        <strong>
+            <span class="lang-en">BETA SOFTWARE, NEVER RUN ON AN HPE MSA. No MSA has run any of this, and there is no simulator to run it on: everything that talks to the array is written from HPE's published CLI Reference Guide, tested against a fake MSA that refuses what the guide says the array refuses, and marked NOT VERIFIED until a real MSA has run it. Since 0.4.0, installing the package registers the <code>hpemsa</code> storage type. Use at your own risk.</span>
+            <span class="lang-zh">BETA 版軟體，從未在 HPE MSA 上跑過。沒有任何一台 MSA 跑過這裡的任何東西，也沒有模擬器可以跑：所有面向儲存伺服器的部分，都依照 HPE 公開的 CLI Reference Guide 撰寫，拿一個會拒絕「手冊上說儲存伺服器會拒絕的請求」的假 MSA 測試，在實機上跑過之前一律標為 NOT VERIFIED。從 0.4.0 起，安裝套件就會註冊 <code>hpemsa</code> storage type。使用風險自負。</span>
+        </strong>
+        <ul>
+            <li>
+                <span class="lang-en">Every array-facing behaviour is unverified: the CLI commands as written, the field names read back, the SCSI vendor and product strings that decide which devices the plugin touches, and the rule that turns a volume's WWN into the WWID the node sees. The verification section below names each item.</span>
+                <span class="lang-zh">所有面向儲存伺服器的行為都尚未驗證：照寫法送出的 CLI 指令、讀回來的欄位名稱、決定外掛會碰哪些裝置的 SCSI vendor／product 字串，以及把磁碟區 WWN 換算成節點所見 WWID 的規則。下方的驗證狀態逐項列出。</span>
+            </li>
+            <li>
+                <span class="lang-en">A storage plugin runs as root, creates and deletes volumes on the array, and manipulates block devices on every node. A defect can destroy virtual machine data, take a storage offline, or leave a node in a state that only a reboot clears.</span>
+                <span class="lang-zh">儲存外掛以 root 權限執行，會在儲存伺服器上建立與刪除磁碟區，並在每台節點上操作區塊裝置。缺陷可能毀掉虛擬機資料、讓儲存離線，或讓節點進入只能重開機才能恢復的狀態。</span>
+            </li>
+            <li>
+                <span class="lang-en">Multipath and SCSI state is shared across the whole node, so the damage is not necessarily limited to this plugin's own storage.</span>
+                <span class="lang-zh">multipath 與 SCSI 狀態是全節點共用的，因此受害範圍不一定只限於本外掛自己的儲存。</span>
+            </li>
+            <li>
+                <span class="lang-en">Provided under the MIT license, AS IS and without warranty of any kind. In no event shall the author be liable for any claim or damages, including data loss or business interruption.</span>
+                <span class="lang-zh">以 MIT 授權提供，依現狀（AS IS）提供且不附帶任何形式的保固。在任何情況下，作者均不對任何主張或損害負責，包括資料遺失與營運中斷。</span>
+            </li>
+            <li>
+                <span class="lang-en">Use a non-production cluster and a non-production array, and keep independent backups. A storage snapshot is not a backup.</span>
+                <span class="lang-zh">請使用非正式環境的叢集與儲存伺服器，並保留獨立備份。儲存快照不是備份。</span>
+            </li>
+            <li>
+                <span class="lang-en">An independent community project. HPE and MSA are trademarks of Hewlett Packard Enterprise. This project is not affiliated with or endorsed by Hewlett Packard Enterprise.</span>
+                <span class="lang-zh">本專案為獨立的社群專案。HPE 與 MSA 是 Hewlett Packard Enterprise 的商標。本專案與 Hewlett Packard Enterprise 沒有任何隸屬或背書關係。</span>
+            </li>
+        </ul>
+    </div>
+    <p>
+        <span class="lang-en">1.0.0 is the on-hardware test pass, not more code. What has and has not been verified is tracked in <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TESTING.md">docs/TESTING.md</a>.</span>
+        <span class="lang-zh">1.0.0 的門檻是實機測試通過，而不是再寫更多程式。哪些已驗證、哪些還沒，記錄在 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TESTING_zh-TW.md">docs/TESTING_zh-TW.md</a>。</span>
+    </p>
+</section>
+
+<!-- ---- Supported models ---- -->
+<section class="doc-section" id="models">
+    <h2 class="section-title">
+        <span class="lang-en">Supported Models</span>
+        <span class="lang-zh">支援機型</span>
+    </h2>
+    <p class="section-subtitle">
+        <span class="lang-en">The name covers HPE; the plugin covers HPE MSA only. One storage type, <code>hpemsa</code>, covers every model below that is in scope.</span>
+        <span class="lang-zh">名稱寫的是 HPE，外掛涵蓋的只有 HPE MSA。範圍內的機型都由同一個 storage type：<code>hpemsa</code> 涵蓋。</span>
+    </p>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>
+                <th><span class="lang-en">Model</span><span class="lang-zh">機型</span></th>
+                <th><span class="lang-en">Generation</span><span class="lang-zh">世代</span></th>
+                <th><span class="lang-en">Storage type</span><span class="lang-zh">Storage type</span></th>
+                <th><span class="lang-en">Data path</span><span class="lang-zh">資料路徑</span></th>
+                <th><span class="lang-en">Status</span><span class="lang-zh">狀態</span></th>
+            </tr></thead>
+            <tbody>
+                <tr>
+                    <td><strong>MSA 2070 / 2072</strong></td>
+                    <td>Gen7</td>
+                    <td><code>hpemsa</code></td>
+                    <td>iSCSI / FC (dm-multipath)</td>
+                    <td><span class="status-badge status-badge--partial">
+                        <span class="lang-en">Primary target, not yet run on an MSA</span><span class="lang-zh">主要目標，尚未在 MSA 上跑過</span>
+                    </span></td>
+                </tr>
+                <tr>
+                    <td><strong>MSA 2060 / 2062 / 1060</strong></td>
+                    <td>Gen6</td>
+                    <td><code>hpemsa</code></td>
+                    <td>iSCSI / FC (dm-multipath)</td>
+                    <td><span class="status-badge status-badge--planned">
+                        <span class="lang-en">Expected to work, not verified</span><span class="lang-zh">應可運作，未驗證</span>
+                    </span></td>
+                </tr>
+                <tr>
+                    <td><span class="lang-en">MSA 2050 / 1050 and older</span><span class="lang-zh">MSA 2050／1050 及更早</span></td>
+                    <td><span class="lang-en">Gen5 and older</span><span class="lang-zh">Gen5 及更早</span></td>
+                    <td>—</td>
+                    <td>—</td>
+                    <td><span class="lang-en">Not supported</span><span class="lang-zh">不支援</span></td>
+                </tr>
+                <tr>
+                    <td>HPE Alletra, Nimble, 3PAR, Primera</td>
+                    <td>—</td>
+                    <td>—</td>
+                    <td>—</td>
+                    <td><span class="lang-en">Out of scope (a different API entirely)</span><span class="lang-zh">不列入範圍（完全不同的 API）</span></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h3 class="subsection-title">
+        <span class="lang-en">Data paths</span>
+        <span class="lang-zh">資料路徑</span>
+    </h3>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>
+                <th><span class="lang-en">Data path</span><span class="lang-zh">資料路徑</span></th>
+                <th><code>hpe-protocol</code></th>
+                <th><span class="lang-en">This project</span><span class="lang-zh">本專案</span></th>
+            </tr></thead>
+            <tbody>
+                <tr>
+                    <td>Fibre Channel</td>
+                    <td><code>fc</code></td>
+                    <td><span class="status-badge status-badge--supported"><span class="lang-en">Implemented (primary)</span><span class="lang-zh">已實作（主要）</span></span></td>
+                </tr>
+                <tr>
+                    <td>iSCSI</td>
+                    <td><code>iscsi</code></td>
+                    <td><span class="status-badge status-badge--supported"><span class="lang-en">Implemented</span><span class="lang-zh">已實作</span></span></td>
+                </tr>
+                <tr>
+                    <td>SAS</td>
+                    <td>—</td>
+                    <td><strong><span class="lang-en">Not implemented: a SAS-attached MSA cannot be configured</span><span class="lang-zh">沒有實作：以 SAS 連接的 MSA 無法設定</span></strong></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <p>
+        <span class="lang-en">Why <code>hpemsa</code> and not <code>hpe</code>: the type string is written into every <code>storage.cfg</code> that uses it and cannot be changed later. Keeping the product line in it leaves room for another HPE product line without breaking existing configurations. The type is chosen at <code>pvesm add</code> time and never probed from the array, because <code>storage.cfg</code> is parsed constantly, including while the array is unreachable.</span>
+        <span class="lang-zh">為什麼是 <code>hpemsa</code> 而不是 <code>hpe</code>：type 字串會寫進每一份使用它的 <code>storage.cfg</code>，日後不能再改。把產品線放進名稱，日後加入其他 HPE 產品線時，既有設定不必改變。type 在 <code>pvesm add</code> 時就決定，從不向儲存伺服器探測，因為 <code>storage.cfg</code> 隨時都在被解析，包括儲存伺服器連不上的時候。</span>
+    </p>
+    <div class="alert alert--info">
+        <span class="lang-en"><strong>Beside jt-pve-storage-dellemc.</strong> HPE MSA and Dell PowerVault ME4/ME5 share a controller platform, and this plugin is ported from the PowerVault family of jt-pve-storage-dellemc. The two packages are designed to be installed on the same node: every option name, Perl module, state directory and multipath drop-in is distinct, and removing either package leaves the other's files alone.</span>
+        <span class="lang-zh"><strong>與 jt-pve-storage-dellemc 並存。</strong>HPE MSA 和 Dell PowerVault ME4／ME5 使用同源的控制器平台，本外掛是從 jt-pve-storage-dellemc 的 PowerVault 系列移植而來。兩個套件設計成可以裝在同一個節點上：每一個選項名稱、Perl 模組、狀態目錄和 multipath drop-in 都不同，移除其中一個套件也不會動到另一個套件的檔案。</span>
+    </div>
+</section>
+
+<!-- ---- Features ---- -->
+<section class="doc-section" id="features">
+    <h2 class="section-title">
+        <span class="lang-en">Features</span>
+        <span class="lang-zh">功能特性</span>
+    </h2>
+    <div class="card-grid">
+        <div class="card">
+            <div class="card__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6v12a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2z"/><path d="M4 12h16"/><path d="M12 4v16"/></svg></div>
+            <div class="card__title">
+                <span class="lang-en">1 VM disk = 1 MSA volume</span>
+                <span class="lang-zh">1 顆 VM 磁碟 = 1 個 MSA 磁碟區</span>
+            </div>
+            <div class="card__desc">
+                <span class="lang-en">No LVM layer and no shared large LUN carved up locally. The array's snapshots, rollback and copies act on the unit an operator actually thinks about.</span>
+                <span class="lang-zh">沒有 LVM 層，也不會切一顆大 LUN 再在本地分割。儲存伺服器的快照、倒回與複製，都以操作者實際關心的單位運作。</span>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-6.219-8.56"/><path d="M12 7v5l3 3"/></svg></div>
+            <div class="card__title">
+                <span class="lang-en">Array snapshots and rollback</span>
+                <span class="lang-zh">儲存伺服器端的快照與倒回</span>
+            </div>
+            <div class="card__desc">
+                <span class="lang-en">PVE snapshots are the MSA's own. The node's cache is flushed before a snapshot, and flushed before and invalidated after a rollback, so pre-rollback pages are never written back on top of the restored data.</span>
+                <span class="lang-zh">PVE 的快照就是 MSA 自己的快照。快照之前先清空節點快取；倒回之前清空、之後使其失效，讓倒回前的髒頁不會被寫回到剛還原的資料上。</span>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M21 3l-7 7"/><path d="M3 3l7 7"/><path d="M8 21H3v-5"/><path d="M16 21h5v-5"/></svg></div>
+            <div class="card__title">
+                <span class="lang-en">Instant linked clones</span>
+                <span class="lang-zh">即時連結複製</span>
+            </div>
+            <div class="card__desc">
+                <span class="lang-en">A linked clone is a snapshot of the template's volume: MSA snapshots are writable and mappable, so nothing is copied. Full Clone remains a PVE-side block copy &mdash; a PVE architectural decision, not a plugin limitation.</span>
+                <span class="lang-zh">連結複製是範本磁碟區的一個快照：MSA 的快照可寫入、可對應，所以完全不複製資料。完整複製仍是 PVE 端的逐區塊複製 &mdash; 那是 PVE 的架構決策，不是外掛的限制。</span>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+            <div class="card__title">
+                <span class="lang-en">Ownership boundary</span>
+                <span class="lang-zh">歸屬邊界</span>
+            </div>
+            <div class="card__desc">
+                <span class="lang-en">The plugin acts only on names it generated for the storage it runs for. A snapshot's name does not carry its volume's, so whose it is is proved from the array's <code>show snapshots</code> before it is listed or deleted; a snapshot made by hand is left alone.</span>
+                <span class="lang-zh">外掛只處理它為所屬儲存區產生的名稱。快照名稱不含磁碟區名稱，所以它屬於誰，要先從儲存伺服器的 <code>show snapshots</code> 證明，才會列出或刪除；手動建立的快照不會被動到。</span>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg></div>
+            <div class="card__title">
+                <span class="lang-en">Cluster-aware mapping</span>
+                <span class="lang-zh">叢集感知的對應</span>
+            </div>
+            <div class="card__desc">
+                <span class="lang-en">Volumes are mapped to every node's host object at creation, so live migration does not have to wait for a mapping. Unmapping always precedes deletion: a volume deleted while still mapped leaves every node with a device that answers nothing.</span>
+                <span class="lang-zh">磁碟區在建立時就對應到每台節點的 host 物件，讓線上遷移不必等待對應。解除對應一律在刪除之前：仍在對應中就被刪掉的磁碟區，會讓每台節點留下一個什麼都不回應的裝置。</span>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></div>
+            <div class="card__title">
+                <span class="lang-en">The MSA's limits, handled</span>
+                <span class="lang-zh">事先處理 MSA 的限制</span>
+            </div>
+            <div class="card__desc">
+                <span class="lang-en">Every name fits 24 bytes; small disks on an MSA-DP+ pool are raised to its 8 GiB minimum; a refused snapshot names the licence when the array's own count is full; the status poll warns near 1024 volumes; snapshots are kept with retention <code>never-delete</code>.</span>
+                <span class="lang-zh">每個名稱都在 24 bytes 以內；MSA-DP+ pool 上的小磁碟會拉高到 8 GiB 下限；快照被拒絕、而儲存伺服器自己的數字顯示已滿時，訊息會指出授權；狀態輪詢在接近 1024 個磁碟區時警告；快照以 <code>never-delete</code> 的保留優先權保存。</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ---- PVE operations ---- -->
+<section class="doc-section" id="operations">
+    <h2 class="section-title">
+        <span class="lang-en">Which Proxmox VE operations work</span>
+        <span class="lang-zh">支援的 Proxmox VE 操作</span>
+    </h2>
+    <p class="section-subtitle">
+        <span class="lang-en">The right-hand column says how far each row has been driven. No row has run on an MSA. &ldquo;Fake MSA&rdquo; means the real plugin, client and HTTPS transport drove it against <code>t/fake/msa.py</code>; &ldquo;Unit tests&rdquo; means it is implemented and covered by unit tests only.</span>
+        <span class="lang-zh">最右欄寫的是每一列實際驅動到哪裡。沒有任何一列在 MSA 上跑過。「假 MSA」表示用真正的外掛、用戶端與 HTTPS 傳輸層，對 <code>t/fake/msa.py</code> 跑過；「單元測試」表示已實作，但只有單元測試涵蓋。</span>
+    </p>
+    <div class="table-wrap">
     <table>
-        <tr>
-            <th><span class="lang-en">PVE operation</span><span class="lang-zh">PVE 操作</span></th>
-            <th><span class="lang-en">On the MSA</span><span class="lang-zh">在 MSA 上</span></th>
-        </tr>
-        <tr>
-            <td><span class="lang-en">Create a VM disk</span><span class="lang-zh">建立 VM 磁碟</span></td>
-            <td><span class="lang-en"><code>create volume</code> in the storage's pool, mapped to each node's host</span><span class="lang-zh">在儲存區設定的 pool 中 <code>create volume</code>，再對應到各節點的主機</span></td>
-        </tr>
-        <tr>
-            <td><span class="lang-en">Snapshot, rollback</span><span class="lang-zh">快照、倒回</span></td>
-            <td><span class="lang-en">The array's own snapshots, with the host cache flushed before and invalidated after</span><span class="lang-zh">儲存伺服器自己的快照，之前清空主機快取、之後使其失效</span></td>
-        </tr>
-        <tr>
-            <td><span class="lang-en">Template, linked clone</span><span class="lang-zh">範本、連結複製</span></td>
-            <td><span class="lang-en">A snapshot of the template's volume, created as a writable snapshot</span><span class="lang-zh">範本磁碟區的快照，以可寫入的快照建立</span></td>
-        </tr>
-        <tr>
-            <td><span class="lang-en">Resize</span><span class="lang-zh">擴充</span></td>
-            <td><span class="lang-en"><code>expand volume</code>, sent exactly once because it is additive</span><span class="lang-zh"><code>expand volume</code>，因為是累加的，所以只送一次</span></td>
-        </tr>
-        <tr>
-            <td><span class="lang-en">Live migration, HA</span><span class="lang-zh">即時遷移、HA</span></td>
-            <td><span class="lang-en">Every node sees every volume through dm-multipath over iSCSI or Fibre Channel</span><span class="lang-zh">每個節點都透過 iSCSI 或 Fibre Channel 搭配 dm-multipath 看到每個磁碟區</span></td>
-        </tr>
+        <thead>
+            <tr>
+                <th><span class="lang-en">Operation</span><span class="lang-zh">操作</span></th>
+                <th><span class="lang-en">VM</span><span class="lang-zh">虛擬機</span></th>
+                <th><span class="lang-en">Container</span><span class="lang-zh">容器</span></th>
+                <th><span class="lang-en">Driven against</span><span class="lang-zh">實際驅動對象</span></th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><span class="lang-en">Create and remove a disk</span><span class="lang-zh">建立、移除磁碟</span>
+                    <div class="note"><span class="lang-en">A removed disk's own snapshots are deleted first: PVE does not, and the MSA refuses to delete a volume that still has them.</span><span class="lang-zh">移除磁碟時會先刪掉它自己的快照：PVE 不會這麼做，而 MSA 拒絕刪除仍有快照的磁碟區。</span></div>
+                </td>
+                <td>&#10003;</td><td>&#10003;</td>
+                <td><span class="lang-en">Fake MSA</span><span class="lang-zh">假 MSA</span></td>
+            </tr>
+            <tr>
+                <td><span class="lang-en">Grow a disk</span><span class="lang-zh">擴充磁碟</span>
+                    <div class="note"><span class="lang-en"><code>expand volume</code> takes an increment, so it is sent exactly once. The plugin then waits for the array to report the new size and refreshes each path of that one device and its multipath map.</span><span class="lang-zh"><code>expand volume</code> 收的是增量，所以只送一次。接著等儲存伺服器回報新的大小，再重新整理該裝置的每一條路徑與它的 multipath map。</span></div>
+                </td>
+                <td>&#10003;</td><td>&#10003;</td>
+                <td><span class="lang-en">Fake MSA</span><span class="lang-zh">假 MSA</span></td>
+            </tr>
+            <tr>
+                <td><span class="lang-en">Shrink a disk</span><span class="lang-zh">縮小磁碟</span></td>
+                <td><span class="lang-en">refused</span><span class="lang-zh">拒絕</span></td>
+                <td><span class="lang-en">refused</span><span class="lang-zh">拒絕</span></td>
+                <td><span class="lang-en">Unit tests</span><span class="lang-zh">單元測試</span></td>
+            </tr>
+            <tr>
+                <td><span class="lang-en">Snapshot, list, delete</span><span class="lang-zh">快照建立、列出、刪除</span></td>
+                <td>&#10003;</td><td>&#10003;</td>
+                <td><span class="lang-en">Fake MSA</span><span class="lang-zh">假 MSA</span></td>
+            </tr>
+            <tr>
+                <td><span class="lang-en">Rollback</span><span class="lang-zh">快照倒回</span>
+                    <div class="note"><span class="lang-en">To the most recent snapshot only, unless <code>hpe-rollback-any-snapshot</code> is set: HPE does not document what a rollback does to newer snapshots. Refused while the device is in use, or when that cannot be established.</span><span class="lang-zh">只能倒回到最新的快照，除非設定了 <code>hpe-rollback-any-snapshot</code>：HPE 沒有說明倒回會對較新的快照做什麼。裝置使用中，或無法確認是否使用中時，一律拒絕。</span></div>
+                </td>
+                <td>&#10003;</td><td>&#10003;</td>
+                <td><span class="lang-en">Fake MSA</span><span class="lang-zh">假 MSA</span></td>
+            </tr>
+            <tr>
+                <td><span class="lang-en">Template and linked clone</span><span class="lang-zh">範本與連結複製</span>
+                    <div class="note"><span class="lang-en">A linked clone is a snapshot of the template's volume. Deleting a template while a clone still reads from it is refused by the array, and reported as such.</span><span class="lang-zh">連結複製是範本磁碟區的一個快照。複製還在讀取時刪除範本，儲存伺服器會拒絕，外掛也照實回報。</span></div>
+                </td>
+                <td>&#10003;</td><td>&#10003;</td>
+                <td><span class="lang-en">Fake MSA</span><span class="lang-zh">假 MSA</span></td>
+            </tr>
+            <tr>
+                <td><span class="lang-en">Backup and restore (<code>vzdump</code> snapshot mode)</span><span class="lang-zh">備份與還原（<code>vzdump</code> snapshot 模式）</span>
+                    <div class="note"><span class="lang-en">The backup reads through a temporary clone of the snapshot, which is removed afterwards. It counts toward the snapshot licence while it exists.</span><span class="lang-zh">備份是透過該快照的一個暫時複製去讀取，結束後移除。它存在的期間也算在快照授權的數量裡。</span></div>
+                </td>
+                <td>&#10003;</td><td>&#10003;</td>
+                <td><span class="lang-en">Fake MSA</span><span class="lang-zh">假 MSA</span></td>
+            </tr>
+            <tr>
+                <td><span class="lang-en">Live migration</span><span class="lang-zh">線上遷移</span>
+                    <div class="note"><span class="lang-en">The volume stays mapped to every node; the target maps it itself if it does not already have it.</span><span class="lang-zh">磁碟區一直對應在每台節點上；目標節點若尚未擁有該對應，會自行建立。</span></div>
+                </td>
+                <td>&#10003;</td>
+                <td><span class="lang-en">offline</span><span class="lang-zh">離線</span></td>
+                <td><span class="lang-en">Unit tests</span><span class="lang-zh">單元測試</span></td>
+            </tr>
+            <tr>
+                <td><span class="lang-en">Move a disk to another storage</span><span class="lang-zh">把磁碟移到其他儲存</span></td>
+                <td>&#10003;</td><td>&#10003;</td>
+                <td><span class="lang-en">Unit tests</span><span class="lang-zh">單元測試</span></td>
+            </tr>
+            <tr>
+                <td><span class="lang-en"><code>pvesm export</code> / <code>import</code>, cluster-to-cluster migration</span><span class="lang-zh"><code>pvesm export</code>／<code>import</code>、叢集對叢集移轉</span></td>
+                <td>&#10003;</td><td>&#10003;</td>
+                <td><span class="lang-en">Unit tests</span><span class="lang-zh">單元測試</span></td>
+            </tr>
+            <tr>
+                <td><span class="lang-en">EFI disk, TPM state, cloud-init</span><span class="lang-zh">EFI 磁碟、TPM 狀態、cloud-init</span>
+                    <div class="note"><span class="lang-en">On an MSA-DP+ pool each is created at 8 GiB, HPE's minimum there, and the task log says so.</span><span class="lang-zh">在 MSA-DP+ pool 上，每一顆都會以 8 GiB（HPE 在 DP+ 上的下限）建立，並在作業紀錄裡寫明。</span></div>
+                </td>
+                <td>&#10003;</td><td>&mdash;</td>
+                <td><span class="lang-en">Fake MSA</span><span class="lang-zh">假 MSA</span></td>
+            </tr>
+            <tr>
+                <td><span class="lang-en">Snapshot including RAM</span><span class="lang-zh">包含 RAM 的快照</span>
+                    <div class="note"><span class="lang-en">The RAM state volume's name either fits as it is or is replaced by a digest. With a 6-character storage id and a 9-digit VM id no room is left, and the snapshot is refused.</span><span class="lang-zh">RAM 狀態磁碟區的名稱，放得下就原樣使用，放不下就改用摘要。storage id 6 個字元、VM ID 9 位數時已沒有空間，快照會被拒絕。</span></div>
+                </td>
+                <td>&#10003;</td><td>&mdash;</td>
+                <td><span class="lang-en">Unit tests</span><span class="lang-zh">單元測試</span></td>
+            </tr>
+            <tr>
+                <td><span class="lang-en">Rename a snapshot</span><span class="lang-zh">重新命名快照</span>
+                    <div class="note"><span class="lang-en">Refused with a message that says why: a snapshot's array name is derived from the volume it belongs to.</span><span class="lang-zh">會拒絕並說明原因：快照在儲存伺服器上的名稱，是從它所屬的磁碟區推導出來的。</span></div>
+                </td>
+                <td><span class="lang-en">refused</span><span class="lang-zh">拒絕</span></td>
+                <td><span class="lang-en">refused</span><span class="lang-zh">拒絕</span></td>
+                <td><span class="lang-en">Unit tests</span><span class="lang-zh">單元測試</span></td>
+            </tr>
+        </tbody>
     </table>
+    </div>
+</section>
+
+<!-- ---- Why hardware ---- -->
+<section class="doc-section" id="why-hardware">
+    <h2 class="section-title">
+        <span class="lang-en">Why this plugin has to be verified on hardware</span>
+        <span class="lang-zh">為什麼這個外掛需要實機驗證</span>
+    </h2>
     <p>
-        <span class="lang-en">The MSA's own limits are handled rather than discovered: on an MSA-DP+ pool every volume is at least 8 GiB, so PVE's EFI, TPM and cloud-init disks are raised to that size with a line in the task log; a refused snapshot names the snapshot licence when the array's own count says it is full (64 without Advanced Data Services, a linked clone among them); and the status poll warns at 90% of the 1024 volumes an MSA holds. Snapshots are created with retention <code>never-delete</code>, so the array never removes one PVE still lists.</span>
-        <span class="lang-zh">MSA 自己的限制是事先處理，而不是等到撞上才發現：MSA-DP+ pool 上每個磁碟區至少 8 GiB，所以 PVE 的 EFI、TPM 與 cloud-init 磁碟會拉高到這個大小，並在作業紀錄裡寫明；快照被拒絕、而儲存伺服器自己的數字顯示授權已滿時，訊息會直接說明（沒有 Advanced Data Services 時是 64 個，連結複製也算一個）；狀態輪詢在達到 MSA 上限 1024 個磁碟區的 90% 時發出警告。快照以 <code>never-delete</code> 的保留優先權建立，儲存伺服器不會刪掉 PVE 還列著的快照。</span>
+        <span class="lang-en">HPE publishes a CLI Reference Guide for the MSA, and no simulator (HPE's community answer, 2021). Everything this plugin sends to an array and reads back was written from that guide. The guide is not enough on its own: it gives three readings of the same return code in one book, and the same field name, <code>volume-parent</code>, is a serial number in one listing and a volume name in another.</span>
+        <span class="lang-zh">HPE 為 MSA 公開了 CLI Reference Guide，但沒有模擬器（HPE 社群的回答，2021）。外掛送給儲存伺服器、從它讀回來的每一樣東西，都依那本手冊撰寫。只靠手冊並不夠：同一本手冊對同一個回傳碼給了三種讀法，而同一個欄位名稱 <code>volume-parent</code>，在一份清單裡是序號，在另一份裡是磁碟區名稱。</span>
     </p>
     <p>
-        <span class="lang-en"><strong>Never run <code>multipath -F</code></strong> (capital F) on a node: it flushes every unused multipath map, including other vendors' storage. This plugin flushes one named map at a time, after it has stopped queueing.</span>
-        <span class="lang-zh"><strong>絕不要在節點上執行 <code>multipath -F</code></strong>（大寫 F）：它會清掉所有未使用的 multipath map，包括其他廠商的儲存。本外掛一次只清一個指名的 map，而且先停止排隊。</span>
+        <span class="lang-en">The code is a port of a client that has run on real hardware of the same lineage: jt-pve-storage-dellemc's PowerVault family ran end to end on a Dell ME4024 over Fibre Channel, and that first run found three defects in a row, each hidden by the one before it, none of them reachable by reading. What it learned there is expected to hold on an MSA. Expected is not observed: for the MSA the third level of evidence, a real array's answer, is still empty.</span>
+        <span class="lang-zh">這份程式移植自一個在同源實機上跑過的用戶端：jt-pve-storage-dellemc 的 PowerVault 系列，在一台走 Fibre Channel 的 Dell ME4024 上完整跑過，而那第一次執行一口氣找出三個缺陷，每一個都被前一個遮住，沒有一個是用讀的能找到的。它在那裡學到的東西，預期在 MSA 上也成立。預期不等於觀察到：對 MSA 而言，第三層證據 &mdash; 真正儲存伺服器的回答 &mdash; 目前仍是空的。</span>
+    </p>
+    <p>
+        <span class="lang-en">The fake MSA is only as right as its reading of the guide. Its first version read a name filter as a prefix match where HPE says &ldquo;contain&rdquo;, and the client passed because the fake was wrong in its favour. Where nothing could be established, this plugin refuses the operation rather than guessing at it. A refusal that names what it could not establish is recoverable; a guess that deletes the wrong volume is not.</span>
+        <span class="lang-zh">假 MSA 的正確程度，只等於它對手冊的理解。它的第一版把名稱篩選讀成前置字串比對，而 HPE 寫的是「包含」，用戶端之所以通過，是因為假 MSA 錯得對它有利。凡是無法確立的地方，這個外掛會拒絕該操作，而不是用猜的。一個說得出「什麼無法確立」的拒絕是可以挽回的；一個刪錯磁碟區的猜測不是。</span>
     </p>
 </section>
 
-<section id="install">
-    <h2><span class="lang-en">Install</span><span class="lang-zh">安裝</span></h2>
+<!-- ---- How to help ---- -->
+<section class="doc-section" id="how-to-help">
+    <h2 class="section-title">
+        <span class="lang-en">How to help this project</span>
+        <span class="lang-zh">如何協助這個專案</span>
+    </h2>
     <p>
-        <span class="lang-en">Only on a test cluster with a test array. Download the <code>.deb</code> from <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/releases">GitHub Releases</a> and install it on <strong>every</strong> node, then add the storage once:</span>
-        <span class="lang-zh">只在測試用叢集與測試用儲存伺服器上使用。從 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/releases">GitHub Releases</a> 下載 <code>.deb</code>，安裝到<strong>每一台</strong>節點，然後新增一次儲存區：</span>
+        <span class="lang-en">What this project needs is not code. It is an MSA&rsquo;s answers: no MSA has been available to it, and every field name and command form waits for one.</span>
+        <span class="lang-zh">這個專案缺的不是程式，是 MSA 的回答：本專案從來沒有一台 MSA 可用，每一個欄位名稱與指令寫法都在等它。</span>
     </p>
-<pre>apt install ./jt-pve-storage-hpe_&lt;version&gt;_all.deb
-
-pvesm add hpemsa msa1 \
-    --hpe-portal 192.0.2.10,192.0.2.11 \
-    --hpe-username manage --hpe-password '&lt;password&gt;' \
-    --hpe-protocol iscsi \
-    --msa-pool A \
-    --content images</pre>
+    <ul>
+        <li>
+            <span class="lang-en"><strong>A read-only account is enough to start.</strong> An account with the <code>monitor</code> role on any MSA 2060, 2062 or 2070 &mdash; a reseller&rsquo;s demo unit, a customer&rsquo;s array, an HPE pre-sales lab &mdash; can capture the JSON answers of a dozen <code>show</code> commands over the same HTTPS interface the plugin uses. Nothing changes on the array. The script is in <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TESTING.md#how-a-first-tester-can-help">docs/TESTING.md</a>.</span>
+            <span class="lang-zh"><strong>一個唯讀帳號就能開始。</strong>任何一台 MSA 2060、2062 或 2070 上具 <code>monitor</code> 角色的帳號 &mdash; 經銷商的展示機、客戶的儲存伺服器、HPE 售前實驗室 &mdash; 都能透過外掛所用的同一個 HTTPS 介面，取得十幾個 <code>show</code> 指令的 JSON 回答。儲存伺服器上什麼都不會改變。腳本在 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TESTING_zh-TW.md">docs/TESTING_zh-TW.md</a>。</span>
+        </li>
+        <li>
+            <span class="lang-en"><strong>Three host-side commands answer the two biggest questions</strong>, on any Linux host that sees one of the array&rsquo;s LUNs: <code>multipath -ll</code>, <code>/lib/udev/scsi_id -g -u /dev/sdX</code> and <code>sg_inq /dev/sdX</code>. They settle the vendor and product strings the plugin gates on, and the WWID rule.</span>
+            <span class="lang-zh"><strong>三個主機端指令就能回答兩個最大的問題</strong>，在任何看得到該儲存伺服器 LUN 的 Linux 主機上執行：<code>multipath -ll</code>、<code>/lib/udev/scsi_id -g -u /dev/sdX</code> 與 <code>sg_inq /dev/sdX</code>。它們能確認外掛據以過濾的 vendor／product 字串，以及 WWID 的組法。</span>
+        </li>
+        <li>
+            <span class="lang-en"><strong>Replace private values with a consistent placeholder rather than deleting the field.</strong> The field names and the shape of the answer are what this project needs, not the values. Keep one volume&rsquo;s <code>wwn</code> and the matching <code>scsi_id</code> line unchanged, or changed the same way.</span>
+            <span class="lang-zh"><strong>把私密的值換成一致的替代字，而不是刪掉欄位。</strong>本專案需要的是欄位名稱與回答的結構，不是值本身。請保留一個磁碟區的 <code>wwn</code> 與對應的 <code>scsi_id</code> 那一行不變，或以相同方式替換。</span>
+        </li>
+        <li>
+            <span class="lang-en"><strong>With a non-production array, run it.</strong> <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/FIRST_RUN.md">docs/FIRST_RUN.md</a> starts read-only and stops before anything is created if the array does not answer as expected.</span>
+            <span class="lang-zh"><strong>有一台非正式環境的儲存伺服器，就跑跑看。</strong><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/FIRST_RUN_zh-TW.md">docs/FIRST_RUN_zh-TW.md</a> 從唯讀開始，只要儲存伺服器的回應不如預期，它會在建立任何東西之前停下來。</span>
+        </li>
+    </ul>
     <p>
-        <span class="lang-en">The full walk-through is the <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/QUICKSTART.md">quick start</a>; every option is in <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/CONFIGURATION.md">CONFIGURATION</a>.</span>
-        <span class="lang-zh">完整步驟請見<a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/QUICKSTART_zh-TW.md">快速入門</a>；所有選項都在 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/CONFIGURATION_zh-TW.md">CONFIGURATION</a>。</span>
-    </p>
-</section>
-
-<section id="docs">
-    <h2><span class="lang-en">Documentation</span><span class="lang-zh">文件</span></h2>
-    <table>
-        <tr>
-            <th><span class="lang-en">Document</span><span class="lang-zh">文件</span></th>
-            <th><span class="lang-en">For</span><span class="lang-zh">用途</span></th>
-            <th><span class="lang-en">Language</span><span class="lang-zh">語言</span></th>
-        </tr>
-        <tr>
-            <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/QUICKSTART.md">QUICKSTART</a></td>
-            <td><span class="lang-en">Install and add a first storage</span><span class="lang-zh">安裝並新增第一個儲存區</span></td>
-            <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/QUICKSTART.md">English</a> · <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/QUICKSTART_zh-TW.md">繁體中文</a></td>
-        </tr>
-        <tr>
-            <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/CONFIGURATION.md">CONFIGURATION</a></td>
-            <td><span class="lang-en">Every option, its default and why it exists</span><span class="lang-zh">每個選項、預設值與存在的理由</span></td>
-            <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/CONFIGURATION.md">English</a> · <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/CONFIGURATION_zh-TW.md">繁體中文</a></td>
-        </tr>
-        <tr>
-            <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TROUBLESHOOTING.md">TROUBLESHOOTING</a></td>
-            <td><span class="lang-en">Keyed by the message you see</span><span class="lang-zh">依看到的訊息查詢</span></td>
-            <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TROUBLESHOOTING.md">English</a> · <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TROUBLESHOOTING_zh-TW.md">繁體中文</a></td>
-        </tr>
-        <tr>
-            <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/FIRST_RUN.md">FIRST_RUN</a></td>
-            <td><span class="lang-en">For the first person to run it on a real MSA</span><span class="lang-zh">給第一位在真正 MSA 上執行的人</span></td>
-            <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/FIRST_RUN.md">English</a> · <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/FIRST_RUN_zh-TW.md">繁體中文</a></td>
-        </tr>
-        <tr>
-            <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TESTING.md">TESTING</a></td>
-            <td><span class="lang-en">What is tested, and what is not verified</span><span class="lang-zh">測過什麼，以及什麼尚未驗證</span></td>
-            <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TESTING.md">English</a> · <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TESTING_zh-TW.md">繁體中文</a></td>
-        </tr>
-        <tr>
-            <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/RELEASE_TESTING.md">RELEASE_TESTING</a></td>
-            <td><span class="lang-en">The stages every release goes through</span><span class="lang-zh">每次發版都要經過的階段</span></td>
-            <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/RELEASE_TESTING.md">English</a> · <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/RELEASE_TESTING_zh-TW.md">繁體中文</a></td>
-        </tr>
-        <tr>
-            <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/ARCHITECTURE.md">ARCHITECTURE</a></td>
-            <td><span class="lang-en">How the layers fit, and the rules they keep</span><span class="lang-zh">各層如何組成，以及遵守的規則</span></td>
-            <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/ARCHITECTURE.md">English</a> · <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/ARCHITECTURE_zh-TW.md">繁體中文</a></td>
-        </tr>
-        <tr>
-            <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/NAMING_CONVENTIONS.md">NAMING_CONVENTIONS</a></td>
-            <td><span class="lang-en">What every name on the array means</span><span class="lang-zh">儲存伺服器上每個名稱的意義</span></td>
-            <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/NAMING_CONVENTIONS.md">English</a> · <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/NAMING_CONVENTIONS_zh-TW.md">繁體中文</a></td>
-        </tr>
-    </table>
-</section>
-
-<section id="scope">
-    <h2><span class="lang-en">Scope</span><span class="lang-zh">範圍</span></h2>
-    <table>
-        <tr>
-            <th><span class="lang-en">Model</span><span class="lang-zh">機型</span></th>
-            <th><span class="lang-en">This project</span><span class="lang-zh">本專案</span></th>
-        </tr>
-        <tr>
-            <td>MSA 2070 / 2072 (Gen7)</td>
-            <td><span class="lang-en">Primary target</span><span class="lang-zh">主要目標</span></td>
-        </tr>
-        <tr>
-            <td>MSA 2060 / 2062 / 1060 (Gen6)</td>
-            <td><span class="lang-en">Expected to work, not verified</span><span class="lang-zh">應可運作，未驗證</span></td>
-        </tr>
-        <tr>
-            <td><span class="lang-en">MSA 2050 / 1050 and earlier</span><span class="lang-zh">MSA 2050／1050 及更早</span></td>
-            <td><span class="lang-en">Not supported</span><span class="lang-zh">不支援</span></td>
-        </tr>
-    </table>
-    <p>
-        <span class="lang-en">Data paths: Fibre Channel and iSCSI. SAS is not implemented.</span>
-        <span class="lang-zh">資料路徑：Fibre Channel 與 iSCSI。SAS 沒有實作。</span>
+        <span class="lang-en">Send the files with the model and the firmware version from <code>show versions</code>: <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/issues" target="_blank" rel="noopener">github.com/jasoncheng7115/jt-pve-storage-hpe/issues</a></span>
+        <span class="lang-zh">請連同機型與 <code>show versions</code> 的韌體版本一起寄來：<a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/issues" target="_blank" rel="noopener">github.com/jasoncheng7115/jt-pve-storage-hpe/issues</a></span>
     </p>
 </section>
 
-<section id="status">
-    <h2><span class="lang-en">Status</span><span class="lang-zh">專案狀態</span></h2>
-    <table>
-        <tr>
-            <th><span class="lang-en">Phase</span><span class="lang-zh">階段</span></th>
-            <th><span class="lang-en">Content</span><span class="lang-zh">內容</span></th>
-            <th><span class="lang-en">Status</span><span class="lang-zh">狀態</span></th>
-        </tr>
-        <tr>
-            <td>0 · 0.1.0</td>
-            <td><span class="lang-en">Skeleton: Makefile, Debian packaging, CI</span><span class="lang-zh">骨架：Makefile、Debian 打包、CI</span></td>
-            <td><span class="lang-en">Done</span><span class="lang-zh">已完成</span></td>
-        </tr>
-        <tr>
-            <td>1 · 0.2.0</td>
-            <td><span class="lang-en">Shared host-side layer, ported from jt-pve-storage-dellemc</span><span class="lang-zh">共用的主機端底層，移植自 jt-pve-storage-dellemc</span></td>
-            <td><span class="lang-en">Done</span><span class="lang-zh">已完成</span></td>
-        </tr>
-        <tr>
-            <td>2 · 0.3.0</td>
-            <td><span class="lang-en">MSA client: session, commands, JSON, return codes</span><span class="lang-zh">MSA 用戶端：session、指令、JSON、回傳碼</span></td>
-            <td><span class="lang-en">Done</span><span class="lang-zh">已完成</span></td>
-        </tr>
-        <tr>
-            <td>3 · 0.4.0</td>
-            <td><span class="lang-en">The <code>hpemsa</code> storage plugin</span><span class="lang-zh"><code>hpemsa</code> 儲存外掛</span></td>
-            <td><span class="lang-en">Done, against the fake MSA</span><span class="lang-zh">已完成（對假 MSA）</span></td>
-        </tr>
-        <tr>
-            <td>4 · 0.5.0</td>
-            <td><span class="lang-en">MSA-specific limits</span><span class="lang-zh">MSA 特有的限制</span></td>
-            <td><span class="lang-en">Done, against the fake MSA</span><span class="lang-zh">已完成（對假 MSA）</span></td>
-        </tr>
-        <tr>
-            <td>5 · 0.6.0</td>
-            <td><span class="lang-en">Documentation and this site</span><span class="lang-zh">文件與本網站</span></td>
-            <td><span class="lang-en">Done</span><span class="lang-zh">已完成</span></td>
-        </tr>
-        <tr>
-            <td>7 · 1.0.0</td>
-            <td><span class="lang-en">A full pass on a real MSA</span><span class="lang-zh">在真正的 MSA 上完整跑過</span></td>
-            <td><span class="lang-en">Needs hardware</span><span class="lang-zh">需要實機</span></td>
-        </tr>
-    </table>
+<!-- ---- Requirements ---- -->
+<section class="doc-section" id="requirements">
+    <h2 class="section-title">
+        <span class="lang-en">Requirements</span>
+        <span class="lang-zh">系統需求</span>
+    </h2>
+
+    <h3 class="subsection-title">Proxmox VE</h3>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>
+                <th><span class="lang-en">PVE Version</span><span class="lang-zh">PVE 版本</span></th>
+                <th>Storage API</th>
+                <th><span class="lang-en">Compatibility</span><span class="lang-zh">相容性</span></th>
+            </tr></thead>
+            <tbody>
+                <tr><td>PVE 9.1+</td><td><span class="lang-en">negotiated, up to 17</span><span class="lang-zh">自動協商，最高 17</span></td><td><span class="status-badge status-badge--supported">
+                    <span class="lang-en">Supported &mdash; the test suite runs on a PVE 9.3.1 node (APIVER 17), and registers this plugin beside every installed third-party plugin</span><span class="lang-zh">支援 &mdash; 測試套件在 PVE 9.3.1 節點（APIVER 17）上執行，並把本外掛與節點上每一個已安裝的第三方外掛一起註冊</span>
+                </span></td></tr>
+                <tr><td>PVE 9.0</td><td>12</td><td>
+                    <span class="lang-en">Not installable: the package depends on 9.1 or later</span><span class="lang-zh">無法安裝：套件相依 9.1 以上</span>
+                </td></tr>
+                <tr><td>PVE 8.x</td><td>10–11</td><td>
+                    <span class="lang-en">Not supported</span><span class="lang-zh">不支援</span>
+                </td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h3 class="subsection-title">
+        <span class="lang-en">Arrays</span>
+        <span class="lang-zh">儲存伺服器</span>
+    </h3>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>
+                <th><span class="lang-en">Model</span><span class="lang-zh">機型</span></th>
+                <th><span class="lang-en">Written from</span><span class="lang-zh">撰寫依據</span></th>
+                <th><span class="lang-en">Management interface</span><span class="lang-zh">管理介面</span></th>
+            </tr></thead>
+            <tbody>
+                <tr><td>MSA 2070 / 2072</td><td>HPE MSA 2070/2072 CLI Reference Guide, ED4 (2026-09)</td><td><span class="lang-en">CLI over HTTPS, JSON</span><span class="lang-zh">HTTPS 上的 CLI，JSON</span></td></tr>
+                <tr><td>MSA 2060 / 2062 / 1060</td><td>HPE MSA 1060/2060/2062 CLI Reference Guide, ED5 (2023-09)</td><td><span class="lang-en">CLI over HTTPS, JSON</span><span class="lang-zh">HTTPS 上的 CLI，JSON</span></td></tr>
+            </tbody>
+        </table>
+    </div>
     <p>
-        <span class="lang-en">4,305 unit tests run without an array or a device. What they cannot tell you is whether the field names are right or whether a device ever appears; only an MSA can, and none has yet.</span>
-        <span class="lang-zh">4,305 個單元測試在沒有儲存伺服器、也沒有裝置的情況下執行。它們無法告訴你欄位名稱對不對、裝置會不會出現；只有 MSA 能回答，而目前還沒有任何一台跑過。</span>
+        <span class="lang-en">On the array: a virtual pool (<code>A</code> or <code>B</code>) with space in it, and a management user with the <code>standard</code> role or higher. For iSCSI, the host ports configured with IP addresses &mdash; the plugin reads them from the array and logs in itself. For Fibre Channel, zoning in place.</span>
+        <span class="lang-zh">儲存伺服器端：一個有剩餘空間的虛擬 pool（<code>A</code> 或 <code>B</code>），以及一個具 <code>standard</code> 或更高角色的管理帳號。iSCSI 需要已設定 IP 位址的主機連接埠 &mdash; 外掛會從儲存伺服器讀出它們並自行登入。Fibre Channel 需要已完成 zoning。</span>
+    </p>
+
+    <h3 class="subsection-title">
+        <span class="lang-en">Node packages</span>
+        <span class="lang-zh">節點套件</span>
+    </h3>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>
+                <th><span class="lang-en">Package</span><span class="lang-zh">套件</span></th>
+                <th><span class="lang-en">Purpose</span><span class="lang-zh">用途</span></th>
+            </tr></thead>
+            <tbody>
+                <tr><td><code>libwww-perl</code>, <code>liblwp-protocol-https-perl</code>, <code>libjson-perl</code>, <code>liburi-perl</code></td>
+                    <td><span class="lang-en">HTTPS client for the array's API</span><span class="lang-zh">儲存伺服器 API 的 HTTPS 用戶端</span></td></tr>
+                <tr><td><code>open-iscsi</code></td>
+                    <td><span class="lang-en">iSCSI initiator</span><span class="lang-zh">iSCSI initiator</span></td></tr>
+                <tr><td><code>multipath-tools</code></td>
+                    <td>dm-multipath</td></tr>
+                <tr><td><code>sg3-utils</code>, <code>psmisc</code></td>
+                    <td><span class="lang-en">SCSI inquiry, in-use detection</span><span class="lang-zh">SCSI 查詢、使用中偵測</span></td></tr>
+                <tr><td><code>lsscsi</code></td>
+                    <td><span class="lang-en">Recommended, for diagnostics</span><span class="lang-zh">建議安裝，用於診斷</span></td></tr>
+            </tbody>
+        </table>
+    </div>
+    <p>
+        <span class="lang-en">The package depends on all but the last, so <code>apt</code> installs whatever is missing.</span>
+        <span class="lang-zh">除了最後一個之外，套件都列為相依，所以 <code>apt</code> 會自動補上缺少的部分。</span>
     </p>
 </section>
 
-<section id="building">
-    <h2><span class="lang-en">Building</span><span class="lang-zh">建置</span></h2>
-<pre>make test     # syntax + unit tests + the multipath flush guard
-make deb      # builds ../jt-pve-storage-hpe_&lt;version&gt;_all.deb</pre>
+<!-- ---- Installation ---- -->
+<section class="doc-section" id="installation">
+    <h2 class="section-title">
+        <span class="lang-en">Installation</span>
+        <span class="lang-zh">安裝</span>
+    </h2>
+    <div class="alert alert--warning">
+        <span class="lang-en">Install on <strong>every node</strong> of the cluster. A node without the package answers "Parameter verification failed (400)" or "No such storage", and cannot be a migration target.</span>
+        <span class="lang-zh">叢集內<strong>每一台節點</strong>都必須安裝。沒有安裝的節點會回應「Parameter verification failed (400)」或「No such storage」，也無法成為遷移的目的地。</span>
+    </div>
+
+    <div class="step">
+        <div class="step__number">1</div>
+        <div class="step__content">
+            <div class="step__title">
+                <span class="lang-en">Download the release package</span>
+                <span class="lang-zh">下載發行版套件</span>
+            </div>
+            <p>
+                <span class="lang-en">Every
+                    <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/releases" target="_blank" rel="noopener">release</a>
+                    carries a prebuilt <code>.deb</code> and a <code>SHA256SUMS</code> beside it. This is the package to install; it is the same build that was tested for that release.</span>
+                <span class="lang-zh">每個
+                    <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/releases" target="_blank" rel="noopener">release</a>
+                    都附有預先建置的 <code>.deb</code> 與 <code>SHA256SUMS</code>。請安裝這一份 &mdash; 它就是該版本測試時所用的建置。</span>
+            </p>
+            <pre><span class="cmd">sha256sum</span> -c SHA256SUMS --ignore-missing <span class="comment"># must say OK before installing</span></pre>
+            <p>
+                <span class="lang-en">Check the sum before installing: this package writes to <code>/etc/multipath/conf.d</code> and talks to your array. The file name spells the version with a dot (<code>..._0.6.1.beta1-1_all.deb</code>) because GitHub will not serve an asset name containing <code>~</code>; the version inside the package is unchanged.</span>
+                <span class="lang-zh">安裝前先核對雜湊值：這個套件會寫入 <code>/etc/multipath/conf.d</code>，也會與你的儲存伺服器通訊。檔名裡的版本用點分隔（<code>..._0.6.1.beta1-1_all.deb</code>），因為 GitHub 不會提供檔名含 <code>~</code> 的附件；套件內部的版本不變。</span>
+            </p>
+        </div>
+    </div>
+
+    <div class="step">
+        <div class="step__number">2</div>
+        <div class="step__content">
+            <div class="step__title">
+                <span class="lang-en">Install on every node</span>
+                <span class="lang-zh">在每台節點上安裝</span>
+            </div>
+            <pre><span class="cmd">apt</span> install ./jt-pve-storage-hpe_*_all.deb</pre>
+            <p>
+                <span class="lang-en">Use <code>apt install ./file.deb</code> rather than <code>dpkg -i</code>: dpkg does not install dependencies, and the missing binaries only surface much later as failures inside the plugin.</span>
+                <span class="lang-zh">請用 <code>apt install ./file.deb</code> 而不是 <code>dpkg -i</code>：dpkg 不會安裝相依套件，缺少的執行檔要到很後面才會以外掛內部的錯誤浮現。</span>
+            </p>
+        </div>
+    </div>
+
+    <div class="step">
+        <div class="step__number">3</div>
+        <div class="step__content">
+            <div class="step__title">
+                <span class="lang-en">After an install or an upgrade</span>
+                <span class="lang-zh">安裝或升級之後</span>
+            </div>
+            <pre><span class="cmd">systemctl</span> restart pvestatd pvedaemon pveproxy</pre>
+            <p>
+                <span class="lang-en">A reload does not reliably replace Perl modules that are already loaded. Run this on every node.</span>
+                <span class="lang-zh">reload 無法可靠地替換已載入記憶體的 Perl 模組。請在每台節點上執行。</span>
+            </p>
+        </div>
+    </div>
+
+    <h3 class="subsection-title">
+        <span class="lang-en">Building from source</span>
+        <span class="lang-zh">從原始碼建置</span>
+    </h3>
     <p>
-        <span class="lang-en">Details are in the <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/README.md">README</a>.</span>
-        <span class="lang-zh">詳細內容請見 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/README_zh-TW.md">README</a>。</span>
+        <span class="lang-en">Only needed to work on the plugin, or to run the test suite against your own PVE version. For installing it, use the release package above &mdash; that is the build the release was tested with.</span>
+        <span class="lang-zh">只有在要修改這個外掛、或想針對你自己的 PVE 版本跑測試套件時才需要。單純安裝請用上面的發行版套件 &mdash; 那才是該版本測試時所用的建置。</span>
+    </p>
+    <pre><span class="cmd">git</span> clone https://github.com/jasoncheng7115/jt-pve-storage-hpe.git
+<span class="cmd">cd</span> jt-pve-storage-hpe
+<span class="cmd">make</span> test    <span class="comment"># syntax checks, unit tests, multipath-flush guard</span>
+<span class="cmd">make</span> deb     <span class="comment"># builds ../jt-pve-storage-hpe_&lt;version&gt;_all.deb</span></pre>
+</section>
+
+<!-- ---- Upgrading ---- -->
+<section class="doc-section" id="upgrading">
+    <h2 class="section-title">
+        <span class="lang-en">Upgrading</span>
+        <span class="lang-zh">升級</span>
+    </h2>
+
+    <p>
+        <span class="lang-en"><strong>Install the new package on every node, then restart the services there.</strong> The steps are those of the installation above. Every 0.x release is a prerelease; read the changelog entry of each version you skip over.</span>
+        <span class="lang-zh"><strong>在每台節點上安裝新套件，然後在那裡重新啟動服務。</strong>步驟與上方的安裝相同。每一個 0.x 版都是預先發行版；請讀過你跳過的每一個版本的變更紀錄。</span>
+    </p>
+
+    <div class="table-wrap">
+        <table>
+            <thead><tr>
+                <th><span class="lang-en">From</span><span class="lang-zh">從哪一版</span></th>
+                <th><span class="lang-en">What changes on the node</span><span class="lang-zh">節點上會改變什麼</span></th>
+            </tr></thead>
+            <tbody>
+                <tr><td>0.1.0 – 0.3.0</td><td><span class="lang-en">These versions registered no storage type. From 0.4.0 the <code>hpemsa</code> type exists on the node, and a user can add a storage of it.</span><span class="lang-zh">這些版本不會註冊任何 storage type。從 0.4.0 起，節點上會出現 <code>hpemsa</code> type，使用者可以新增這個 type 的儲存區。</span></td></tr>
+                <tr><td>0.4.0 or later</td><td><span class="lang-en">The plugin's code. The options a storage was created with stay as they are.</span><span class="lang-zh">外掛的程式。儲存區建立時的選項維持不變。</span></td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h3 class="subsection-title"><span class="lang-en">What an upgrade never touches</span><span class="lang-zh">升級絕不會動到的東西</span></h3>
+
+    <ul>
+        <li>
+            <span class="lang-en"><strong>jt-pve-storage-dellemc.</strong> Upgrading, removing or purging this package removes only this package's modules and state directories. <code>t/00-packaging.t</code> fails the build if either starts reaching for dellemc's paths.</span>
+            <span class="lang-zh"><strong>jt-pve-storage-dellemc。</strong>升級、移除或 purge 本套件時，只會移除本套件自己的模組與狀態目錄。只要其中任何一個開始碰 dellemc 的路徑，<code>t/00-packaging.t</code> 就會讓建置失敗。</span>
+        </li>
+        <li>
+            <span class="lang-en"><strong>A multipath file it did not write.</strong> The plugin's own drop-in, <code>/etc/multipath/conf.d/hpemsa.conf</code>, carries a version marker; a file without one is treated as the operator's and left alone.</span>
+            <span class="lang-zh"><strong>不是它寫的 multipath 設定檔。</strong>外掛自己的 drop-in &mdash; <code>/etc/multipath/conf.d/hpemsa.conf</code> &mdash; 帶有版本標記；沒有標記的檔案視為管理者自有，完全不動。</span>
+        </li>
+    </ul>
+
+    <div class="alert alert--danger">
+        <span class="lang-en"><strong>Some options are fixed when the storage is created:</strong> <code>hpe-portal</code>, <code>msa-pool</code> and <code>hpe-name-prefix</code>. The prefix and the pool are part of what identifies every volume the storage has made; changing them would leave the plugin unable to find any of them, so an update that changes them is refused. Choose <code>hpe-host-mode</code> and <code>hpe-cluster-name</code> at creation too: both are part of the host objects' names.</span>
+        <span class="lang-zh"><strong>有些選項在建立儲存區時就固定下來：</strong><code>hpe-portal</code>、<code>msa-pool</code> 與 <code>hpe-name-prefix</code>。前置字串與 pool 是辨認該儲存區所建立的每一個磁碟區的依據；改掉它們會讓外掛再也找不到任何一個，所以會改動它們的更新一律拒絕。<code>hpe-host-mode</code> 與 <code>hpe-cluster-name</code> 也請在建立時就決定：兩者都是 host 物件名稱的一部分。</span>
+    </div>
+</section>
+
+<!-- ---- Quick start ---- -->
+<section class="doc-section" id="quickstart">
+    <h2 class="section-title">
+        <span class="lang-en">Quick Start</span>
+        <span class="lang-zh">快速入門</span>
+    </h2>
+
+    <div class="alert alert--danger">
+        <span class="lang-en"><strong>PVE 9.3: never wipe or build LVM on these LUNs from a SAN page.</strong> Datacenter &rarr; SAN (Add Shared LVM) and Node &rarr; Disks &rarr; SAN cannot tell that a LUN belongs to this plugin, and list a stopped guest&rsquo;s disk, or a running guest&rsquo;s disk on every other node, as unused. Wiping one destroys the disk on the array. See <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TROUBLESHOOTING.md#pve-93-the-san-views-list-this-plugins-volumes-as-unused">TROUBLESHOOTING</a>.</span>
+        <span class="lang-zh"><strong>PVE 9.3：絕不要在 SAN 頁面對這些 LUN 抹除或建立 LVM。</strong>「資料中心 &rarr; SAN」（新增共用 LVM）和「節點 &rarr; 磁碟 &rarr; SAN」認不出 LUN 屬於本外掛，會把停機中客體的磁碟，以及執行中客體在其他每個節點上的磁碟，都列為未使用。抹除就會毀掉儲存伺服器上的磁碟。詳見 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TROUBLESHOOTING_zh-TW.md">TROUBLESHOOTING</a>。</span>
+    </div>
+
+    <h3 class="subsection-title">
+        <span class="lang-en">A dedicated account for the plugin</span>
+        <span class="lang-zh">為外掛建立專用帳號</span>
+    </h3>
+    <pre>create user roles standard interfaces wbi timeout 120 pveplugin</pre>
+    <p>
+        <span class="lang-en">A management session on an MSA is a scarce slot that lives until its idle timeout, 1800 seconds by default, and the timeout is set per user. <code>roles standard</code> can create volumes, snapshots, hosts and mappings; <code>timeout 120</code> is the minimum. <code>interfaces wbi</code> is the form the PowerVault ME accepted for the same API, and is NOT VERIFIED on an MSA. Leave the password off the command line and the CLI prompts for it: the MSA CLI does not use shell quoting.</span>
+        <span class="lang-zh">MSA 上的管理 session 是稀少的名額，會一直佔著直到閒置逾時（預設 1800 秒），而逾時是以帳號為單位設定的。<code>roles standard</code> 可以建立磁碟區、快照、host 與對應；<code>timeout 120</code> 是最小值。<code>interfaces wbi</code> 是 PowerVault ME 對同一個 API 接受的寫法，在 MSA 上 NOT VERIFIED。密碼不要寫在指令上，CLI 會自己詢問：MSA 的 CLI 不使用 shell 的引號規則。</span>
+    </p>
+
+    <h3 class="subsection-title">
+        <span class="lang-en">Check the multipath configuration</span>
+        <span class="lang-zh">檢查 multipath 設定</span>
+    </h3>
+    <pre><span class="cmd">grep</span> -rE <span class="string">'no_path_retry|dev_loss_tmo|queue_if_no_path'</span> \
+    /etc/multipath.conf /etc/multipath/conf.d/ 2&gt;/dev/null</pre>
+    <p>
+        <span class="lang-en"><code>no_path_retry queue</code> and <code>dev_loss_tmo infinity</code> must not apply to these devices. On PVE 9.3 also look in the cluster-wide <code>/etc/pve/multipath.cfg</code>: an entry there for one of this plugin's WWIDs overrides the plugin's own settings, so do not add any.</span>
+        <span class="lang-zh"><code>no_path_retry queue</code> 與 <code>dev_loss_tmo infinity</code> 不得套用到這些裝置。PVE 9.3 還要檢查叢集共用的 <code>/etc/pve/multipath.cfg</code>：那裡針對本外掛任一 WWID 的條目，會蓋過外掛自己的設定，所以請不要新增。</span>
+    </p>
+
+    <h3 class="subsection-title">
+        <span class="lang-en">Add the storage</span>
+        <span class="lang-zh">新增儲存區</span>
+    </h3>
+    <pre><span class="cmd">pvesm</span> add hpemsa msa1 \
+    <span class="flag">--hpe-portal</span> 192.0.2.10,192.0.2.11 \
+    <span class="flag">--hpe-username</span> pveplugin \
+    <span class="flag">--hpe-password</span> <span class="string">'SecurePassword'</span> \
+    <span class="flag">--hpe-protocol</span> iscsi \
+    <span class="flag">--msa-pool</span> A \
+    <span class="flag">--content</span> images,rootdir</pre>
+    <p>
+        <span class="lang-en">Run this once, on any node: <code>/etc/pve/storage.cfg</code> is cluster-wide. For Fibre Channel use <code>--hpe-protocol fc</code>; if only some nodes are on the fabric, add <code>--nodes node1,node2</code>.</span>
+        <span class="lang-zh">在任何一台節點上執行一次即可：<code>/etc/pve/storage.cfg</code> 是全叢集共用的。Fibre Channel 請用 <code>--hpe-protocol fc</code>；若只有部分節點接上 fabric，請加上 <code>--nodes node1,node2</code>。</span>
+    </p>
+    <div class="alert alert--warning">
+        <span class="lang-en"><strong>Why two addresses?</strong> An MSA has no floating management address: controller A and B each keep their own, and a failed controller's address disappears with it. List both at creation time &mdash; <code>hpe-portal</code> cannot be edited afterwards, and during an incident it is too late. The data path needs none of this: dm-multipath handles controller failover on its own.</span>
+        <span class="lang-zh"><strong>為什麼要填兩個位址？</strong>MSA 沒有浮動的管理位址：控制器 A 與 B 各自持有位址，故障控制器的位址會跟著它一起消失。請在建立時就把兩個都列入 &mdash; <code>hpe-portal</code> 事後不能修改，事故當下才想改就來不及了。資料路徑完全不需要這些：dm-multipath 自己處理控制器容錯。</span>
+    </div>
+    <div class="alert alert--info">
+        <span class="lang-en"><strong>Keep the storage id to 6 characters or fewer.</strong> Every name the plugin creates fits in 24 bytes, the MSA 2070's limit for a snapshot name, and a linked clone is created as a snapshot. Only the first 6 characters of the storage id go into a name: <code>msa1234</code> makes <code>pve-msa123-100-d0</code>. A second storage whose id shortens to the same characters is refused when it is added.</span>
+        <span class="lang-zh"><strong>storage id 請控制在 6 個字元以內。</strong>外掛建立的每一個名稱都在 24 bytes 以內，這是 MSA 2070 的快照名稱上限，而連結複製是以快照建立的。storage id 只有前 6 個字元會放進名稱：<code>msa1234</code> 會產生 <code>pve-msa123-100-d0</code>。縮短後與既有儲存區相同的第二個儲存區，在新增時就會被拒絕。</span>
+    </div>
+
+    <h3 class="subsection-title">
+        <span class="lang-en">Verify</span>
+        <span class="lang-zh">驗證</span>
+    </h3>
+    <pre><span class="cmd">pvesm</span> status
+<span class="cmd">journalctl</span> <span class="flag">-t</span> pvestatd <span class="flag">-n</span> 50 | <span class="cmd">grep</span> hpe</pre>
+    <p>
+        <span class="lang-en">The whole walk-through, including the first disk and the first snapshot, is <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/QUICKSTART.md">docs/QUICKSTART.md</a>.</span>
+        <span class="lang-zh">完整步驟（包含第一顆磁碟與第一個快照）請見 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/QUICKSTART_zh-TW.md">docs/QUICKSTART_zh-TW.md</a>。</span>
     </p>
 </section>
 
-<section id="changelog">
-    <h2><span class="lang-en">Changelog</span><span class="lang-zh">變更紀錄</span></h2>
+<!-- ---- Configuration ---- -->
+<section class="doc-section" id="configuration">
+    <h2 class="section-title">
+        <span class="lang-en">Configuration</span>
+        <span class="lang-zh">設定選項</span>
+    </h2>
+    <p class="section-subtitle">
+        <span class="lang-en">Options the shared host-side layer uses carry the hpe- prefix; options that only mean something on an MSA carry msa-. PVE registers every plugin's options in one schema on the node, and a name declared twice stops every storage on the node &mdash; which is why none of them is named like jt-pve-storage-dellemc's dell- and pvault- options.</span>
+        <span class="lang-zh">共用主機端底層所用的選項以 hpe- 為前置字串；只在 MSA 上才有意義的選項以 msa- 為前置字串。PVE 把每個外掛的選項註冊在節點上的同一份 schema，同一個名稱宣告兩次會讓節點上的每一個儲存都停擺 &mdash; 所以沒有任何一個選項與 jt-pve-storage-dellemc 的 dell-、pvault- 選項同名。</span>
+    </p>
+
+    <h3 class="subsection-title">
+        <span class="lang-en">Shared options (hpe-)</span>
+        <span class="lang-zh">共用選項（hpe-）</span>
+    </h3>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>
+                <th><span class="lang-en">Option</span><span class="lang-zh">選項</span></th>
+                <th><span class="lang-en">Default</span><span class="lang-zh">預設</span></th>
+                <th><span class="lang-en">Description</span><span class="lang-zh">說明</span></th>
+            </tr></thead>
+            <tbody>
+                <tr><td><code>hpe-portal</code></td><td>—</td>
+                    <td><span class="lang-en">Management address(es), comma-separated; an address may carry a port. Required, cannot be changed later. An MSA has no floating management address, so list both controllers; the client moves to the next one when one does not answer</span>
+                        <span class="lang-zh">管理位址（可逗號分隔多個），位址可以帶連接埠。必填，且建立後不可變更。MSA 沒有浮動的管理位址，所以請兩個控制器都列入；其中一個不回應時，用戶端會換下一個</span></td></tr>
+                <tr><td><code>hpe-username</code></td><td>—</td>
+                    <td><span class="lang-en">Account on the array's management API, with the <code>standard</code> role or higher. Required</span><span class="lang-zh">儲存伺服器管理 API 的帳號，需要 <code>standard</code> 或更高的角色。必填</span></td></tr>
+                <tr><td><code>hpe-password</code></td><td>—</td>
+                    <td><span class="lang-en">Password for that account. Required; never written to <code>storage.cfg</code></span><span class="lang-zh">該帳號的密碼。必填；不會寫進 <code>storage.cfg</code></span></td></tr>
+                <tr><td><code>hpe-ssl-verify</code></td><td><code>0</code></td>
+                    <td><span class="lang-en">Verify the array's TLS certificate. With <code>0</code> the connection is still encrypted, but the certificate is not checked</span><span class="lang-zh">是否驗證儲存伺服器的 TLS 憑證。設為 <code>0</code> 時連線仍然加密，只是不檢查憑證</span></td></tr>
+                <tr><td><code>hpe-protocol</code></td><td><code>iscsi</code></td>
+                    <td><span class="lang-en"><code>iscsi</code> or <code>fc</code>. SAS is not implemented</span><span class="lang-zh"><code>iscsi</code> 或 <code>fc</code>。SAS 沒有實作</span></td></tr>
+                <tr><td><code>hpe-host-mode</code></td><td><code>per-node</code></td>
+                    <td><span class="lang-en">One host object per PVE node, or <code>shared</code>: one host object for the whole cluster. A host already in a host group is mapped through it, never moved</span><span class="lang-zh">每個 PVE 節點一個 host 物件，或 <code>shared</code>：整個叢集共用一個 host 物件。已經在 host group 裡的 host 會透過該群組對應，絕不搬動</span></td></tr>
+                <tr><td><code>hpe-cluster-name</code></td><td><span class="lang-en">the cluster's name</span><span class="lang-zh">叢集名稱</span></td>
+                    <td><span class="lang-en">Middle part of the host object names, <code>pve-&lt;cluster&gt;-&lt;node&gt;</code>. Left unset, <code>pvesm add</code> reads it from <code>/etc/pve/corosync.conf</code></span><span class="lang-zh">host 物件名稱 <code>pve-&lt;cluster&gt;-&lt;node&gt;</code> 的中間部分。未設定時，<code>pvesm add</code> 會從 <code>/etc/pve/corosync.conf</code> 讀出</span></td></tr>
+                <tr><td><code>hpe-name-prefix</code></td><td><code>pve</code></td>
+                    <td><span class="lang-en">Leading part of every volume name. Only needed when two Proxmox clusters share one array. Set at <code>pvesm add</code> time only, and it must fit the 24-byte budget</span><span class="lang-zh">每一個磁碟區名稱的開頭。只有在兩個 Proxmox 叢集共用同一台儲存伺服器時才需要。只能在 <code>pvesm add</code> 時設定，而且必須放得進 24 bytes 的額度</span></td></tr>
+                <tr><td><code>hpe-device-timeout</code></td><td><code>60</code></td>
+                    <td><span class="lang-en">Seconds to wait for a volume's block device after it has been mapped</span><span class="lang-zh">磁碟區完成對應之後，等待它的區塊裝置出現的秒數</span></td></tr>
+                <tr><td><code>hpe-portal-probe-timeout</code></td><td><code>2</code></td>
+                    <td><span class="lang-en">iSCSI only. A TCP check of each iSCSI portal before discovery and login, so an unreachable portal does not cost 90 seconds. <code>0</code> disables it</span><span class="lang-zh">僅限 iSCSI。在探索與登入之前，對每個 iSCSI portal 做 TCP 預檢，讓連不到的 portal 不必白花 90 秒。<code>0</code> 表示停用</span></td></tr>
+                <tr><td><code>hpe-status-timeout</code></td><td><code>5</code></td>
+                    <td><span class="lang-en">Health-path timeout. PVE polls storages sequentially, so a slow array delays every storage after it</span><span class="lang-zh">健康路徑逾時。PVE 依序輪詢儲存，因此慢的儲存伺服器會拖累排在後面的每一個儲存</span></td></tr>
+                <tr><td><code>hpe-activate-deadline</code></td><td><code>30</code></td>
+                    <td><span class="lang-en">iSCSI only. Wall-clock budget for the portal discovery and login loop. <code>0</code> disables it</span><span class="lang-zh">僅限 iSCSI。portal 探索與登入迴圈的總時間預算。<code>0</code> 表示停用</span></td></tr>
+                <tr><td><code>hpe-rescan-interval</code></td><td><code>300</code></td>
+                    <td><span class="lang-en">Minimum seconds between periodic SAN rescans. <code>0</code> rescans on every activation</span><span class="lang-zh">週期性 SAN 重新掃描的最小間隔秒數。<code>0</code> 表示每次啟用都掃描</span></td></tr>
+                <tr><td><code>hpe-rollback-any-snapshot</code></td><td><code>0</code></td>
+                    <td><span class="lang-en">Allow rolling back to a snapshot that is not the most recent. Off because HPE does not document what a rollback does to the snapshots taken after the one restored</span><span class="lang-zh">允許倒回到不是最新的快照。預設關閉，因為 HPE 沒有說明倒回之後，那些在目標快照之後建立的快照會怎麼樣</span></td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h3 class="subsection-title">
+        <span class="lang-en">MSA options (msa-)</span>
+        <span class="lang-zh">MSA 選項（msa-）</span>
+    </h3>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>
+                <th><span class="lang-en">Option</span><span class="lang-zh">選項</span></th>
+                <th><span class="lang-en">Default</span><span class="lang-zh">預設</span></th>
+                <th><span class="lang-en">Description</span><span class="lang-zh">說明</span></th>
+            </tr></thead>
+            <tbody>
+                <tr><td><code>msa-pool</code></td><td>—</td>
+                    <td><span class="lang-en">Pool new volumes are created in: <code>A</code> or <code>B</code> on a virtual-storage MSA. Required, cannot be changed later. <code>pvesm status</code> reports this pool's capacity</span><span class="lang-zh">新磁碟區建立在哪個 pool：虛擬儲存的 MSA 上是 <code>A</code> 或 <code>B</code>。必填，且建立後不可變更。<code>pvesm status</code> 回報的是這個 pool 的容量</span></td></tr>
+                <tr><td><code>msa-volume-group</code></td><td>—</td>
+                    <td><span class="lang-en">Put every new volume in this volume group, which must already exist on the array</span><span class="lang-zh">把每一個新磁碟區放進這個磁碟區群組，群組必須已經存在於儲存伺服器上</span></td></tr>
+                <tr><td><code>msa-tier-affinity</code></td><td><code>no-affinity</code></td>
+                    <td><span class="lang-en"><code>no-affinity</code>, <code>archive</code> or <code>performance</code>, on an array with tiered storage</span><span class="lang-zh"><code>no-affinity</code>、<code>archive</code> 或 <code>performance</code>，用於有分層儲存的儲存伺服器</span></td></tr>
+                <tr><td><code>msa-snapshot-retention</code></td><td><code>never-delete</code></td>
+                    <td><span class="lang-en">Retention priority given to the snapshots of each new volume, so the array never deletes a snapshot PVE still lists when the pool's snapshot space runs out</span><span class="lang-zh">每個新磁碟區的快照所帶的保留優先權，讓 pool 的快照空間用完時，儲存伺服器不會刪掉 PVE 還列著的快照</span></td></tr>
+                <tr><td><code>msa-lun-id-base</code></td><td><code>1</code></td>
+                    <td><span class="lang-en">Lowest LUN id the plugin assigns; it takes the lowest free one from here up to 255</span><span class="lang-zh">外掛配發的最小 LUN ID；它會從這個數字往上到 255，取最小的空號</span></td></tr>
+            </tbody>
+        </table>
+    </div>
+    <p>
+        <span class="lang-en">Full reference, with the ranges and the reasons: <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/CONFIGURATION.md">docs/CONFIGURATION.md</a>.</span>
+        <span class="lang-zh">完整說明（包含數值範圍與理由）：<a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/CONFIGURATION_zh-TW.md">docs/CONFIGURATION_zh-TW.md</a>。</span>
+    </p>
+</section>
+
+<!-- ---- Architecture ---- -->
+<section class="doc-section" id="architecture">
+    <h2 class="section-title">
+        <span class="lang-en">System Architecture</span>
+        <span class="lang-zh">系統架構</span>
+    </h2>
+    <p class="section-subtitle">
+        <span class="lang-en">A port, not a new design: jt-pve-storage-dellemc's PowerVault family and its shared host-side layer, with the differences HPE's own CLI Reference Guide shows. The shared layer is kept as close to dellemc's as possible, so fixes can move between the two.</span>
+        <span class="lang-zh">這是移植，不是新設計：jt-pve-storage-dellemc 的 PowerVault 系列與它共用的主機端底層，加上 HPE 自己的 CLI Reference Guide 顯示的差異。共用底層盡量與 dellemc 保持一致，讓修正可以在兩者之間移動。</span>
+    </p>
+    <pre>HPEMSAPlugin                         <span class="comment"># type, options, the _array_* methods</span>
+        |                            <span class="comment"># expressed as MSA CLI commands</span>
+        v
+HPE::Common::BlockBase               <span class="comment"># activation, allocation, device</span>
+        |                            <span class="comment"># discovery, snapshots, clones,</span>
+        |                            <span class="comment"># multipath drop-in, orphan reaper</span>
+        +-- HPE::MSA::API            <span class="comment"># login, logout, commands, return codes</span>
+        |       +-- Common::REST     <span class="comment"># HTTPS transport: portals, timeouts</span>
+        +-- HPE::MSA::Naming         <span class="comment"># MSA names (24 bytes)</span>
+        +-- Common::ISCSI            <span class="comment"># initiator, portal probing, rescan</span>
+        +-- Common::FC               <span class="comment"># HBA discovery, WWPN handling</span>
+        +-- Common::Multipath        <span class="comment"># SCSI lifecycle, maps, vendor gate</span>
+        +-- Common::Schema           <span class="comment"># the shared hpe-* options</span>
+        +-- Common::WwidState        <span class="comment"># WWID tracking, reap guards</span>
+        +-- Common::Health           <span class="comment"># outage and capacity reporting</span></pre>
+
+    <h3 class="subsection-title">
+        <span class="lang-en">The MSA client</span>
+        <span class="lang-zh">MSA 用戶端</span>
+    </h3>
+    <ul>
+        <li>
+            <span class="lang-en"><strong>Success is read from the status object, never from the HTTP code.</strong> Every MSA command is an HTTPS <code>GET</code> and is answered with HTTP 200 whether it succeeded or not.</span>
+            <span class="lang-zh"><strong>成功與否看 status 物件，絕不看 HTTP 狀態碼。</strong>MSA 的每個指令都是 HTTPS <code>GET</code>，不論成功與否都回 HTTP 200。</span>
+        </li>
+        <li>
+            <span class="lang-en"><strong>A command that changes something is sent once.</strong> Only <code>show</code> commands are retried: <code>expand volume size</code> takes an increment, and a retry would grow the volume twice.</span>
+            <span class="lang-zh"><strong>會改變狀態的指令只送一次。</strong>只有 <code>show</code> 指令會重送：<code>expand volume size</code> 收的是增量，重送會讓磁碟區被擴充兩次。</span>
+        </li>
+        <li>
+            <span class="lang-en"><strong>A session is a scarce slot.</strong> Logging out requires the <code>sessionKey</code> header &mdash; without it nothing ends. The plugin logs out, and reuses one client per storage and credential within a long-lived daemon.</span>
+            <span class="lang-zh"><strong>session 是稀少的名額。</strong>登出必須帶 <code>sessionKey</code> 標頭 &mdash; 沒有它什麼都不會結束。外掛會登出，並在長時間執行的 daemon 裡，每個儲存區與憑證只重複使用一個用戶端。</span>
+        </li>
+        <li>
+            <span class="lang-en"><strong>Listings are trees, and are walked.</strong> <code>show maps</code> nests mappings under volumes, <code>show host-groups</code> nests hosts under groups and initiators under hosts. A row is kept only if it identifies itself as the kind of object asked for.</span>
+            <span class="lang-zh"><strong>清單是樹狀的，要走訪整棵樹。</strong><code>show maps</code> 把對應放在磁碟區底下，<code>show host-groups</code> 把 host 放在群組底下、initiator 放在 host 底下。只有自稱是所查詢那一類物件的資料列才會保留。</span>
+        </li>
+    </ul>
+
+    <h3 class="subsection-title">
+        <span class="lang-en">Coexisting with jt-pve-storage-dellemc</span>
+        <span class="lang-zh">與 jt-pve-storage-dellemc 共存</span>
+    </h3>
+    <p>
+        <span class="lang-en">PVE merges every installed plugin's options into one schema, and <code>PVE::SectionConfig::init</code> dies on a duplicate property name, taking every storage on the node down with it. So every name differs:</span>
+        <span class="lang-zh">PVE 會把每個已安裝外掛的選項合併成一份 schema，而 <code>PVE::SectionConfig::init</code> 遇到重複的 property 名稱就會終止，連帶讓節點上每一個儲存都停擺。所以每一個名稱都不同：</span>
+    </p>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>
+                <th></th>
+                <th>jt-pve-storage-dellemc</th>
+                <th>jt-pve-storage-hpe</th>
+            </tr></thead>
+            <tbody>
+                <tr><td><span class="lang-en">Perl namespace</span><span class="lang-zh">Perl 命名空間</span></td><td><code>PVE::Storage::Custom::DellEMC::*</code></td><td><code>PVE::Storage::Custom::HPE::*</code></td></tr>
+                <tr><td><span class="lang-en">Option prefixes</span><span class="lang-zh">選項前置字串</span></td><td><code>dell-</code>, <code>pvault-</code></td><td><code>hpe-</code>, <code>msa-</code></td></tr>
+                <tr><td><span class="lang-en">State</span><span class="lang-zh">狀態目錄</span></td><td><code>/var/lib/pve-storage-dellemc</code></td><td><code>/var/lib/pve-storage-hpe</code></td></tr>
+                <tr><td><span class="lang-en">Multipath drop-in</span><span class="lang-zh">Multipath drop-in</span></td><td><span class="lang-en">dellemc's own file names</span><span class="lang-zh">dellemc 自己的檔名</span></td><td><code>/etc/multipath/conf.d/hpemsa.conf</code></td></tr>
+                <tr><td><span class="lang-en">Vendor gate</span><span class="lang-zh">廠商閘門</span></td><td><code>DellEMC</code>, <code>DELL</code>, <code>EMC</code>, <code>DGC</code></td><td><span class="lang-en">vendor <code>HP</code> or <code>HPE</code> <strong>and</strong> product <code>MSA &lt;model&gt;</code></span><span class="lang-zh">vendor 為 <code>HP</code> 或 <code>HPE</code>，<strong>而且</strong> product 為 <code>MSA &lt;機型&gt;</code></span></td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h3 class="subsection-title">
+        <span class="lang-en">Why the plugin is careful about the host</span>
+        <span class="lang-zh">為什麼外掛在主機端如此謹慎</span>
+    </h3>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>
+                <th><span class="lang-en">Failure mode</span><span class="lang-zh">故障模式</span></th>
+                <th><span class="lang-en">What the plugin does about it</span><span class="lang-zh">外掛的因應</span></th>
+            </tr></thead>
+            <tbody>
+                <tr>
+                    <td><span class="lang-en">Uninterruptible sleep (D state)</span><span class="lang-zh">不可中斷睡眠（D state）</span></td>
+                    <td><span class="lang-en">Reading an unresponsive device puts a process into a state no signal clears. Every sysfs access runs in a forked, timeout-bounded child; every command under an alarm; even a file test on a <code>/dev</code> path is bounded.</span>
+                        <span class="lang-zh">讀取沒有回應的裝置會讓行程進入任何訊號都無法清除的狀態。所有 sysfs 存取都在有逾時限制的子行程中進行，所有外部指令都有 alarm 保護，連對 <code>/dev</code> 路徑的檔案測試也有上限。</span></td>
+                </tr>
+                <tr>
+                    <td><span class="lang-en">Blast radius</span><span class="lang-zh">影響範圍</span></td>
+                    <td><span class="lang-en">The node is shared with other vendors' storage. Every multipath operation names the one map or the one path it acts on, and every device the plugin touches must pass the vendor-and-product gate.</span>
+                        <span class="lang-zh">節點與其他廠商的儲存共用。每一個 multipath 操作都指名它所處理的那一個 map 或那一條路徑，而外掛碰的每一個裝置，都必須通過 vendor 加 product 的閘門。</span></td>
+                </tr>
+                <tr>
+                    <td><span class="lang-en">The sequential poll</span><span class="lang-zh">依序輪詢</span></td>
+                    <td><span class="lang-en">PVE polls storages one after another, so a slow array starves its neighbours. The health path uses a short timeout and a single attempt; no per-object array call runs inside anything a status poll reaches; expensive periodic work is rate-limited and detached.</span>
+                        <span class="lang-zh">PVE 一個接一個輪詢儲存，慢的儲存伺服器會餓死鄰居。健康路徑採短逾時且只嘗試一次；狀態輪詢會走到的地方，絕不逐一物件呼叫儲存伺服器；昂貴的週期性工作有頻率限制並丟到背景執行。</span></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h3 class="subsection-title">
+        <span class="lang-en">Deleting a disk, in order</span>
+        <span class="lang-zh">刪除磁碟的順序</span>
+    </h3>
+    <ol>
+        <li><span class="lang-en">Resolve the WWID and check whether the device is in use &mdash; refusing when that cannot be established.</span><span class="lang-zh">取得 WWID 並檢查裝置是否使用中 &mdash; 無法確認時就拒絕。</span></li>
+        <li><span class="lang-en">Record the multipath map's paths while they can still be enumerated.</span><span class="lang-zh">趁還列得出來時，記下 multipath map 的路徑。</span></li>
+        <li><span class="lang-en">Unmap the volume from every host. A failed mapping query stops the delete.</span><span class="lang-zh">從每一個 host 解除磁碟區的對應。對應查詢失敗就停止刪除。</span></li>
+        <li><span class="lang-en">Remove the local devices, then any residual SCSI paths.</span><span class="lang-zh">移除本機裝置，再移除殘留的 SCSI 路徑。</span></li>
+        <li><span class="lang-en">Delete the volume's own snapshots.</span><span class="lang-zh">刪除磁碟區自己的快照。</span></li>
+        <li><span class="lang-en">Delete the volume. "Not there" is a completed delete; "the array did not answer" is a failure.</span><span class="lang-zh">刪除磁碟區。「不存在」是完成的刪除；「儲存伺服器沒有回答」是失敗。</span></li>
+        <li><span class="lang-en">Stop tracking the WWID only once the device is verifiably gone.</span><span class="lang-zh">確認裝置確實消失之後，才停止追蹤 WWID。</span></li>
+    </ol>
+    <p>
+        <span class="lang-en">More in <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/ARCHITECTURE.md">docs/ARCHITECTURE.md</a>.</span>
+        <span class="lang-zh">更多內容請見 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/ARCHITECTURE_zh-TW.md">docs/ARCHITECTURE_zh-TW.md</a>。</span>
+    </p>
+</section>
+
+<!-- ---- MSA limits ---- -->
+<section class="doc-section" id="msa-limits">
+    <h2 class="section-title">
+        <span class="lang-en">MSA Limits</span>
+        <span class="lang-zh">MSA 的限制</span>
+    </h2>
+    <p class="section-subtitle">
+        <span class="lang-en">What HPE's guide says an MSA will not do, and what the plugin does about each, before the array has to refuse. Every row is read in the guide and NOT VERIFIED on an MSA.</span>
+        <span class="lang-zh">HPE 手冊上寫明 MSA 不會做的事，以及外掛在儲存伺服器必須拒絕之前，對每一項的處理。每一列都來自手冊，在 MSA 上 NOT VERIFIED。</span>
+    </p>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>
+                <th><span class="lang-en">Limit</span><span class="lang-zh">限制</span></th>
+                <th><span class="lang-en">HPE's guide</span><span class="lang-zh">HPE 手冊</span></th>
+                <th><span class="lang-en">What the plugin does</span><span class="lang-zh">外掛的處理</span></th>
+            </tr></thead>
+            <tbody>
+                <tr>
+                    <td><strong><span class="lang-en">24-byte names</span><span class="lang-zh">24 bytes 的名稱</span></strong></td>
+                    <td><span class="lang-en">32 bytes for a volume name, 24 for a snapshot name on the 2070 (32 on the 2060)</span><span class="lang-zh">磁碟區名稱 32 bytes，2070 的快照名稱 24 bytes（2060 是 32）</span></td>
+                    <td><span class="lang-en">A linked clone is created as a snapshot, so every name fits 24 bytes. Only the first 6 characters of the storage id go into a name, and a second storage that shortens to the same 6 is refused. A PVE snapshot name keeps its first 15 characters</span><span class="lang-zh">連結複製是以快照建立的，所以每一個名稱都在 24 bytes 以內。storage id 只有前 6 個字元會放進名稱，縮短後相同的第二個儲存區會被拒絕。PVE 快照名稱保留前 15 個字元</span></td>
+                </tr>
+                <tr>
+                    <td><strong><span class="lang-en">MSA-DP+ minimum</span><span class="lang-zh">MSA-DP+ 下限</span></strong></td>
+                    <td><span class="lang-en">&ldquo;For an MSA-DP+ disk group, the minimum volume size is 8GiB.&rdquo;</span><span class="lang-zh">「For an MSA-DP+ disk group, the minimum volume size is 8GiB.」</span></td>
+                    <td><span class="lang-en">PVE's EFI disk (528 KiB), TPM state and cloud-init disks (4 MiB) are raised to 8 GiB on an MSA-DP+ pool, with a line in the task log; when the pool cannot be asked, the minimum is applied anyway. The pool is virtual, so the difference takes no space until written</span><span class="lang-zh">在 MSA-DP+ pool 上，PVE 的 EFI 磁碟（528 KiB）、TPM 狀態與 cloud-init 磁碟（4 MiB）會拉高到 8 GiB，並在作業紀錄裡寫明；問不到 pool 時照樣套用下限。pool 是虛擬的，多出來的部分在寫入之前不佔空間</span></td>
+                </tr>
+                <tr>
+                    <td><strong><span class="lang-en">Snapshot licence</span><span class="lang-zh">快照授權</span></strong></td>
+                    <td><span class="lang-en">64 snapshots without HPE MSA Advanced Data Services; 254 per snapshot tree</span><span class="lang-zh">沒有 HPE MSA Advanced Data Services 時為 64 個快照；每棵快照樹最多 254 個</span></td>
+                    <td><span class="lang-en">A linked clone and a backup's temporary snapshot count too. When a snapshot is refused, the error names the licence only if the array's own <code>show license</code> count says the limit is reached</span><span class="lang-zh">連結複製與備份的暫時快照也算在內。快照被拒絕時，只有儲存伺服器自己的 <code>show license</code> 數字顯示已達上限，錯誤訊息才會提到授權</span></td>
+                </tr>
+                <tr>
+                    <td><strong><span class="lang-en">1024 volumes</span><span class="lang-zh">1024 個磁碟區</span></strong></td>
+                    <td><span class="lang-en">&ldquo;A maximum of 1024 virtual volumes can exist per system.&rdquo;</span><span class="lang-zh">「A maximum of 1024 virtual volumes can exist per system.」</span></td>
+                    <td><span class="lang-en">The pools' volume counts, from the listing <code>pvesm status</code> already reads, are summed, and one warning is logged at 90%. No command is added to the poll</span><span class="lang-zh">把 <code>pvesm status</code> 原本就讀取的 pool 清單裡的磁碟區數量加總，到 90% 時寫一則警告。輪詢不多打任何指令</span></td>
+                </tr>
+                <tr>
+                    <td><strong><span class="lang-en">Snapshot auto-deletion</span><span class="lang-zh">快照自動刪除</span></strong></td>
+                    <td><span class="lang-en">With limit policy <code>delete</code>, a full snapshot space deletes snapshots by retention priority</span><span class="lang-zh">limit policy 為 <code>delete</code> 時，快照空間用完會依保留優先權刪除快照</span></td>
+                    <td><span class="lang-en">Every new volume gets <code>msa-snapshot-retention</code>, by default <code>never-delete</code>, so the array never removes a snapshot PVE still lists</span><span class="lang-zh">每個新磁碟區都帶 <code>msa-snapshot-retention</code>（預設 <code>never-delete</code>），讓儲存伺服器不會刪掉 PVE 還列著的快照</span></td>
+                </tr>
+                <tr>
+                    <td><strong><span class="lang-en">RAM-state names</span><span class="lang-zh">RAM 狀態的名稱</span></strong></td>
+                    <td><span class="lang-en">PVE dictates <code>vm-N-state-&lt;snapshot&gt;</code>, which does not fit</span><span class="lang-zh">PVE 指定 <code>vm-N-state-&lt;快照&gt;</code>，放不進去</span></td>
+                    <td><span class="lang-en">A name that fits is used as it is; any other is replaced by a digest that fills the room exactly, which no unshortened name can equal. An existing volume is reclaimed only under an unshortened name, so one snapshot's RAM state can never be taken for another's</span><span class="lang-zh">放得下的名稱原樣使用；其餘一律改用剛好填滿空間的摘要，任何未縮短的名稱都不可能等於它。既有的磁碟區只有在未縮短的名稱下才會回收，所以一個快照的 RAM 狀態絕不會被當成另一個的</span></td>
+                </tr>
+                <tr>
+                    <td><strong><span class="lang-en">4 MiB granularity</span><span class="lang-zh">4 MiB 對齊單位</span></strong></td>
+                    <td><span class="lang-en">Sizes are rounded down</span><span class="lang-zh">大小會向下取整</span></td>
+                    <td><span class="lang-en">Every size is rounded up first, so a disk is never smaller than PVE asked for</span><span class="lang-zh">每個大小都先向上取整，磁碟絕不會比 PVE 要求的小</span></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h3 class="subsection-title">
+        <span class="lang-en">Names on the array</span>
+        <span class="lang-zh">儲存伺服器上的名稱</span>
+    </h3>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>
+                <th><span class="lang-en">Object</span><span class="lang-zh">物件</span></th>
+                <th><span class="lang-en">Name</span><span class="lang-zh">名稱</span></th>
+                <th><span class="lang-en">Example</span><span class="lang-zh">範例</span></th>
+            </tr></thead>
+            <tbody>
+                <tr><td><span class="lang-en">VM disk</span><span class="lang-zh">VM 磁碟</span></td><td><code>&lt;prefix&gt;-&lt;storeid&gt;-&lt;vmid&gt;-d&lt;n&gt;</code></td><td><code>pve-msa1-100-d0</code></td></tr>
+                <tr><td><span class="lang-en">EFI disk, TPM state</span><span class="lang-zh">EFI 磁碟、TPM 狀態</span></td><td><code>...-e&lt;n&gt;</code>, <code>...-t&lt;n&gt;</code></td><td><code>pve-msa1-100-e0</code></td></tr>
+                <tr><td>cloud-init</td><td><code>...-ci</code></td><td><code>pve-msa1-100-ci</code></td></tr>
+                <tr><td><span class="lang-en">RAM state of a snapshot</span><span class="lang-zh">快照的 RAM 狀態</span></td><td><code>...-st-&lt;snapshot or digest&gt;</code></td><td><code>pve-msa1-100-st-before</code></td></tr>
+                <tr><td><span class="lang-en">Snapshot</span><span class="lang-zh">快照</span></td><td><span class="lang-en">8 characters derived from the volume, then <code>-&lt;snapshot&gt;</code></span><span class="lang-zh">由磁碟區推導出的 8 個字元，接著 <code>-&lt;快照&gt;</code></span></td><td><code>7up7fdo6-before-upgrade</code></td></tr>
+                <tr><td><span class="lang-en">Host object</span><span class="lang-zh">host 物件</span></td><td><code>pve-&lt;cluster&gt;-&lt;node&gt;</code></td><td><code>pve-mycluster-node1</code></td></tr>
+            </tbody>
+        </table>
+    </div>
+    <p>
+        <span class="lang-en">Every name, and why each one fits: <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/NAMING_CONVENTIONS.md">docs/NAMING_CONVENTIONS.md</a>.</span>
+        <span class="lang-zh">每一個名稱，以及它們為什麼放得下：<a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/NAMING_CONVENTIONS_zh-TW.md">docs/NAMING_CONVENTIONS_zh-TW.md</a>。</span>
+    </p>
+</section>
+
+<!-- ---- Multipath safety ---- -->
+<section class="doc-section" id="multipath-safety">
+    <h2 class="section-title">
+        <span class="lang-en">Multipath Safety</span>
+        <span class="lang-zh">Multipath 安全規則</span>
+    </h2>
+    <div class="alert alert--danger">
+        <strong>
+            <span class="lang-en">These rules are not stylistic. Breaking any of them can take a whole node out of service, including storage that has nothing to do with this plugin.</span>
+            <span class="lang-zh">以下規則不是風格偏好。違反任何一條都可能讓整台節點失去服務能力，包括與本外掛完全無關的其他儲存。</span>
+        </strong>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>
+                <th><span class="lang-en">Rule</span><span class="lang-zh">規則</span></th>
+                <th><span class="lang-en">Why</span><span class="lang-zh">原因</span></th>
+            </tr></thead>
+            <tbody>
+                <tr>
+                    <td><span class="lang-en">Never run <code>multipath -F</code> (capital F). Flush one map: <code>multipath -f /dev/mapper/&lt;wwid&gt;</code></span>
+                        <span class="lang-zh">絕不要執行 <code>multipath -F</code>（大寫 F）。只清單一 map：<code>multipath -f /dev/mapper/&lt;wwid&gt;</code></span></td>
+                    <td><span class="lang-en">It removes every unused map on the node, including other vendors' storage that happens to be idle. The build fails if it appears anywhere in this repository without a rule forbidding it.</span>
+                        <span class="lang-zh">它會清掉節點上所有未使用的 map，包含當下剛好閒置的其他廠商儲存。只要它出現在本專案任何檔案中、旁邊又沒有禁止它的規則，建置就會失敗。</span></td>
+                </tr>
+                <tr>
+                    <td><span class="lang-en">Flush a map only after <code>multipathd disablequeueing map</code> and <code>dmsetup message &lt;map&gt; 0 fail_if_no_path</code></span>
+                        <span class="lang-zh">先執行 <code>multipathd disablequeueing map</code> 與 <code>dmsetup message &lt;map&gt; 0 fail_if_no_path</code>，才清除 map</span></td>
+                    <td><span class="lang-en">With queueing on and every path down, the flush waits forever for I/O that can never complete.</span>
+                        <span class="lang-zh">排隊開著、所有路徑又都失效時，清除會永遠等待那些不可能完成的 I/O。</span></td>
+                </tr>
+                <tr>
+                    <td><span class="lang-en">Use <code>systemctl restart multipathd</code>, never <code>reload</code></span>
+                        <span class="lang-zh">用 <code>systemctl restart multipathd</code>，不要用 <code>reload</code></span></td>
+                    <td><span class="lang-en">Reload only re-reads the file; restart is what reapplies device-mapper state.</span>
+                        <span class="lang-zh">reload 只會重讀檔案，restart 才會重新套用 device-mapper 狀態。</span></td>
+                </tr>
+                <tr>
+                    <td><span class="lang-en">Avoid <code>no_path_retry queue</code> and <code>dev_loss_tmo infinity</code></span>
+                        <span class="lang-zh">避免 <code>no_path_retry queue</code> 與 <code>dev_loss_tmo infinity</code></span></td>
+                    <td><span class="lang-en">With every path down, queued I/O that can never complete puts processes into uninterruptible sleep and the node has to be power-cycled. The plugin's drop-in writes 18 / 5 / 60 (<code>no_path_retry</code> / <code>fast_io_fail_tmo</code> / <code>dev_loss_tmo</code>).</span>
+                        <span class="lang-zh">所有路徑失效時，永遠無法完成的排隊 I/O 會讓行程進入不可中斷睡眠，該節點只能斷電重開。外掛的 drop-in 寫入的是 18 / 5 / 60（<code>no_path_retry</code>／<code>fast_io_fail_tmo</code>／<code>dev_loss_tmo</code>）。</span></td>
+                </tr>
+                <tr>
+                    <td><span class="lang-en">On PVE 9.3, add no entry for this plugin's WWIDs in <code>/etc/pve/multipath.cfg</code></span>
+                        <span class="lang-zh">PVE 9.3 上，不要在 <code>/etc/pve/multipath.cfg</code> 為本外掛的 WWID 新增條目</span></td>
+                    <td><span class="lang-en">A per-WWID entry takes precedence over the plugin's <code>devices</code> section, and can set No Path Retry to <code>queue</code>.</span>
+                        <span class="lang-zh">針對單一 WWID 的條目優先於外掛的 <code>devices</code> 區段，而且可以把 No Path Retry 設成 <code>queue</code>。</span></td>
+                </tr>
+                <tr>
+                    <td><span class="lang-en">The plugin never rewrites a multipath file it did not create</span>
+                        <span class="lang-zh">外掛不會改寫非它建立的 multipath 設定檔</span></td>
+                    <td><span class="lang-en">Its own drop-in, <code>hpemsa.conf</code>, carries a version marker; a file without one is treated as operator-owned and left untouched. It is never named <code>pve-*.conf</code>, PVE 9.3's own namespace in that directory.</span>
+                        <span class="lang-zh">它自己的 drop-in &mdash; <code>hpemsa.conf</code> &mdash; 帶有版本標記；沒有標記的檔案視為管理者自有，完全不動。它絕不命名為 <code>pve-*.conf</code>，那是 PVE 9.3 在該目錄裡自己的命名空間。</span></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- ---- Supported features ---- -->
+<section class="doc-section" id="supported-features">
+    <h2 class="section-title">
+        <span class="lang-en">Supported Features</span>
+        <span class="lang-zh">功能支援表</span>
+    </h2>
+    <div class="table-wrap">
+        <table class="feature-matrix">
+            <thead><tr>
+                <th><span class="lang-en">Feature</span><span class="lang-zh">功能</span></th>
+                <th>HPE MSA (<code>hpemsa</code>)</th>
+            </tr></thead>
+            <tbody>
+                <tr><td><span class="lang-en">VM disks and container root filesystems</span><span class="lang-zh">VM 磁碟與容器根檔案系統</span></td><td>✓</td></tr>
+                <tr><td><span class="lang-en">Snapshots</span><span class="lang-zh">快照</span></td><td>✓</td></tr>
+                <tr><td><span class="lang-en">Snapshot rollback</span><span class="lang-zh">快照倒回</span>
+                    <div class="note"><span class="lang-en">To the most recent snapshot; rolling back past newer ones is refused unless <code>hpe-rollback-any-snapshot 1</code></span><span class="lang-zh">僅限最新的快照；除非設定 <code>hpe-rollback-any-snapshot 1</code>，否則會拒絕跨過較新快照的倒回</span></div></td>
+                    <td>✓</td></tr>
+                <tr><td><span class="lang-en">Snapshot including RAM</span><span class="lang-zh">包含 RAM 的快照</span></td><td>✓</td></tr>
+                <tr><td><span class="lang-en">Templates and linked clones</span><span class="lang-zh">範本與連結複製</span></td><td>✓</td></tr>
+                <tr><td><span class="lang-en">Online grow</span><span class="lang-zh">線上擴充</span></td><td>✓</td></tr>
+                <tr><td><span class="lang-en">Shrink</span><span class="lang-zh">縮小</span>
+                    <div class="note"><span class="lang-en">It would truncate the guest filesystem</span><span class="lang-zh">會截斷客體的檔案系統</span></div></td>
+                    <td><span class="lang-en">refused</span><span class="lang-zh">拒絕</span></td></tr>
+                <tr><td><span class="lang-en">Live migration</span><span class="lang-zh">線上遷移</span></td><td>✓</td></tr>
+                <tr><td><span class="lang-en">Rename a snapshot</span><span class="lang-zh">重新命名快照</span></td><td><span class="lang-en">refused</span><span class="lang-zh">拒絕</span></td></tr>
+                <tr><td><span class="lang-en">VM config backup volume</span><span class="lang-zh">VM 設定備份磁碟區</span>
+                    <div class="note"><span class="lang-en">Not offered: without the licence an MSA holds 64 snapshots in total, and a second object per snapshot would spend that budget twice</span><span class="lang-zh">不提供：沒有授權時 MSA 總共只能有 64 個快照，每個快照再多一個物件，等於把額度花兩次</span></div></td>
+                    <td>—</td></tr>
+                <tr><td><span class="lang-en">Multipath I/O</span><span class="lang-zh">多路徑 I/O</span></td><td>dm-multipath</td></tr>
+                <tr><td><span class="lang-en">Orphan device reaping</span><span class="lang-zh">殘留裝置清理</span></td><td>✓</td></tr>
+                <tr><td><span class="lang-en">SAS data path</span><span class="lang-zh">SAS 資料路徑</span></td><td><span class="lang-en">not implemented</span><span class="lang-zh">沒有實作</span></td></tr>
+                <tr><td><span class="lang-en">Full clone via the array</span><span class="lang-zh">儲存伺服器端完整複製</span>
+                    <div class="note"><span class="lang-en">PVE implements Full Clone as a qemu-img block copy and never calls the plugin for it</span><span class="lang-zh">PVE 以 qemu-img 逐區塊複製實作完整複製，完全不呼叫外掛</span></div></td>
+                    <td><span class="lang-en">not possible</span><span class="lang-zh">無法做到</span></td></tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- ---- Documentation ---- -->
+<section class="doc-section" id="documentation">
+    <h2 class="section-title">
+        <span class="lang-en">Documentation</span>
+        <span class="lang-zh">文件</span>
+    </h2>
+    <p class="section-subtitle">
+        <span class="lang-en">Every document exists in English and Traditional Chinese, and they say the same thing.</span>
+        <span class="lang-zh">每一份文件都有英文與繁體中文版，內容相同。</span>
+    </p>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>
+                <th><span class="lang-en">Document</span><span class="lang-zh">文件</span></th>
+                <th><span class="lang-en">For</span><span class="lang-zh">用途</span></th>
+                <th><span class="lang-en">Language</span><span class="lang-zh">語言</span></th>
+            </tr></thead>
+            <tbody>
+                <tr>
+                    <td><strong>QUICKSTART</strong></td>
+                    <td><span class="lang-en">Install and add a first storage</span><span class="lang-zh">安裝並新增第一個儲存區</span></td>
+                    <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/QUICKSTART.md">English</a> &middot; <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/QUICKSTART_zh-TW.md">繁體中文</a></td>
+                </tr>
+                <tr>
+                    <td><strong>CONFIGURATION</strong></td>
+                    <td><span class="lang-en">Every option, its default and why it exists</span><span class="lang-zh">每個選項、預設值與存在的理由</span></td>
+                    <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/CONFIGURATION.md">English</a> &middot; <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/CONFIGURATION_zh-TW.md">繁體中文</a></td>
+                </tr>
+                <tr>
+                    <td><strong>TROUBLESHOOTING</strong></td>
+                    <td><span class="lang-en">Keyed by the message you see</span><span class="lang-zh">依看到的訊息查詢</span></td>
+                    <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TROUBLESHOOTING.md">English</a> &middot; <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TROUBLESHOOTING_zh-TW.md">繁體中文</a></td>
+                </tr>
+                <tr>
+                    <td><strong>FIRST_RUN</strong></td>
+                    <td><span class="lang-en">For the first person to run it on a real MSA</span><span class="lang-zh">給第一位在真正 MSA 上執行的人</span></td>
+                    <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/FIRST_RUN.md">English</a> &middot; <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/FIRST_RUN_zh-TW.md">繁體中文</a></td>
+                </tr>
+                <tr>
+                    <td><strong>TESTING</strong></td>
+                    <td><span class="lang-en">What is tested, and what is not verified</span><span class="lang-zh">測過什麼，以及什麼尚未驗證</span></td>
+                    <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TESTING.md">English</a> &middot; <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TESTING_zh-TW.md">繁體中文</a></td>
+                </tr>
+                <tr>
+                    <td><strong>RELEASE_TESTING</strong></td>
+                    <td><span class="lang-en">The stages every release goes through</span><span class="lang-zh">每次發版都要經過的階段</span></td>
+                    <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/RELEASE_TESTING.md">English</a> &middot; <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/RELEASE_TESTING_zh-TW.md">繁體中文</a></td>
+                </tr>
+                <tr>
+                    <td><strong>ARCHITECTURE</strong></td>
+                    <td><span class="lang-en">How the layers fit, and the rules they keep</span><span class="lang-zh">各層如何組成，以及遵守的規則</span></td>
+                    <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/ARCHITECTURE.md">English</a> &middot; <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/ARCHITECTURE_zh-TW.md">繁體中文</a></td>
+                </tr>
+                <tr>
+                    <td><strong>NAMING_CONVENTIONS</strong></td>
+                    <td><span class="lang-en">What every name on the array means</span><span class="lang-zh">儲存伺服器上每個名稱的意義</span></td>
+                    <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/NAMING_CONVENTIONS.md">English</a> &middot; <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/NAMING_CONVENTIONS_zh-TW.md">繁體中文</a></td>
+                </tr>
+                <tr>
+                    <td><strong>README</strong></td>
+                    <td><span class="lang-en">The project in one page</span><span class="lang-zh">一頁看懂本專案</span></td>
+                    <td><a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/README.md">English</a> &middot; <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/README_zh-TW.md">繁體中文</a></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- ---- Verification ---- -->
+<section class="doc-section" id="verification">
+    <h2 class="section-title">
+        <span class="lang-en">Verification Status</span>
+        <span class="lang-zh">驗證狀態</span>
+    </h2>
+    <p class="section-subtitle">
+        <span class="lang-en">4,320 unit tests run without an array or a device. What they cannot tell you is whether the field names are right or whether a device ever appears; only an MSA can, and none has yet.</span>
+        <span class="lang-zh">4,320 個單元測試在沒有儲存伺服器、也沒有裝置的情況下執行。它們無法告訴你欄位名稱對不對、裝置會不會出現；只有 MSA 能回答，而目前還沒有任何一台跑過。</span>
+    </p>
+
+    <h3 class="subsection-title">
+        <span class="lang-en">What has run on hardware</span>
+        <span class="lang-zh">哪些在實機上跑過</span>
+    </h3>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>
+                <th><span class="lang-en">Model</span><span class="lang-zh">機型</span></th>
+                <th><span class="lang-en">Data path</span><span class="lang-zh">資料路徑</span></th>
+                <th><span class="lang-en">Hardware</span><span class="lang-zh">實機</span></th>
+                <th><span class="lang-en">On what</span><span class="lang-zh">在什麼上面</span></th>
+            </tr></thead>
+            <tbody>
+                <tr>
+                    <td><strong>MSA 2070 / 2072</strong></td>
+                    <td>Fibre Channel</td>
+                    <td><span class="status-badge status-badge--planned">
+                        <span class="lang-en">not verified</span><span class="lang-zh">未驗證</span></span></td>
+                    <td><span class="lang-en">never run against an MSA</span><span class="lang-zh">從未在任何 MSA 上執行過</span></td>
+                </tr>
+                <tr>
+                    <td><strong>MSA 2070 / 2072</strong></td>
+                    <td>iSCSI</td>
+                    <td><span class="status-badge status-badge--planned">
+                        <span class="lang-en">not verified</span><span class="lang-zh">未驗證</span></span></td>
+                    <td><span class="lang-en">never run against an MSA</span><span class="lang-zh">從未在任何 MSA 上執行過</span></td>
+                </tr>
+                <tr>
+                    <td><strong>MSA 2060 / 2062 / 1060</strong></td>
+                    <td><span class="lang-en">FC, iSCSI</span><span class="lang-zh">FC、iSCSI</span></td>
+                    <td><span class="status-badge status-badge--planned">
+                        <span class="lang-en">not verified</span><span class="lang-zh">未驗證</span></span></td>
+                    <td><span class="lang-en">expected to work; the guide for them (ED5) shows the same commands</span><span class="lang-zh">應可運作；它們的手冊（ED5）列出的指令相同</span></td>
+                </tr>
+                <tr>
+                    <td><strong><span class="lang-en">Any MSA</span><span class="lang-zh">任何 MSA</span></strong></td>
+                    <td>SAS</td>
+                    <td><strong><span class="lang-en">not implemented</span><span class="lang-zh">沒有實作</span></strong></td>
+                    <td><span class="lang-en"><code>hpe-protocol</code> accepts only <code>iscsi</code> and <code>fc</code></span><span class="lang-zh"><code>hpe-protocol</code> 只接受 <code>iscsi</code> 與 <code>fc</code></span></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h3 class="subsection-title">
+        <span class="lang-en">Where the expectations come from</span>
+        <span class="lang-zh">預期從何而來</span>
+    </h3>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>
+                <th><span class="lang-en">Level of evidence</span><span class="lang-zh">證據層級</span></th>
+                <th><span class="lang-en">Meaning</span><span class="lang-zh">意義</span></th>
+                <th><span class="lang-en">Status</span><span class="lang-zh">狀態</span></th>
+            </tr></thead>
+            <tbody>
+                <tr><td><span class="lang-en">Read in HPE's guide</span><span class="lang-zh">HPE 手冊上讀到</span></td>
+                    <td><span class="lang-en">The MSA 2070/2072 CLI Reference Guide documents it: <code>create volume</code> needs a pool; <code>expand volume size</code> is additive</span><span class="lang-zh">MSA 2070/2072 CLI Reference Guide 有記載：<code>create volume</code> 需要 pool；<code>expand volume size</code> 是累加的</span></td>
+                    <td><span class="status-badge status-badge--partial"><span class="lang-en">documentation only</span><span class="lang-zh">僅有文件依據</span></span></td></tr>
+                <tr><td><span class="lang-en">Observed on a Dell ME4024</span><span class="lang-zh">在 Dell ME4024 上觀察到</span></td>
+                    <td><span class="lang-en">The related project saw it on real hardware of the same lineage: listings that are trees, the default-mapping placeholder row, a host addressed as <code>&lt;name&gt;.*</code></span><span class="lang-zh">相關專案在同源實機上看到：樹狀的清單、預設對應的佔位資料列、以 <code>&lt;name&gt;.*</code> 指名的 host</span></td>
+                    <td><span class="status-badge status-badge--partial"><span class="lang-en">carried over by expectation</span><span class="lang-zh">依預期沿用</span></span></td></tr>
+                <tr><td><span class="lang-en">Observed on an MSA</span><span class="lang-zh">在 MSA 上觀察到</span></td>
+                    <td>—</td>
+                    <td><span class="status-badge status-badge--planned"><span class="lang-en">nothing yet</span><span class="lang-zh">目前沒有</span></span></td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h3 class="subsection-title">
+        <span class="lang-en">The questions only an MSA can answer</span>
+        <span class="lang-zh">只有 MSA 能回答的問題</span>
+    </h3>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>
+                <th><span class="lang-en">Question</span><span class="lang-zh">問題</span></th>
+                <th><span class="lang-en">Meanwhile</span><span class="lang-zh">在得到答案之前</span></th>
+            </tr></thead>
+            <tbody>
+                <tr><td><span class="lang-en">The SCSI vendor and product strings an MSA 2070/2072 sends</span><span class="lang-zh">MSA 2070／2072 送出的 SCSI vendor 與 product 字串</span></td>
+                    <td><span class="lang-en">The gate requires vendor <code>HP</code>/<code>HPE</code> and a product starting <code>MSA 1060/2060/2062/2070/2072</code></span><span class="lang-zh">閘門要求 vendor 為 <code>HP</code>／<code>HPE</code>，而且 product 以 <code>MSA 1060/2060/2062/2070/2072</code> 開頭</span></td></tr>
+                <tr><td><span class="lang-en">The multipath WWID is <code>3</code> + the volume's <code>wwn</code></span><span class="lang-zh">multipath 的 WWID 是 <code>3</code> 加上磁碟區的 <code>wwn</code></span></td>
+                    <td><span class="lang-en">The rule from the ME client, which matched <code>multipath -ll</code> on the ME4024</span><span class="lang-zh">沿用 ME 用戶端的規則，它在 ME4024 上與 <code>multipath -ll</code> 一致</span></td></tr>
+                <tr><td><span class="lang-en">Return codes</span><span class="lang-zh">回傳碼</span></td>
+                    <td><span class="lang-en">Only <code>-10389</code> (host name in use), from the ME4024. If the MSA's differs, creating an existing host fails loudly; it never maps to a wrong host</span><span class="lang-zh">只用了來自 ME4024 的 <code>-10389</code>（host 名稱已使用）。若 MSA 的碼不同，建立已存在的 host 會明確失敗；絕不會對應到錯的 host</span></td></tr>
+                <tr><td><span class="lang-en">On an MSA-DP+ pool, whether a volume under 8 GiB is refused or raised</span><span class="lang-zh">在 MSA-DP+ pool 上，小於 8 GiB 的磁碟區是被拒絕還是被拉高</span></td>
+                    <td><span class="lang-en">The plugin raises it itself</span><span class="lang-zh">外掛自己先拉高</span></td></tr>
+                <tr><td><span class="lang-en">Whether snapshots count toward the 1024 volumes</span><span class="lang-zh">快照是否算在 1024 個磁碟區裡</span></td>
+                    <td><span class="lang-en">The pools' volume counts are summed and a warning is logged at 90%</span><span class="lang-zh">加總各 pool 的磁碟區數量，到 90% 時寫一則警告</span></td></tr>
+                <tr><td><span class="lang-en">The session limit, and whether <code>/api/exit</code> ends a session</span><span class="lang-zh">session 上限，以及 <code>/api/exit</code> 是否真的結束 session</span></td>
+                    <td><span class="lang-en">The client logs out with <code>sessionKey</code>; a dedicated account with a short timeout is recommended</span><span class="lang-zh">用戶端帶 <code>sessionKey</code> 登出；建議使用逾時很短的專用帳號</span></td></tr>
+            </tbody>
+        </table>
+    </div>
+    <p>
+        <span class="lang-en">The full register &mdash; 21 items, each with what the code does meanwhile and how to answer it &mdash; and every field name the code reads, are in <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TESTING.md">docs/TESTING.md</a>. Before the first run against an array, work through <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/FIRST_RUN.md">docs/FIRST_RUN.md</a>.</span>
+        <span class="lang-zh">完整的清單 &mdash; 21 項，每一項都寫明在得到答案之前程式怎麼做、以及要怎麼回答 &mdash; 以及程式讀取的每一個欄位名稱，都在 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TESTING_zh-TW.md">docs/TESTING_zh-TW.md</a>。第一次接上儲存伺服器之前，請照著 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/FIRST_RUN_zh-TW.md">docs/FIRST_RUN_zh-TW.md</a> 走一遍。</span>
+    </p>
+</section>
+
+<!-- ---- Troubleshooting ---- -->
+<section class="doc-section" id="troubleshooting">
+    <h2 class="section-title">
+        <span class="lang-en">Troubleshooting</span>
+        <span class="lang-zh">疑難排解</span>
+    </h2>
+    <p class="section-subtitle">
+        <span class="lang-en">Client messages carry an [hpemsa:storeid] prefix and health records an hpe: prefix, so one storage can be grepped out of a busy journal.</span>
+        <span class="lang-zh">用戶端的訊息帶有 [hpemsa:storeid] 前置字串，健康紀錄帶有 hpe: 前置字串，可以從繁忙的 journal 中過濾出單一儲存。</span>
+    </p>
+    <pre><span class="cmd">journalctl</span> <span class="flag">-t</span> pvestatd <span class="flag">-t</span> pvedaemon <span class="flag">--since</span> <span class="string">'30 min ago'</span> | <span class="cmd">grep</span> <span class="flag">-iE</span> <span class="string">'hpe|&lt;storeid&gt;'</span></pre>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>
+                <th><span class="lang-en">Symptom</span><span class="lang-zh">症狀</span></th>
+                <th><span class="lang-en">Most likely cause</span><span class="lang-zh">最可能的原因</span></th>
+            </tr></thead>
+            <tbody>
+                <tr>
+                    <td><code>Parameter verification failed (400)</code></td>
+                    <td><span class="lang-en">The package is not installed on that node. Install it everywhere.</span>
+                        <span class="lang-zh">該節點沒有安裝套件。請在每台節點安裝。</span></td>
+                </tr>
+                <tr>
+                    <td><span class="lang-en">Storage shows <code>inactive</code></span><span class="lang-zh">儲存顯示 <code>inactive</code></span></td>
+                    <td><span class="lang-en">Credentials, the management network, or a slow array. If other storages went inactive at the same time, suspect this one was slow &mdash; PVE polls sequentially.</span>
+                        <span class="lang-zh">帳密、管理網路，或儲存伺服器太慢。若其他儲存同時變 inactive，請懷疑是這個儲存慢 &mdash; PVE 是依序輪詢的。</span></td>
+                </tr>
+                <tr>
+                    <td><span class="lang-en">The device did not appear within 60s</span><span class="lang-zh">裝置在 60 秒內沒有出現</span></td>
+                    <td><span class="lang-en">On a first run, most likely the vendor gate: compare <code>/sys/block/sdX/device/vendor</code> and <code>model</code> with what the plugin expects, and report what the array sends.</span>
+                        <span class="lang-zh">第一次執行時，最可能是廠商閘門：拿 <code>/sys/block/sdX/device/vendor</code> 與 <code>model</code> 和外掛的預期比對，並回報儲存伺服器實際送出的字串。</span></td>
+                </tr>
+                <tr>
+                    <td><span class="lang-en">Cannot delete: device still in use</span><span class="lang-zh">無法刪除：裝置仍在使用中</span></td>
+                    <td><span class="lang-en">Usually host LVM having auto-activated a volume group that lives inside a guest disk. Deactivate it and add a narrow LVM global_filter entry.</span>
+                        <span class="lang-zh">通常是主機端 LVM 自動啟用了客體磁碟內部的 volume group。請停用它，並在 LVM global_filter 加上範圍狹窄的條目。</span></td>
+                </tr>
+                <tr>
+                    <td><span class="lang-en">Cannot delete: the array did not answer</span><span class="lang-zh">無法刪除：儲存伺服器沒有回答</span></td>
+                    <td><span class="lang-en">Refused on purpose: reporting success would make PVE drop the disk from the VM configuration while the volume is still on the array. Retry once the array is reachable.</span>
+                        <span class="lang-zh">刻意拒絕：回報成功會讓 PVE 把磁碟從 VM 設定中移除，而磁碟區仍在儲存伺服器上。等儲存伺服器可以連上再重試。</span></td>
+                </tr>
+                <tr>
+                    <td><span class="lang-en">A snapshot is refused</span><span class="lang-zh">快照被拒絕</span></td>
+                    <td><span class="lang-en">If the message says the array reports 64 of 64 licensed snapshots in use, the snapshot licence is full; linked clones count too. Otherwise read the array's own words in the message.</span>
+                        <span class="lang-zh">訊息若說儲存伺服器回報 64 個授權快照已用了 64 個，就是快照授權已滿；連結複製也算在內。否則請讀訊息裡儲存伺服器自己的說明。</span></td>
+                </tr>
+                <tr>
+                    <td><span class="lang-en">Processes stuck in D state</span><span class="lang-zh">行程卡在 D state</span></td>
+                    <td><span class="lang-en">Queued I/O to a device with no working path. Check for <code>no_path_retry queue</code>, including in <code>/etc/pve/multipath.cfg</code>, then restart multipathd.</span>
+                        <span class="lang-zh">對沒有可用路徑的裝置持續排隊 I/O。請檢查 <code>no_path_retry queue</code>（包含 <code>/etc/pve/multipath.cfg</code>），然後 restart multipathd。</span></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <p>
+        <span class="lang-en">Full guide, keyed by the message you see: <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TROUBLESHOOTING.md">docs/TROUBLESHOOTING.md</a>.</span>
+        <span class="lang-zh">完整指南（依看到的訊息查詢）：<a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TROUBLESHOOTING_zh-TW.md">docs/TROUBLESHOOTING_zh-TW.md</a>。</span>
+    </p>
+</section>
+
+<!-- ---- Project status ---- -->
+<section class="doc-section" id="status">
+    <h2 class="section-title">
+        <span class="lang-en">Project Status</span>
+        <span class="lang-zh">專案狀態</span>
+    </h2>
+    <div class="table-wrap">
+        <table>
+            <thead><tr>
+                <th><span class="lang-en">Phase</span><span class="lang-zh">階段</span></th>
+                <th><span class="lang-en">Version</span><span class="lang-zh">版本</span></th>
+                <th><span class="lang-en">Content</span><span class="lang-zh">內容</span></th>
+                <th><span class="lang-en">Status</span><span class="lang-zh">狀態</span></th>
+            </tr></thead>
+            <tbody>
+                <tr>
+                    <td>0</td><td>0.1.0</td>
+                    <td><span class="lang-en">Skeleton: Makefile, Debian packaging, CI</span><span class="lang-zh">骨架：Makefile、Debian 打包、CI</span></td>
+                    <td><span class="status-badge status-badge--supported"><span class="lang-en">done</span><span class="lang-zh">已完成</span></span></td>
+                </tr>
+                <tr>
+                    <td>1</td><td>0.2.0</td>
+                    <td><span class="lang-en">Shared host-side layer, ported from jt-pve-storage-dellemc</span><span class="lang-zh">共用的主機端底層，移植自 jt-pve-storage-dellemc</span></td>
+                    <td><span class="status-badge status-badge--supported"><span class="lang-en">done</span><span class="lang-zh">已完成</span></span></td>
+                </tr>
+                <tr>
+                    <td>2</td><td>0.3.0</td>
+                    <td><span class="lang-en">MSA client: sessions, commands, JSON, return codes</span><span class="lang-zh">MSA 用戶端：session、指令、JSON、回傳碼</span></td>
+                    <td><span class="status-badge status-badge--supported"><span class="lang-en">done</span><span class="lang-zh">已完成</span></span></td>
+                </tr>
+                <tr>
+                    <td>3</td><td>0.4.0</td>
+                    <td><span class="lang-en">The <code>hpemsa</code> plugin: volumes, mappings, snapshots, rollback, resize, clone, export/import</span><span class="lang-zh"><code>hpemsa</code> 外掛：磁碟區、對應、快照、倒回、擴充、複製、匯出匯入</span></td>
+                    <td><span class="status-badge status-badge--supported"><span class="lang-en">done, against the fake MSA</span><span class="lang-zh">已完成（對假 MSA）</span></span></td>
+                </tr>
+                <tr>
+                    <td>4</td><td>0.5.0</td>
+                    <td><span class="lang-en">MSA-specific limits: MSA-DP+ minimum size, snapshot retention, licence limits</span><span class="lang-zh">MSA 特有的限制：MSA-DP+ 最小容量、快照保留、授權上限</span></td>
+                    <td><span class="status-badge status-badge--supported"><span class="lang-en">done, against the fake MSA</span><span class="lang-zh">已完成（對假 MSA）</span></span></td>
+                </tr>
+                <tr>
+                    <td>5</td><td>0.6.0</td>
+                    <td><span class="lang-en">Documentation and this site</span><span class="lang-zh">文件與本網站</span></td>
+                    <td><span class="status-badge status-badge--supported"><span class="lang-en">done</span><span class="lang-zh">已完成</span></span></td>
+                </tr>
+                <tr>
+                    <td>6</td><td>0.x</td>
+                    <td><span class="lang-en">Real MSA output replaces the test fixtures</span><span class="lang-zh">以真正的 MSA 輸出取代測試資料</span></td>
+                    <td><span class="status-badge status-badge--partial"><span class="lang-en">needs a read-only MSA account</span><span class="lang-zh">需要一個 MSA 唯讀帳號</span></span></td>
+                </tr>
+                <tr>
+                    <td>7</td><td>1.0.0</td>
+                    <td><span class="lang-en">A full run on a real MSA</span><span class="lang-zh">在真正的 MSA 上完整跑過</span></td>
+                    <td><span class="status-badge status-badge--planned"><span class="lang-en">needs hardware</span><span class="lang-zh">需要實機</span></span></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <p>
+        <span class="lang-en">The patch number increments per release and runs to .99 before the minor number moves. Every 0.x release is a prerelease; 1.0.0 is the on-hardware test pass.</span>
+        <span class="lang-zh">修訂版號每次發版遞增，到 .99 才進位次版號。所有 0.x 版都是預先發行版；1.0.0 的門檻是實機測試通過。</span>
+    </p>
+</section>
+
+<!-- ---- Building ---- -->
+<section class="doc-section" id="building">
+    <h2 class="section-title">
+        <span class="lang-en">Building</span>
+        <span class="lang-zh">建置</span>
+    </h2>
+    <pre><span class="cmd">make</span> test            <span class="comment"># syntax + unit tests + the multipath-flush guard</span>
+<span class="cmd">make</span> unit            <span class="comment"># prove -Ilib t/*.t, state under .test-state/</span>
+<span class="cmd">make</span> unit-nopve      <span class="comment"># the suite as CI runs it, without Proxmox VE</span>
+<span class="cmd">make</span> release-check   <span class="comment"># all of the above, plus version consistency</span>
+<span class="cmd">make</span> deb             <span class="comment"># builds ../jt-pve-storage-hpe_&lt;version&gt;_all.deb</span></pre>
+    <p>
+        <span class="lang-en">No test needs an array or a device. The stages every release goes through, including the ones that need hardware and have not been run, are in <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/RELEASE_TESTING.md">docs/RELEASE_TESTING.md</a>.</span>
+        <span class="lang-zh">沒有任何測試需要儲存伺服器或裝置。每次發版都要經過的階段（包含需要實機、尚未執行的那些）記錄在 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/RELEASE_TESTING_zh-TW.md">docs/RELEASE_TESTING_zh-TW.md</a>。</span>
+    </p>
+</section>
+
+<!-- ---- Changelog ---- -->
+<section class="doc-section" id="changelog">
+    <h2 class="section-title">
+        <span class="lang-en">Changelog</span>
+        <span class="lang-zh">變更紀錄</span>
+    </h2>
 
     <div class="changelog-entry">
         <div class="changelog-version">v0.6.1~beta1</div>
         <div class="changelog-date">2026-12-09</div>
-        <p class="lang-en">An iSCSI port the array reported unusable only by number (Error, Not Present, Disconnected, or a Fault health) was offered to the login loop; both the text and the number are read now, and either one is enough. Never run on an HPE MSA.</p>
-        <p class="lang-zh">儲存伺服器只以數字回報為不可用（Error、Not Present、Disconnected，或 health 為 Fault）的 iSCSI 連接埠，原本會被交給登入流程；現在文字與數字都會讀，任一個說不可用就算。從未在 HPE MSA 上跑過。</p>
+        <div class="changelog-summary">
+            <span class="lang-en">An iSCSI port the array reported unusable only by number (Error, Not Present, Disconnected, or a Fault health) was offered to the login loop; both the text and the number are read now, and either one is enough. Never run on an HPE MSA.</span>
+            <span class="lang-zh">儲存伺服器只以數字回報為不可用（Error、Not Present、Disconnected，或 health 為 Fault）的 iSCSI 連接埠，原本會被交給登入流程；現在文字與數字都會讀，任一個說不可用就算。從未在 HPE MSA 上跑過。</span>
+        </div>
     </div>
 
     <div class="changelog-entry">
         <div class="changelog-version">v0.6.0~beta1</div>
         <div class="changelog-date">2026-12-09</div>
-        <p class="lang-en">The documentation, in English and Traditional Chinese, and a test that keeps it in step with the code. Writing it found a defect that could lose data: a snapshot with RAM could delete an earlier snapshot's RAM state, when the two snapshot names were alike in the characters the array's 24-byte names leave room for. Long names now get a digest that no short name can equal, and a RAM-state volume found on the array is reclaimed only when its name proves whose it is. The code came over from jt-pve-storage-dellemc and the defect was reported to it. Never run on an HPE MSA.</p>
-        <p class="lang-zh">文件（英文與繁體中文），以及讓文件與程式保持一致的測試。撰寫文件時找到一個可能遺失資料的缺陷：兩個快照名稱在儲存伺服器 24 bytes 名稱所留的字元內相同時，包含 RAM 的快照可能刪掉先前某個快照的 RAM 狀態。現在長名稱會改用摘要，短名稱不可能等於它；在儲存伺服器上找到的 RAM 狀態磁碟區，只有名稱能證明它屬於誰時才會回收。這段程式來自 jt-pve-storage-dellemc，缺陷已回報。從未在 HPE MSA 上跑過。</p>
+        <div class="changelog-summary">
+            <span class="lang-en">The documentation, in English and Traditional Chinese, and a test that keeps it in step with the code. Writing it found a defect that could lose data: a snapshot with RAM could delete an earlier snapshot's RAM state, when the two snapshot names were alike in the characters the array's 24-byte names leave room for. Long names now get a digest that no short name can equal, and a RAM-state volume found on the array is reclaimed only when its name proves whose it is. The code came over from jt-pve-storage-dellemc and the defect was reported to it. Never run on an HPE MSA.</span>
+            <span class="lang-zh">文件（英文與繁體中文），以及讓文件與程式保持一致的測試。撰寫文件時找到一個可能遺失資料的缺陷：兩個快照名稱在儲存伺服器 24 bytes 名稱所留的字元內相同時，包含 RAM 的快照可能刪掉先前某個快照的 RAM 狀態。現在長名稱會改用摘要，短名稱不可能等於它；在儲存伺服器上找到的 RAM 狀態磁碟區，只有名稱能證明它屬於誰時才會回收。這段程式來自 jt-pve-storage-dellemc，缺陷已回報。從未在 HPE MSA 上跑過。</span>
+        </div>
     </div>
 
     <div class="changelog-entry">
         <div class="changelog-version">v0.5.0~beta1</div>
         <div class="changelog-date">2026-12-09</div>
-        <p class="lang-en">The MSA's own limits. On an MSA-DP+ pool every volume is at least 8 GiB, HPE's minimum there: PVE's EFI, TPM and cloud-init disks are raised to it, with a line in the task log, because each of them is below it while already aligned to the 4 MiB granularity. A refused snapshot names the snapshot licence only when the array's own <code>show license</code> count says it is full. <code>status()</code> warns at 90% of the 1024 volumes an MSA holds, from the pool listing it already reads. Each limit is tested against the fake MSA, which now refuses as the guide says the array does. Never run on an HPE MSA.</p>
-        <p class="lang-zh">MSA 自己的限制。MSA-DP+ pool 上的每個磁碟區至少 8 GiB，這是 HPE 在 DP+ 上的下限：PVE 的 EFI、TPM 與 cloud-init 磁碟都會拉高到這個大小，並在作業紀錄裡寫明，因為它們都低於下限，卻又都已經對齊 4 MiB 的單位。快照被拒絕時，只有儲存伺服器自己的 <code>show license</code> 數字顯示已滿，訊息才會提到快照授權。<code>status()</code> 用原本就讀取的 pool 清單，在達到 MSA 上限 1024 個磁碟區的 90% 時警告。每一項限制都對假 MSA 測過，假 MSA 現在會照手冊所說的方式拒絕。從未在 HPE MSA 上跑過。</p>
+        <div class="changelog-summary">
+            <span class="lang-en">The MSA's own limits. On an MSA-DP+ pool every volume is at least 8 GiB, HPE's minimum there: PVE's EFI, TPM and cloud-init disks are raised to it, with a line in the task log, because each of them is below it while already aligned to the 4 MiB granularity. A refused snapshot names the snapshot licence only when the array's own <code>show license</code> count says it is full. <code>status()</code> warns at 90% of the 1024 volumes an MSA holds, from the pool listing it already reads. Each limit is tested against the fake MSA, which now refuses as the guide says the array does. Never run on an HPE MSA.</span>
+            <span class="lang-zh">MSA 自己的限制。MSA-DP+ pool 上的每個磁碟區至少 8 GiB，這是 HPE 在 DP+ 上的下限：PVE 的 EFI、TPM 與 cloud-init 磁碟都會拉高到這個大小，並在作業紀錄裡寫明，因為它們都低於下限，卻又都已經對齊 4 MiB 的單位。快照被拒絕時，只有儲存伺服器自己的 <code>show license</code> 數字顯示已滿，訊息才會提到快照授權。<code>status()</code> 用原本就讀取的 pool 清單，在達到 MSA 上限 1024 個磁碟區的 90% 時警告。每一項限制都對假 MSA 測過，假 MSA 現在會照手冊所說的方式拒絕。從未在 HPE MSA 上跑過。</span>
+        </div>
     </div>
 
     <div class="changelog-entry">
         <div class="changelog-version">v0.4.0~beta1</div>
         <div class="changelog-date">2026-12-09</div>
-        <p class="lang-en">The <code>hpemsa</code> storage plugin: installing this version registers a storage type. A VM's whole life — disk, snapshot, resize, rollback, template, linked clone, vzdump's snapshot read, mapping, delete — is tested through the real plugin and client against the fake MSA. A snapshot's array name does not carry its volume's (24 bytes), so the volume it belongs to is read from the array's <code>show snapshots</code> and proved before the snapshot is listed or deleted; a snapshot an operator made by hand is left alone. The tests ported in this release also found and fixed defects inherited from the code it was ported from, the worst a background cleanup that a corrupt record could turn against a real TPM disk. Never run on an HPE MSA.</p>
-        <p class="lang-zh"><code>hpemsa</code> 儲存外掛：安裝這一版會註冊一個 storage type。一台 VM 的一生（磁碟、快照、擴充、倒回、範本、連結複製、vzdump 讀取快照、對應、刪除）都用真正的外掛與用戶端對假 MSA 測過。快照在儲存伺服器上的名稱不含磁碟區名稱（24 bytes），所以它屬於哪個磁碟區，從儲存伺服器的 <code>show snapshots</code> 讀取並證明之後，才會列出或刪除；管理者手動建立的快照不會被動到。本版移植的測試也找到並修正了從移植來源繼承的缺陷，最嚴重的是一個背景清理程式，損毀的紀錄可能讓它對真正的 TPM 磁碟下手。從未在 HPE MSA 上跑過。</p>
+        <div class="changelog-summary">
+            <span class="lang-en">The <code>hpemsa</code> storage plugin: installing this version registers a storage type. A VM's whole life — disk, snapshot, resize, rollback, template, linked clone, vzdump's snapshot read, mapping, delete — is tested through the real plugin and client against the fake MSA. A snapshot's array name does not carry its volume's (24 bytes), so the volume it belongs to is read from the array's <code>show snapshots</code> and proved before the snapshot is listed or deleted; a snapshot an operator made by hand is left alone. The tests ported in this release also found and fixed defects inherited from the code it was ported from, the worst a background cleanup that a corrupt record could turn against a real TPM disk. Never run on an HPE MSA.</span>
+            <span class="lang-zh"><code>hpemsa</code> 儲存外掛：安裝這一版會註冊一個 storage type。一台 VM 的一生（磁碟、快照、擴充、倒回、範本、連結複製、vzdump 讀取快照、對應、刪除）都用真正的外掛與用戶端對假 MSA 測過。快照在儲存伺服器上的名稱不含磁碟區名稱（24 bytes），所以它屬於哪個磁碟區，從儲存伺服器的 <code>show snapshots</code> 讀取並證明之後，才會列出或刪除；管理者手動建立的快照不會被動到。本版移植的測試也找到並修正了從移植來源繼承的缺陷，最嚴重的是一個背景清理程式，損毀的紀錄可能讓它對真正的 TPM 磁碟下手。從未在 HPE MSA 上跑過。</span>
+        </div>
     </div>
 
     <div class="changelog-entry">
         <div class="changelog-version">v0.3.0~beta1</div>
         <div class="changelog-date">2026-12-09</div>
-        <p class="lang-en">The MSA client, ported from jt-pve-storage-dellemc's PowerVault ME client and checked against HPE's CLI Reference Guide. A command that changes something on the array is sent exactly once: every MSA command is an HTTP GET, and a retried <code>expand volume</code> would have grown a volume twice. Every generated name fits the 2070's 24-byte snapshot limit. A fake MSA over HTTPS refuses what the real one refuses, and the real client is tested against it. Still no storage type is registered.</p>
-        <p class="lang-zh">MSA 用戶端，移植自 jt-pve-storage-dellemc 的 PowerVault ME 用戶端，並對照 HPE 的 CLI Reference Guide。會改變儲存伺服器狀態的指令只送一次：MSA 的每個指令都是 HTTP GET，重送一次 <code>expand volume</code> 會讓磁碟區被擴充兩次。產生的每個名稱都符合 2070 的 24 bytes 快照名稱上限。一個走 HTTPS 的假 MSA 會拒絕真機會拒絕的請求，真正的用戶端拿它來測試。仍然不會註冊任何 storage type。</p>
+        <div class="changelog-summary">
+            <span class="lang-en">The MSA client, ported from jt-pve-storage-dellemc's PowerVault ME client and checked against HPE's CLI Reference Guide. A command that changes something on the array is sent exactly once: every MSA command is an HTTP GET, and a retried <code>expand volume</code> would have grown a volume twice. Every generated name fits the 2070's 24-byte snapshot limit. A fake MSA over HTTPS refuses what the real one refuses, and the real client is tested against it. Still no storage type is registered.</span>
+            <span class="lang-zh">MSA 用戶端，移植自 jt-pve-storage-dellemc 的 PowerVault ME 用戶端，並對照 HPE 的 CLI Reference Guide。會改變儲存伺服器狀態的指令只送一次：MSA 的每個指令都是 HTTP GET，重送一次 <code>expand volume</code> 會讓磁碟區被擴充兩次。產生的每個名稱都符合 2070 的 24 bytes 快照名稱上限。一個走 HTTPS 的假 MSA 會拒絕真機會拒絕的請求，真正的用戶端拿它來測試。仍然不會註冊任何 storage type。</span>
+        </div>
     </div>
 
     <div class="changelog-entry">
         <div class="changelog-version">v0.2.0~beta1</div>
         <div class="changelog-date">2026-12-08</div>
-        <p class="lang-en">The host-side layer, ported from jt-pve-storage-dellemc: iSCSI and Fibre Channel login, dm-multipath, per-node WWID tracking, outage and capacity reporting. Options are named <code>hpe-*</code> and nothing collides with jt-pve-storage-dellemc on the same node. Still no storage type is registered.</p>
-        <p class="lang-zh">主機端底層，移植自 jt-pve-storage-dellemc：iSCSI 與 Fibre Channel 登入、dm-multipath、各節點的 WWID 追蹤、中斷與容量回報。選項名稱是 <code>hpe-*</code>，在同一個節點上不會和 jt-pve-storage-dellemc 衝突。仍然不會註冊任何 storage type。</p>
+        <div class="changelog-summary">
+            <span class="lang-en">The host-side layer, ported from jt-pve-storage-dellemc: iSCSI and Fibre Channel login, dm-multipath, per-node WWID tracking, outage and capacity reporting. Options are named <code>hpe-*</code> and nothing collides with jt-pve-storage-dellemc on the same node. Still no storage type is registered.</span>
+            <span class="lang-zh">主機端底層，移植自 jt-pve-storage-dellemc：iSCSI 與 Fibre Channel 登入、dm-multipath、各節點的 WWID 追蹤、中斷與容量回報。選項名稱是 <code>hpe-*</code>，在同一個節點上不會和 jt-pve-storage-dellemc 衝突。仍然不會註冊任何 storage type。</span>
+        </div>
     </div>
 
     <div class="changelog-entry">
         <div class="changelog-version">v0.1.0~beta1</div>
         <div class="changelog-date">2026-12-08</div>
-        <p class="lang-en">Project skeleton. <code>make uninstall</code> and the package's maintainer scripts may only touch this package's own files, so removing it cannot remove jt-pve-storage-dellemc.</p>
-        <p class="lang-zh">專案骨架。<code>make uninstall</code> 和套件的維護腳本只能動到本套件自己的檔案，所以移除本套件不會連帶移除 jt-pve-storage-dellemc。</p>
+        <div class="changelog-summary">
+            <span class="lang-en">Project skeleton. <code>make uninstall</code> and the package's maintainer scripts may only touch this package's own files, so removing it cannot remove jt-pve-storage-dellemc.</span>
+            <span class="lang-zh">專案骨架。<code>make uninstall</code> 和套件的維護腳本只能動到本套件自己的檔案，所以移除本套件不會連帶移除 jt-pve-storage-dellemc。</span>
+        </div>
     </div>
 
     <p>
-        <span class="lang-en">The full changelog is <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/CHANGELOG.md">CHANGELOG.md</a>.</span>
-        <span class="lang-zh">完整的變更紀錄請見 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/CHANGELOG_zh-TW.md">CHANGELOG_zh-TW.md</a>。</span>
+        <span class="lang-en">Full changelog: <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/CHANGELOG.md">CHANGELOG.md</a>.</span>
+        <span class="lang-zh">完整變更紀錄：<a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/CHANGELOG_zh-TW.md">CHANGELOG_zh-TW.md</a>。</span>
     </p>
 </section>
 
-</main>
+<!-- ---- Related projects ---- -->
+<section class="doc-section" id="related">
+    <h2 class="section-title">
+        <span class="lang-en">Related projects</span>
+        <span class="lang-zh">相關專案</span>
+    </h2>
+    <p class="section-subtitle">
+        <span class="lang-en">Proxmox VE storage plugins for other storage servers, sharing the host-side layer and the operational rules this one inherits. jt-pve-storage-dellemc is the one this plugin was ported from, and fixes to the shared layer move between the two.</span>
+        <span class="lang-zh">其他儲存伺服器的 Proxmox VE 儲存外掛，與本專案共用主機端那一層，以及本專案承接的維運規則。本外掛就是從 jt-pve-storage-dellemc 移植而來，共用底層的修正會在兩者之間移動。</span>
+    </p>
 
-<footer>
-    <span class="lang-en">HPE and MSA are trademarks of Hewlett Packard Enterprise. This project is not affiliated with or endorsed by Hewlett Packard Enterprise. Provided as is, without warranty; MIT License.</span>
-    <span class="lang-zh">HPE 與 MSA 是 Hewlett Packard Enterprise 的商標。本專案與 Hewlett Packard Enterprise 沒有任何隸屬或背書關係。本軟體依「現狀」提供，不附任何保證；MIT 授權。</span>
+    <div class="card-grid">
+        <a class="card" href="https://github.com/jasoncheng7115/jt-pve-storage-dellemc" target="_blank" rel="noopener">
+            <div class="card__icon">DE</div>
+            <div class="card__title">jt-pve-storage-dellemc</div>
+            <div class="card__desc">Dell EMC PowerStore, PowerVault ME, PowerFlex, Unity XT</div>
+        </a>
+        <a class="card" href="https://github.com/jasoncheng7115/jt-pve-storage-netapp" target="_blank" rel="noopener">
+            <div class="card__icon">NA</div>
+            <div class="card__title">jt-pve-storage-netapp</div>
+            <div class="card__desc">NetApp ONTAP</div>
+        </a>
+        <a class="card" href="https://github.com/jasoncheng7115/jt-pve-storage-purestorage" target="_blank" rel="noopener">
+            <div class="card__icon">PS</div>
+            <div class="card__title">jt-pve-storage-purestorage</div>
+            <div class="card__desc">Pure Storage FlashArray</div>
+        </a>
+        <a class="card" href="https://github.com/jasoncheng7115/jt-pve-storage-synology" target="_blank" rel="noopener">
+            <div class="card__icon">SY</div>
+            <div class="card__title">jt-pve-storage-synology</div>
+            <div class="card__desc">Synology</div>
+        </a>
+        <a class="card" href="https://github.com/jasoncheng7115/jt-pve-storage-qnap" target="_blank" rel="noopener">
+            <div class="card__icon">QN</div>
+            <div class="card__title">jt-pve-storage-qnap</div>
+            <div class="card__desc">QNAP</div>
+        </a>
+    </div>
+</section>
+
+<!-- ---- Acknowledgments ---- -->
+<section class="doc-section" id="acknowledgments">
+    <h2 class="section-title">
+        <span class="lang-en">Acknowledgments</span>
+        <span class="lang-zh">致謝</span>
+    </h2>
+    <p>
+        <span class="lang-en">The host-side layer &mdash; device discovery, multipath handling, the anti-hang rules and the orphan reaper &mdash; and the ME client are carried over from jt-pve-storage-dellemc, and through it from the related projects, where those lessons were paid for on real arrays and in production.</span>
+        <span class="lang-zh">主機端底層 &mdash; 裝置探索、multipath 處理、防止卡死的規則與孤兒裝置清理 &mdash; 以及 ME 用戶端，都承接自 jt-pve-storage-dellemc，並經由它承接自其他相關專案，那些教訓是在真正的儲存伺服器與正式環境中付出代價換來的。</span>
+    </p>
+    <p>
+        <span class="lang-en">In the absence of hardware, this plugin was written against HPE's published documentation: the MSA 2070/2072 CLI Reference Guide (ED4), the MSA 1060/2060/2062 CLI Reference Guide (ED5) and the MSA 2070/2072 Storage Management Guide (ED1).</span>
+        <span class="lang-zh">在沒有實機的情況下，本外掛是依據 HPE 公開的文件撰寫的：MSA 2070/2072 CLI Reference Guide（ED4）、MSA 1060/2060/2062 CLI Reference Guide（ED5），以及 MSA 2070/2072 Storage Management Guide（ED1）。</span>
+    </p>
+</section>
+
+</div><!-- /content-wrap -->
+
+<footer class="footer">
+    <div class="footer__content">
+        <div class="footer__text">
+            <span class="lang-en">MIT License &middot; An independent community project. HPE and MSA are trademarks of Hewlett Packard Enterprise; not affiliated with or endorsed by Hewlett Packard Enterprise</span>
+            <span class="lang-zh">MIT 授權 &middot; 獨立社群專案。HPE 與 MSA 是 Hewlett Packard Enterprise 的商標；與 Hewlett Packard Enterprise 沒有任何隸屬或背書關係</span>
+        </div>
+        <div class="footer__text">Jason Cheng (Jason Tools) &lt;jason@jason.tools&gt;</div>
+    </div>
 </footer>
+
+</main>
 
 <script>
 (function() {
+    // Sidebar search
+    window.filterSidebar = function(query) {
+        var q = query.toLowerCase().trim();
+        document.querySelectorAll('.sidebar__link').forEach(function(link) {
+            var text = link.textContent.toLowerCase();
+            link.style.display = (!q || text.indexOf(q) !== -1) ? '' : 'none';
+        });
+        document.querySelectorAll('.sidebar__section').forEach(function(section) {
+            var visible = section.querySelectorAll('.sidebar__link:not([style*="none"])');
+            section.style.display = visible.length ? '' : 'none';
+        });
+    };
+
+    // Language toggle
     window.toggleLang = function() {
         var current = document.documentElement.getAttribute('data-lang');
         var next = current === 'en' ? 'zh' : 'en';
@@ -341,10 +1762,16 @@ make deb      # builds ../jt-pve-storage-hpe_&lt;version&gt;_all.deb</pre>
 
     // Language: URL parameter > this visit's choice > English.
     //
-    // sessionStorage, not localStorage: a choice made months ago should not
-    // decide what a new visitor sees. Within one visit the choice follows you
-    // from page to page, and ?lang= keeps working for sharing a language.
+    // Deliberately sessionStorage and not localStorage. A choice made months
+    // ago should not decide what a new visitor sees: this page is written in
+    // English first, and someone arriving from a link expects to land there.
+    // Within one visit the choice still follows you from page to page, and
+    // ?lang= keeps working for sharing a specific language.
     var LANG_KEY = 'jt-hpe-lang';
+
+    // Clear any permanent preference an earlier page may have stored, so it
+    // cannot override the rule above with no way to discover why.
+    try { localStorage.removeItem(LANG_KEY); } catch(e) {}
 
     function applyLang(lang) {
         document.documentElement.setAttribute('data-lang', lang);
@@ -355,12 +1782,57 @@ make deb      # builds ../jt-pve-storage-hpe_&lt;version&gt;_all.deb</pre>
     var urlLang = new URLSearchParams(window.location.search).get('lang');
     if (urlLang === 'en' || urlLang === 'zh') {
         applyLang(urlLang);
-        try { sessionStorage.setItem(LANG_KEY, urlLang); } catch (e) {}
+        try { sessionStorage.setItem(LANG_KEY, urlLang); } catch(e) {}
     } else {
         var saved = null;
-        try { saved = sessionStorage.getItem(LANG_KEY); } catch (e) {}
+        try { saved = sessionStorage.getItem(LANG_KEY); } catch(e) {}
         applyLang(saved === 'zh' ? 'zh' : 'en');
     }
+
+    // Sidebar toggle (mobile)
+    window.toggleSidebar = function() {
+        var sidebar = document.getElementById('sidebar');
+        var overlay = document.querySelector('.sidebar-overlay');
+        sidebar.classList.toggle('open');
+        overlay.classList.toggle('show');
+    };
+
+    // Close sidebar when clicking a link (mobile)
+    document.querySelectorAll('.sidebar__link').forEach(function(link) {
+        link.addEventListener('click', function() {
+            if (window.innerWidth <= 1024) {
+                document.getElementById('sidebar').classList.remove('open');
+                document.querySelector('.sidebar-overlay').classList.remove('show');
+            }
+        });
+    });
+
+    // Active sidebar link tracking on scroll
+    var sections = document.querySelectorAll('.doc-section, .hero');
+    var navLinks = document.querySelectorAll('.sidebar__link');
+
+    function updateActiveLink() {
+        var scrollPos = window.scrollY + 100;
+        var current = '';
+        sections.forEach(function(section) {
+            if (section.offsetTop <= scrollPos) {
+                current = section.id;
+            }
+        });
+        navLinks.forEach(function(link) {
+            link.classList.remove('active');
+            if (link.getAttribute('href') === '#' + current) {
+                link.classList.add('active');
+            }
+        });
+    }
+
+    var scrollTimer;
+    window.addEventListener('scroll', function() {
+        if (scrollTimer) cancelAnimationFrame(scrollTimer);
+        scrollTimer = requestAnimationFrame(updateActiveLink);
+    });
+    updateActiveLink();
 })();
 </script>
 

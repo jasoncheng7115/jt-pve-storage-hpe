@@ -53,7 +53,7 @@ make unit-nopve      # 在沒有 Proxmox VE 的機器上，照 CI 的方式跑
 make release-check   # 以上全部，再加上版本一致性檢查
 ```
 
-在 Proxmox VE 節點上，`make unit` 大約執行 4,300 個測試（0.6.0 是 4,305 個；執行結果會印出確切數字，`make release-check` 會拿文件網站上的數字和它比對）。沒有一個需要儲存伺服器或裝置。會載入 `PVE::Storage::Plugin` 的測試，在沒有 Proxmox VE 的機器上會自行跳過；`make unit-nopve` 就是照這種方式跑，和 CI 相同。
+在 Proxmox VE 節點上，`make unit` 大約執行 4,300 個測試（0.6.0 是 4,320 個；執行結果會印出確切數字，`make release-check` 會拿文件網站上的數字和它比對）。沒有一個需要儲存伺服器或裝置。會載入 `PVE::Storage::Plugin` 的測試，在沒有 Proxmox VE 的機器上會自行跳過；`make unit-nopve` 就是照這種方式跑，和 CI 相同。
 
 | 檔案 | 保護的是什麼 |
 |---|---|
