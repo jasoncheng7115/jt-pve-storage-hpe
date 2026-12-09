@@ -29,7 +29,7 @@
 </header>
 
 <div class="hero">
-    <div class="hero__badge">v0.3.0~beta1 <span class="hero__badge-sep"></span> MIT License</div>
+    <div class="hero__badge">v0.4.0~beta1 <span class="hero__badge-sep"></span> MIT License</div>
     <h1>
         <span class="lang-en">HPE MSA storage plugin for Proxmox VE</span>
         <span class="lang-zh">HPE MSA 儲存伺服器的 Proxmox VE 儲存外掛</span>
@@ -44,8 +44,8 @@
 
 <section>
     <div class="callout">
-        <p class="lang-en"><strong>In development, not usable yet.</strong> The package registers no storage type, and installing it changes nothing on the node. Nothing here has run on an HPE MSA, and there is no simulator to run it on: everything that talks to the array is written from HPE's published CLI Reference Guide and is marked <code>NOT VERIFIED</code> until a real MSA has run it.</p>
-        <p class="lang-zh"><strong>開發中，目前還不能使用。</strong>套件不會註冊任何 storage type，安裝後也不會改變節點上的任何東西。這裡沒有任何東西在 HPE MSA 上跑過，也沒有模擬器可以跑：所有面向儲存伺服器的部分都依照 HPE 公開的 CLI Reference Guide 撰寫，在實機上跑過之前一律標為 <code>NOT VERIFIED</code>。</p>
+        <p class="lang-en"><strong>Beta, never run on an HPE MSA.</strong> From 0.4.0 the package registers the <code>hpemsa</code> storage type; use it only on a test cluster with a test array. Nothing here has run on an HPE MSA, and there is no simulator to run it on: everything that talks to the array is written from HPE's published CLI Reference Guide and is marked <code>NOT VERIFIED</code> until a real MSA has run it.</p>
+        <p class="lang-zh"><strong>測試版，從未在 HPE MSA 上跑過。</strong>從 0.4.0 起，套件會註冊 <code>hpemsa</code> storage type；只在測試用叢集與測試用儲存伺服器上使用。這裡沒有任何東西在 HPE MSA 上跑過，也沒有模擬器可以跑：所有面向儲存伺服器的部分都依照 HPE 公開的 CLI Reference Guide 撰寫，在實機上跑過之前一律標為 <code>NOT VERIFIED</code>。</p>
     </div>
 </section>
 
@@ -101,12 +101,12 @@
         <tr>
             <td>3 · 0.4.0</td>
             <td><span class="lang-en">The <code>hpemsa</code> storage plugin</span><span class="lang-zh"><code>hpemsa</code> 儲存外掛</span></td>
-            <td><span class="lang-en">In progress</span><span class="lang-zh">進行中</span></td>
+            <td><span class="lang-en">Done, against the fake MSA</span><span class="lang-zh">已完成（對假 MSA）</span></td>
         </tr>
         <tr>
             <td>4 · 0.5.0</td>
             <td><span class="lang-en">MSA-specific limits</span><span class="lang-zh">MSA 特有的限制</span></td>
-            <td><span class="lang-en">Not started</span><span class="lang-zh">尚未開始</span></td>
+            <td><span class="lang-en">In progress</span><span class="lang-zh">進行中</span></td>
         </tr>
         <tr>
             <td>5 · 0.6.0</td>
@@ -120,8 +120,8 @@
         </tr>
     </table>
     <p>
-        <span class="lang-en">1,362 unit tests run without an array or a device. What they cannot tell you is whether the field names are right or whether a device ever appears; only an MSA can, and none has yet.</span>
-        <span class="lang-zh">1,362 個單元測試在沒有儲存伺服器、也沒有裝置的情況下執行。它們無法告訴你欄位名稱對不對、裝置會不會出現；只有 MSA 能回答，而目前還沒有任何一台跑過。</span>
+        <span class="lang-en">4,099 unit tests run without an array or a device. What they cannot tell you is whether the field names are right or whether a device ever appears; only an MSA can, and none has yet.</span>
+        <span class="lang-zh">4,099 個單元測試在沒有儲存伺服器、也沒有裝置的情況下執行。它們無法告訴你欄位名稱對不對、裝置會不會出現；只有 MSA 能回答，而目前還沒有任何一台跑過。</span>
     </p>
 </section>
 
@@ -137,6 +137,13 @@ make deb      # builds ../jt-pve-storage-hpe_&lt;version&gt;_all.deb</pre>
 
 <section>
     <h2><span class="lang-en">Changelog</span><span class="lang-zh">變更紀錄</span></h2>
+
+    <div class="changelog-entry">
+        <div class="changelog-version">v0.4.0~beta1</div>
+        <div class="changelog-date">2026-12-09</div>
+        <p class="lang-en">The <code>hpemsa</code> storage plugin: installing this version registers a storage type. A VM's whole life — disk, snapshot, resize, rollback, template, linked clone, vzdump's snapshot read, mapping, delete — is tested through the real plugin and client against the fake MSA. A snapshot's array name does not carry its volume's (24 bytes), so the volume it belongs to is read from the array's <code>show snapshots</code> and proved before the snapshot is listed or deleted; a snapshot an operator made by hand is left alone. The tests ported in this release also found and fixed defects inherited from the code it was ported from, the worst a background cleanup that a corrupt record could turn against a real TPM disk. Never run on an HPE MSA.</p>
+        <p class="lang-zh"><code>hpemsa</code> 儲存外掛：安裝這一版會註冊一個 storage type。一台 VM 的一生（磁碟、快照、擴充、倒回、範本、連結複製、vzdump 讀取快照、對應、刪除）都用真正的外掛與用戶端對假 MSA 測過。快照在儲存伺服器上的名稱不含磁碟區名稱（24 bytes），所以它屬於哪個磁碟區，從儲存伺服器的 <code>show snapshots</code> 讀取並證明之後，才會列出或刪除；管理者手動建立的快照不會被動到。本版移植的測試也找到並修正了從移植來源繼承的缺陷，最嚴重的是一個背景清理程式，損毀的紀錄可能讓它對真正的 TPM 磁碟下手。從未在 HPE MSA 上跑過。</p>
+    </div>
 
     <div class="changelog-entry">
         <div class="changelog-version">v0.3.0~beta1</div>

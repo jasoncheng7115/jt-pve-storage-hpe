@@ -7,6 +7,75 @@ Versioning: the patch number increments per release and runs to .99 before
 the minor number moves — 0.1.0, 0.1.1, … 0.1.99, then 0.2.0. Every 0.x
 release is a prerelease; 1.0.0 is the on-hardware test pass.
 
+## [0.4.0~beta1] - 2026-12-09
+
+### Added
+- The `hpemsa` storage plugin, ported from jt-pve-storage-dellemc's PowerVault
+  ME plugin. **Installing this version registers a storage type.** Nothing in
+  it has run against an HPE MSA.
+- Options `msa-pool` (required, fixed once the storage exists),
+  `msa-volume-group`, `msa-tier-affinity`, `msa-snapshot-retention` (default
+  `never-delete`) and `msa-lun-id-base`.
+- `t/19-msa-lifecycle.t`: a VM's whole life (disk, snapshot, resize, rollback,
+  template, linked clone, snapshot read by vzdump, mapping, delete) driven
+  through the real plugin, client and HTTPS transport against the fake MSA.
+  It was shown to fail when four defects were put back.
+- `t/15-pve-contract.t` registers this plugin beside every third-party
+  storage plugin installed on the node, jt-pve-storage-dellemc's included,
+  and builds PVE's storage schema with all of them in it: a duplicate option
+  name there stops every storage on the node.
+- `t/10-msa-plugin.t`, `t/13-hostile.t` and `t/14-parsing.t`, ported from
+  dellemc for this family.
+
+### How this plugin differs from the PowerVault ME one
+- A PVE snapshot's array name does not carry its volume's name: the MSA 2070
+  allows 24 bytes for a snapshot name. Which volume a snapshot belongs to is
+  read from the array's `show snapshots` listing, and the name is recomputed
+  from that answer before the snapshot is listed, purged with its volume or
+  deleted. A snapshot an operator made by hand on a PVE disk is never listed
+  to PVE and never deleted by this plugin.
+- `volume-parent` is the parent's NAME in a `show snapshots` row and its
+  SERIAL NUMBER in a `show volumes` row (HPE CLI Reference, two basetypes, one
+  field name). Only the first is ever read; the fake MSA reports both the way
+  HPE documents them, so reading the wrong one fails the tests.
+- The multipath drop-in matches vendor `HP`/`HPE` and products MSA 1060, 2060,
+  2062, 2070 and 2072 only; multipath-tools' built-in entry does not match a
+  2062 or a 2072. NOT VERIFIED: the strings a real MSA sends.
+
+### Fixed (found by the tests ported in this release; the same code is in jt-pve-storage-dellemc, which was told)
+- **A corrupt temporary-clone record could release a real disk, unattended.**
+  The background reaper accepted any name with this storage's prefix that
+  contained the clone infix, `-t` on this family — which every TPM disk does,
+  and every disk of a storage whose id starts with `t`. A temporary clone is
+  now recognised only by its whole shape: a volume name, the infix, a token.
+- Two storages on one array with one username shared one API client, and
+  with it one storage's password, on every data-path call.
+- A volume mapped to this node read as already mapped to every other node,
+  so the others never got their mapping, and a live migration would have
+  arrived at a node that cannot see the disk.
+- A refused exact lookup, followed by a fallback listing that was not a
+  volumes listing, read as "the volume is gone", and a delete was reported
+  for a volume still on the array.
+- Adding this node's initiator to its host counted as done when the array's
+  refusal contained "already", which a refusal for an initiator that belongs
+  to ANOTHER host may say too. The host is now read back.
+- A mapping to a bare initiator was unmapped as `<initiator>.*`, a host that
+  does not exist, and refused.
+- A lost race between two allocations failed instead of moving on to the
+  next disk id: the MSA says "already in use", and the name is now checked
+  on the array after a refused create.
+- `pve-msa1-0100-d0` and `pve-msa1-100-d00` passed the ownership gate as
+  `vm-100-disk-0`.
+- IPv6 iSCSI portals were cut apart at the first colon; text such as `N/A`
+  was accepted as a portal address; an empty `target-id` hid a valid `iqn`;
+  a WWID could be built from text containing hex letters; `1.2.3GB` parsed
+  as a size.
+
+### Changed
+- Common: BlockBase reads a snapshot row through one overridable method,
+  `_decode_snapshot_row`, at the three places it used to decode the name
+  directly. The default is unchanged.
+
 ## [0.3.0~beta1] - 2026-12-09
 
 ### Added

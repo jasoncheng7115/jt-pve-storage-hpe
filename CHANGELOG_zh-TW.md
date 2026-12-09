@@ -5,6 +5,53 @@ English version: [CHANGELOG.md](CHANGELOG.md)
 
 版本規則：小版號逐次遞增，到 .99 才進位到次版號：0.1.0、0.1.1、……、0.1.99，然後 0.2.0。所有 0.x 版本都屬於預先發行版；1.0.0 的門檻是實機測試通過。
 
+## [0.4.0~beta1] - 2026-12-09
+
+### 新增
+- `hpemsa` 儲存外掛，移植自 jt-pve-storage-dellemc 的 PowerVault ME 外掛。**安裝這一版會註冊一個
+  storage type。** 這些程式都還沒有在 HPE MSA 上跑過。
+- 選項 `msa-pool`（必填，storage 建立後不能修改）、`msa-volume-group`、`msa-tier-affinity`、
+  `msa-snapshot-retention`（預設 `never-delete`）與 `msa-lun-id-base`。
+- `t/19-msa-lifecycle.t`：用真正的外掛、用戶端與 HTTPS 傳輸層，對假 MSA 跑完一台 VM 的一生
+  （磁碟、快照、擴充、倒回、範本、連結複製、vzdump 讀取快照、對應、刪除）。把四個錯誤放回去時，
+  測試確實失敗。
+- `t/15-pve-contract.t` 把這個外掛和節點上安裝的所有第三方儲存外掛（包括 jt-pve-storage-dellemc
+  的）註冊在一起，再建立 PVE 的 storage schema：選項名稱重複時，節點上所有的 storage 都會停擺。
+- `t/10-msa-plugin.t`、`t/13-hostile.t`、`t/14-parsing.t`，從 dellemc 移植到這個系列。
+
+### 與 PowerVault ME 外掛的差異
+- PVE 快照在儲存伺服器上的名稱不含磁碟區名稱：MSA 2070 的快照名稱上限是 24 bytes。快照屬於哪個
+  磁碟區，從儲存伺服器 `show snapshots` 的結果讀取，並用這個答案重新計算名稱核對之後，才會列出、
+  隨磁碟區一起清除或刪除。管理者手動在 PVE 磁碟上建立的快照，不會列給 PVE，本外掛也不會刪除它。
+- `volume-parent` 在 `show snapshots` 的資料列裡是父磁碟區的名稱，在 `show volumes` 的資料列裡
+  卻是序號（HPE CLI Reference，兩個 basetype，同一個欄位名稱）。只會讀取前者；假 MSA 照 HPE
+  文件的寫法回報兩者，讀錯一個測試就會失敗。
+- multipath drop-in 只比對廠商 `HP`／`HPE` 與 MSA 1060、2060、2062、2070、2072 這幾個型號；
+  multipath-tools 內建的規則比對不到 2062 與 2072。NOT VERIFIED：真正的 MSA 送出的字串。
+
+### 修正（本版移植的測試找到的；jt-pve-storage-dellemc 有同樣的程式，已告知）
+- **損毀的暫時複製紀錄可能在無人看管時釋放真正的磁碟。** 背景清理程式只要名稱以本 storage 的前置
+  字串開頭、又含有複製中綴（這個系列是 `-t`）就接受，而每個 TPM 磁碟都符合，id 以 `t` 開頭的
+  storage 上的每個磁碟也都符合。現在只依完整的結構認定暫時複製：磁碟區名稱、中綴、token。
+- 同一台儲存伺服器上、使用同一個帳號的兩個 storage，在每個資料路徑呼叫上共用同一個 API 用戶端，
+  也就共用了其中一個 storage 的密碼。
+- 已對應到本節點的磁碟區，會被當成也已對應到其他每一個節點，其他節點因此一直拿不到對應，即時遷移
+  就會抵達一個看不到磁碟的節點。
+- 精確查詢被拒絕後，若備援列表回傳的不是磁碟區列表，就會被當成「磁碟區已不存在」，對一個還在
+  儲存伺服器上的磁碟區回報刪除成功。
+- 把本節點的 initiator 加入主機時，只要儲存伺服器的拒絕訊息含有「already」就當成完成；而
+  initiator 屬於「另一台」主機時，拒絕訊息也可能這樣寫。現在會把主機讀回來確認。
+- 直接對應到 initiator 的對應，解除時被送成 `<initiator>.*`，那是一台不存在的主機，因而被拒絕。
+- 兩個配置作業競爭同一個名稱時，輸的一方會直接失敗，而不是改用下一個磁碟編號：MSA 的訊息是
+  「already in use」。現在建立被拒絕後，會向儲存伺服器確認這個名稱是否已存在。
+- `pve-msa1-0100-d0` 與 `pve-msa1-100-d00` 會被擁有權閘門當成 `vm-100-disk-0` 放行。
+- IPv6 的 iSCSI 位址在第一個冒號處被切斷；`N/A` 之類的文字被當成位址；空的 `target-id` 會蓋掉
+  旁邊有效的 `iqn`；含有十六進位字母的文字可能被組成 WWID；`1.2.3GB` 被當成容量解析。
+
+### 變更
+- Common：BlockBase 原本有三個地方直接解碼快照名稱，現在都改為透過一個可覆寫的方法
+  `_decode_snapshot_row` 讀取快照資料列。預設行為不變。
+
 ## [0.3.0~beta1] - 2026-12-09
 
 ### 新增

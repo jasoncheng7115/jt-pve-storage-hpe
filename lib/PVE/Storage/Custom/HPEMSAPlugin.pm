@@ -1,0 +1,804 @@
+# HPE MSA storage plugin for Proxmox VE
+# Copyright (c) 2026 Jason Cheng (Jason Tools)
+# Ported from jt-pve-storage-dellemc's DellPowerVaultPlugin (commit c39f785).
+# Licensed under the MIT License
+
+package PVE::Storage::Custom::HPEMSAPlugin;
+
+use strict;
+use warnings;
+
+use base qw(PVE::Storage::Custom::HPE::Common::BlockBase);
+
+use PVE::Storage::Custom::HPE::MSA::API;
+use PVE::Storage::Custom::HPE::MSA::Naming;
+use PVE::Storage::Custom::HPE::Common::FC qw(get_fc_wwpns_raw);
+use PVE::Storage::Custom::HPE::Common::ISCSI qw(get_initiator_name);
+
+our $VERSION = '0.4.0~beta1';
+
+# HPE MSA 2070/2072 (Gen7), and 2060/2062/1060 (Gen6) expected to work. The
+# host-side work is BlockBase's; this module translates between PVE's names
+# and the array's CLI-over-HTTPS interface.
+#
+# Three things shape the code below, all shared with the PowerVault ME this
+# was ported from:
+#
+#   1. Objects are addressed by name, not by id, so there is no lookup step.
+#   2. A snapshot is a first-class volume that can be mapped and written to.
+#      A PVE linked clone is therefore a snapshot given a volume-shaped name,
+#      with no copy involved.
+#   3. Names are short. On the MSA 2070 a snapshot name is 24 bytes, which is
+#      why a PVE snapshot's name does not carry its volume's, and why this
+#      module asks the array which volume a snapshot belongs to
+#      (_decode_snapshot_row).
+#
+# Nothing here has run against an MSA. See docs/TESTING.md.
+
+push @PVE::Storage::Plugin::SHARED_STORAGE, 'hpemsa';
+
+sub type { 'hpemsa' }
+
+sub naming { 'PVE::Storage::Custom::HPE::MSA::Naming' }
+
+# The drop-in's device section, as multipath regular expressions.
+#
+# multipath-tools 0.11 ships, for the MSA 1040 to 2070 families:
+#     vendor "(HP|HPE)"  product "MSA [12]0[4567]0 (SAN|SAS|FC|iSCSI)"
+#     group_by_prio, prio alua, failback immediate, no_path_retry 18
+# which does not match a 2072 or a 2062. This section names exactly the
+# models this plugin covers, so it can never match another vendor's devices
+# or an older MSA. NOT VERIFIED: the strings a real 2070 sends. Confirm with
+#     sg_inq /dev/sdX
+# before relying on it.
+sub multipath_vendor  { '(HP|HPE)' }
+sub multipath_product { 'MSA (1060|2060|2062|2070|2072)' }
+
+# The built-in entry's values where it has one (no_path_retry 18, ALUA,
+# group_by_prio, failback immediate), and the timings the dellemc project ran
+# a PowerVault ME4024 — the same controller lineage — with.
+sub multipath_defaults {
+    return {
+        path_selector        => 'queue-length 0',
+        path_grouping_policy => 'group_by_prio',
+        prio                 => 'alua',
+        hardware_handler     => '1 alua',
+        failback             => 'immediate',
+        # Never 'queue': with every path down, queued I/O that can never
+        # complete puts processes into uninterruptible sleep.
+        no_path_retry        => 18,
+        fast_io_fail_tmo     => 5,
+        dev_loss_tmo         => 60,
+        detect_prio          => 'yes',
+        rr_min_io_rq         => 1,
+    };
+}
+
+sub multipath_config_version { 1 }
+
+# Not offered on this family. Without the Advanced Data Services licence an
+# MSA holds 64 snapshots in total, and every snapshot of a VM would spend a
+# second object on a copy of its configuration.
+sub supports_config_backup { return 0 }
+
+# The pool is required ('create volume' requires it), so capacity is always
+# the pool's.
+sub capacity_scope { return 'pool' }
+
+# Left at the inherited NO for thin provisioning on purpose: whether an MSA
+# volume is thin depends on its pool, and asking the array would put a call on
+# a path that runs per volume (rule 18).
+sub identity_suffix {
+    my ($class, $scfg) = @_;
+    return $scfg->{'msa-pool'} // '';
+}
+
+# ---------------------------------------------------------------------------
+# Schema
+# ---------------------------------------------------------------------------
+
+sub display_name { "HPE MSA" }
+sub advanced_family_properties {
+    return ('msa-lun-id-base', 'msa-tier-affinity', 'msa-snapshot-retention')
+}
+
+sub family_properties {
+    return {
+        'msa-pool' => {
+            title => "Pool",
+            description => "Pool that new volumes are created in: A or B on a"
+                . " virtual-storage MSA. Required: the MSA's 'create volume'"
+                . " needs one.",
+            type => 'string',
+            pattern => '[A-Za-z0-9_.-]+',
+            maxLength => 32,
+        },
+        'msa-volume-group' => {
+            title => "Volume Group",
+            description => "Place every volume of this storage in the named"
+                . " volume group. The group must already exist on the array.",
+            type => 'string',
+            optional => 1,
+        },
+        'msa-tier-affinity' => {
+            title => "Tier Affinity",
+            description => "Tier affinity for new volumes on an array with"
+                . " tiered storage.",
+            type => 'string',
+            enum => ['no-affinity', 'archive', 'performance'],
+            default => 'no-affinity',
+            optional => 1,
+        },
+        'msa-snapshot-retention' => {
+            title => "Snapshot Retention",
+            description => "Retention priority given to the snapshots of new"
+                . " volumes. When the pool's snapshot space is full and its"
+                . " limit policy is 'delete', the array deletes snapshots by"
+                . " this priority, and PVE goes on listing a snapshot that is"
+                . " gone. 'never-delete' prevents that.",
+            type => 'string',
+            enum => ['never-delete', 'high', 'medium', 'low'],
+            default => 'never-delete',
+            optional => 1,
+        },
+        'msa-lun-id-base' => {
+            title => "Lowest LUN ID",
+            description => "Lowest LUN id this plugin assigns when mapping a"
+                . " volume. The array requires a LUN whenever a host is"
+                . " named, so the plugin picks the lowest free one rather than"
+                . " letting the numbering drift upward over time.",
+            type => 'integer',
+            minimum => 1,
+            maximum => 200,
+            default => 1,
+            optional => 1,
+        },
+    };
+}
+
+sub family_options {
+    return {
+        # Not optional, and fixed: the pool is part of what this storage IS.
+        # Moving it would orphan every volume already created in the old one.
+        'msa-pool'               => { fixed => 1 },
+        'msa-volume-group'       => { optional => 1 },
+        'msa-tier-affinity'      => { optional => 1 },
+        'msa-snapshot-retention' => { optional => 1 },
+        'msa-lun-id-base'        => { optional => 1 },
+    };
+}
+
+# ---------------------------------------------------------------------------
+# API client
+# ---------------------------------------------------------------------------
+
+my %API_CACHE;
+
+# The process this module was compiled in; see _api.
+my $BOOT_PID = $$;
+use constant API_CACHE_TTL => 300;
+
+# How long to wait for an object the array has accepted but does not yet
+# report. A successful create is not a promise that the next query can see it.
+use constant AWAIT_OBJECT_TIMEOUT => 30;
+
+sub _api {
+    my ($class, $scfg, %opts) = @_;
+
+    my $health = $opts{status} ? 1 : 0;
+
+    # BlockBase passes no storeid to the _array_* methods; every public entry
+    # point sets $CURRENT_STOREID instead, and _password already falls back
+    # to it. Without the same fallback here the cache key's storeid was '' on
+    # every data-path call, and two storages on one array with one username
+    # shared whichever client was built first — and with it the first one's
+    # password (dellemc 0.7.86, found again by t/10-msa-plugin.t, 0.4.0).
+    $opts{storeid} //= $PVE::Storage::Custom::HPE::Common::BlockBase::CURRENT_STOREID;
+
+    # Cache only in the process that loaded this module. A PVE worker ends
+    # with POSIX::_exit, which runs no DESTROY, so a cached client in a forked
+    # child is a session the array never gets back.
+    my $forked = ($$ != $BOOT_PID) ? 1 : 0;
+    my $worker = $forked || (eval { PVE::RESTEnvironment->is_worker() } ? 1 : 0);
+
+    # The storeid and the credential are part of the key, not only of the
+    # object: a client built for storage A must never authenticate storage B
+    # with A's password (dellemc 0.7.86).
+    my $key = join("\0",
+        $opts{storeid} // '',
+        $scfg->{'hpe-portal'}   // '',
+        $scfg->{'hpe-username'} // '',
+        $scfg->{'hpe-ssl-verify'} // 0,
+        $health,
+        $health ? $class->_status_timeout($scfg) : '',
+    );
+
+    if (!$worker && (my $cached = $API_CACHE{$key})) {
+        if ((time() - $cached->{created}) < API_CACHE_TTL && $cached->{pid} == $$) {
+            return $cached->{api};
+        }
+    }
+
+    my %args = (
+        portal     => $scfg->{'hpe-portal'},
+        username   => $scfg->{'hpe-username'},
+        password   => $class->_password($scfg, $opts{storeid}),
+        ssl_verify => $scfg->{'hpe-ssl-verify'} // 0,
+        type       => $class->type(),
+        storeid    => $opts{storeid},
+    );
+
+    if ($health) {
+        $args{timeout} = $class->_status_timeout($scfg);
+        $args{retries} = 1;
+    }
+
+    my $api = PVE::Storage::Custom::HPE::MSA::API->new(%args);
+
+    $API_CACHE{$key} = { api => $api, created => time(), pid => $$ }
+        unless $worker;
+
+    return $api;
+}
+
+# A row from `show volumes` or `show snapshots` in the shape BlockBase
+# expects.
+sub _volume_row {
+    my ($class, $api, $row) = @_;
+
+    return undef unless ref($row) eq 'HASH';
+
+    my $name = $row->{'volume-name'} // $row->{name};
+    return undef unless defined $name && !ref($name) && length $name;
+
+    return {
+        name   => $name,
+        size   => $api->volume_size($row),
+        used   => $api->volume_used($row),
+        wwid   => $api->volume_wwid($row),
+        type   => $row->{'volume-type'} // $row->{type},
+        ctime  => $class->_to_epoch($row->{'creation-date-time-numeric'}),
+    };
+}
+
+# A row from `show snapshots`, with 'parent': the NAME of the volume the
+# snapshot was taken of, which _decode_snapshot_row needs. Only this basetype
+# carries the name; a `show volumes` row's 'volume-parent' is a serial number
+# (MSA::API::snapshot_parent).
+sub _snapshot_row {
+    my ($class, $api, $row) = @_;
+
+    my $out = $class->_volume_row($api, $row) or return undef;
+    $out->{parent} = $api->snapshot_parent($row);
+
+    return $out;
+}
+
+# The `show snapshots` row for one snapshot, or undef when the listing
+# succeeded without it. Read from the pool's whole listing rather than with
+# 'pattern': this answer authorises a delete, and an unverified filter must
+# not be what stands between the plugin and it (rule 26).
+sub _snapshot_record {
+    my ($class, $scfg, $api, $name, %opts) = @_;
+
+    my $rows = $api->snapshot_list(pool => $scfg->{'msa-pool'}, %opts) // [];
+    for my $row (@$rows) {
+        next unless ref($row) eq 'HASH';
+        my $have = $row->{name} // $row->{'volume-name'};
+        return $row if defined $have && !ref($have) && $have eq $name;
+    }
+
+    return undef;
+}
+
+sub _to_epoch {
+    my ($class, $value) = @_;
+
+    return 0 unless defined $value && !ref($value);
+    return $value + 0 if $value =~ /^\d+$/;
+
+    return 0;
+}
+
+# A PVE snapshot's name on this family does not carry its volume's (24
+# bytes). The array's 'volume-parent' says which volume it belongs to, and
+# MSA::Naming::snapshot_belongs_to proves the pair by recomputing the name.
+# A row without a parent, or one that does not recompute, is not ours.
+sub _decode_snapshot_row {
+    my ($class, $row) = @_;
+
+    return undef unless ref($row) eq 'HASH';
+
+    my $name   = $row->{name};
+    my $parent = $row->{parent};
+    return undef unless defined $name && defined $parent;
+
+    my $decoded = $class->naming->decode_snapshot_name($name) or return undef;
+    return undef unless $class->naming->snapshot_belongs_to($name, $parent);
+
+    return { %$decoded, volume => $parent };
+}
+
+# ---------------------------------------------------------------------------
+# Array operations
+# ---------------------------------------------------------------------------
+
+sub _array_ping {
+    my ($class, $scfg, %opts) = @_;
+
+    my $system = $class->_api($scfg, %opts)->system_get(%opts);
+    die "the array did not report a system object\n" unless $system;
+
+    return 1;
+}
+
+sub _array_get_capacity {
+    my ($class, $scfg, %opts) = @_;
+
+    return $class->_api($scfg, %opts)->get_managed_capacity(
+        pool => $scfg->{'msa-pool'}, %opts);
+}
+
+sub _array_get_volume {
+    my ($class, $scfg, $name, %opts) = @_;
+
+    my $api = $class->_api($scfg, %opts);
+    my $row = $api->volume_get_by_name($name, %opts) or return undef;
+
+    return $class->_volume_row($api, $row);
+}
+
+sub _array_list_volumes {
+    my ($class, $scfg, $storeid, $prefix, %opts) = @_;
+
+    my $api = $class->_api($scfg, %opts);
+
+    # 'pattern' matches names that CONTAIN the string on the MSA, so the
+    # prefix is enforced here as well (rule 26).
+    my $pattern = (defined $prefix && length $prefix) ? "${prefix}*" : undef;
+    my $rows = $api->volume_list($pattern, %opts) // [];
+
+    my @out;
+    for my $row (@$rows) {
+        my $volume = $class->_volume_row($api, $row) or next;
+
+        next if defined $prefix && index($volume->{name}, $prefix) != 0;
+
+        # Snapshots share the namespace. A snapshot with a volume-shaped name
+        # is a linked clone and belongs in the list; a PVE snapshot or a
+        # template marker does not.
+        next if $class->naming->decode_snapshot_name($volume->{name});
+
+        push @out, $volume;
+    }
+
+    return \@out;
+}
+
+sub _array_create_volume {
+    my ($class, $scfg, $storeid, $name, $size, %opts) = @_;
+
+    my $api = $class->_api($scfg, %opts);
+
+    my %args = (
+        pool               => $scfg->{'msa-pool'},
+        snapshot_retention => $scfg->{'msa-snapshot-retention'} // 'never-delete',
+    );
+    $args{volume_group} = $scfg->{'msa-volume-group'}
+        if defined $scfg->{'msa-volume-group'} && length $scfg->{'msa-volume-group'};
+    $args{tier_affinity} = $scfg->{'msa-tier-affinity'}
+        if defined $scfg->{'msa-tier-affinity'}
+        && $scfg->{'msa-tier-affinity'} ne 'no-affinity';
+
+    $api->volume_create($name, $size, %args, %opts);
+
+    # Every caller maps or queries the volume straight after this returns.
+    $class->_await_volume($scfg, $name, %opts);
+
+    return $name;
+}
+
+# Wait for a named object to become visible. Returns 1 as soon as it is;
+# dies naming the object if it never appears.
+sub _await_volume {
+    my ($class, $scfg, $name, %opts) = @_;
+
+    my $api = $class->_api($scfg, %opts);
+    my $deadline = time() + AWAIT_OBJECT_TIMEOUT;
+
+    while (1) {
+        return 1 if eval { $api->volume_get_by_name($name, %opts) };
+        last if time() >= $deadline;
+        sleep(1);
+    }
+
+    die "The array accepted the request but '$name' was still not listed after "
+      . AWAIT_OBJECT_TIMEOUT . "s. Check in the MSA's web interface whether it"
+      . " exists before retrying.\n";
+}
+
+sub _array_delete_volume {
+    my ($class, $scfg, $storeid, $name, %opts) = @_;
+
+    my $api = $class->_api($scfg, %opts);
+
+    # Deletion is idempotent: PVE retries, and a volume that is already gone
+    # must not turn into an error. volume_get_by_name dies when it could not
+    # ASK, so "could not ask" never reaches this as "gone" (rule 21a).
+    return 1 unless $api->volume_get_by_name($name, %opts);
+
+    return $api->volume_delete($name, %opts);
+}
+
+sub _array_resize_volume {
+    my ($class, $scfg, $storeid, $name, $size, %opts) = @_;
+
+    my $api = $class->_api($scfg, %opts);
+
+    my $row = $api->volume_get_by_name($name, %opts)
+        or die "Volume '$name' does not exist on the array\n";
+
+    return $api->volume_expand($name, $size,
+        current_size => $api->volume_size($row), %opts);
+}
+
+sub _array_rename_volume {
+    my ($class, $scfg, $storeid, $from, $to, %opts) = @_;
+
+    return $class->_api($scfg, %opts)->volume_rename($from, $to, %opts);
+}
+
+sub _array_get_wwid {
+    my ($class, $scfg, $name, %opts) = @_;
+
+    my $volume = $class->_array_get_volume($scfg, $name, %opts);
+
+    return $volume ? $volume->{wwid} : undef;
+}
+
+# ---------------------------------------------------------------------------
+# Snapshots
+# ---------------------------------------------------------------------------
+
+sub _array_snapshot_create {
+    my ($class, $scfg, $storeid, $volume, $snapshot, %opts) = @_;
+
+    return $class->_api($scfg, %opts)->snapshot_create($volume, $snapshot, %opts);
+}
+
+sub _array_snapshot_get {
+    my ($class, $scfg, $storeid, $snapshot, %opts) = @_;
+
+    my $api = $class->_api($scfg, %opts);
+
+    # A snapshot is a volume object, so the exact-name lookup finds it.
+    my $row = $api->volume_get_by_name($snapshot, %opts) or return undef;
+
+    return $class->_volume_row($api, $row);
+}
+
+# The name-only gate in BlockBase has already accepted this snapshot by its
+# storage tag, which is ten bits and no authority on its own. Before deleting,
+# the array is asked what the snapshot was taken of, and the name is
+# recomputed from that answer: only a snapshot this plugin made of a volume
+# this storage owns is deleted.
+sub _array_snapshot_delete {
+    my ($class, $scfg, $storeid, $snapshot, %opts) = @_;
+
+    my $api = $class->_api($scfg, %opts);
+
+    # Exact-name lookup for existence: absent is a completed delete. It dies
+    # when the array could not be asked, which must not read as absent.
+    return 1 unless $api->volume_get_by_name($snapshot, %opts);
+
+    my $row = $class->_snapshot_record($scfg, $api, $snapshot, %opts);
+    my $parent = $row ? $api->snapshot_parent($row) : undef;
+    my $naming = $class->naming;
+
+    die "Refusing to delete snapshot '$snapshot': the array does not say which"
+      . " volume it was taken of, so it cannot be proved to be one this storage"
+      . " made.\n" unless defined $parent;
+
+    die "Refusing to delete snapshot '$snapshot': the array says it was taken"
+      . " of '$parent', which is not a volume of storage '$storeid', or the"
+      . " name is not one this plugin would give a snapshot of it.\n"
+        unless $naming->is_pve_managed_volume($parent, $storeid)
+            && $naming->snapshot_belongs_to($snapshot, $parent);
+
+    return $api->snapshot_delete($snapshot, %opts);
+}
+
+# Snapshots of one volume ($volume), or of every volume whose name starts
+# with $prefix. Errors propagate: a listing that failed must not read as "no
+# snapshots" to the purge that runs before a delete (rule 21a).
+sub _array_snapshot_list {
+    my ($class, $scfg, $storeid, $volume, $prefix, %opts) = @_;
+
+    my $api = $class->_api($scfg, %opts);
+
+    my %query = (pool => $scfg->{'msa-pool'});
+    $query{volume} = $volume if defined $volume && length $volume;
+
+    my $rows = $api->snapshot_list(%query, %opts) // [];
+
+    my @out;
+    for my $row (@$rows) {
+        my $snapshot = $class->_snapshot_row($api, $row) or next;
+        my $parent = $snapshot->{parent};
+
+        # Scoped by what the ARRAY says the snapshot belongs to, never by its
+        # name, which on this family does not carry the volume's.
+        if (defined $volume && length $volume) {
+            next unless defined $parent && $parent eq $volume;
+        }
+        if (defined $prefix && length $prefix) {
+            next unless defined $parent && index($parent, $prefix) == 0;
+        }
+
+        push @out, $snapshot;
+    }
+
+    return \@out;
+}
+
+sub _array_snapshot_rollback {
+    my ($class, $scfg, $storeid, $volume, $snapshot, %opts) = @_;
+
+    return $class->_api($scfg, %opts)->snapshot_rollback($volume, $snapshot, %opts);
+}
+
+# A clone here is a snapshot given a volume-shaped name. MSA snapshots are
+# writable and mappable, so this is the array's thin clone: no data is copied.
+sub _array_clone {
+    my ($class, $scfg, $storeid, $source, $target, %opts) = @_;
+
+    my $api = $class->_api($scfg, %opts);
+
+    die "Clone source '$source' does not exist on the array\n"
+        unless $api->volume_get_by_name($source, %opts);
+
+    $api->snapshot_create($source, $target, %opts);
+
+    # The caller maps it immediately; a snapshot the array has not published
+    # yet would fail that map and take the clone down with it.
+    $class->_await_volume($scfg, $target, %opts);
+
+    return $target;
+}
+
+# ---------------------------------------------------------------------------
+# Hosts and mappings
+# ---------------------------------------------------------------------------
+
+sub _initiator_ids {
+    my ($class, $scfg) = @_;
+
+    if ($class->_is_fc($scfg)) {
+        # The run-together WWPN form, which a Dell ME4024 accepted for
+        # 'create host'. NOT VERIFIED on an MSA (spec 4.2, question 7).
+        my $wwpns = get_fc_wwpns_raw(online_only => 1);
+        die "No online FC HBA ports found on this node.\n" unless @$wwpns;
+        return $wwpns;
+    }
+
+    return [ get_initiator_name() ];
+}
+
+sub _array_ensure_host {
+    my ($class, $scfg, $storeid, %opts) = @_;
+
+    my $api  = $class->_api($scfg, %opts);
+    my $name = $class->_host_name($scfg);
+    my $want = $class->_initiator_ids($scfg);
+
+    my $host = eval { $api->host_get_by_name($name, %opts) };
+
+    unless ($host) {
+        my $existed = eval { $api->host_create_or_exists($name, $want, %opts) };
+        my $err = $@;
+        if ($err) {
+            # Matched only to choose the wording; both branches fail.
+            die "Failed to create host '$name' on the array. This node's"
+              . " initiator is most likely already attached to a different"
+              . " host object; remove that one in the MSA's web interface, or"
+              . " set 'hpe-cluster-name' so the generated host name matches"
+              . " the existing one.\n  Array error: $err"
+                if $err =~ /already|exists|in use|duplicate/i;
+            die "Failed to create host '$name' on the array: $err\n";
+        }
+
+        return $name if $existed;
+
+        # The array refused because it already has this host, but the lookup
+        # above did not find it. Mapping a volume to a host belonging to
+        # another node is how two nodes end up writing to one disk, so the
+        # only safe way on is to attach THIS node's initiators to it and have
+        # the array accept that.
+        $host = eval { $api->host_get_by_name($name, %opts) };
+        unless ($host) {
+            eval { $api->host_add_initiators($name, $want, %opts) };
+            my $add_err = $@;
+            die "The array already has a host named '$name', but this plugin"
+              . " cannot read it back from 'show host-groups' and could not"
+              . " attach this node's initiator(s) to it either. Check in the"
+              . " MSA's web interface whether '$name' belongs to another node,"
+              . " and please report this array's firmware version.\n"
+              . "  Array error: $add_err"
+                if $add_err;
+
+            $class->_warn_once($storeid, 'host-unreadable',
+                "Storage '$storeid': the array has host '$name' but does not"
+              . " report it in 'show host-groups'. This node's initiator(s)"
+              . " were attached to it, so mapping will work; please report"
+              . " this array's firmware version.");
+
+            return $name;
+        }
+    }
+
+    # A reinstalled node, or one that gained an HBA port, has initiators the
+    # host object does not know about yet.
+    my @missing = grep { !$api->host_has_initiator($host, $_) } @$want;
+    return $name unless @missing;
+
+    eval { $api->host_add_initiators($name, \@missing, %opts) };
+    if ($@) {
+        my $err = $@;
+        die "Failed to attach this node's initiator(s) to host '$name': "
+          . join(', ', @missing) . ". They are most likely attached to another"
+          . " host on the array.\n  Array error: $err";
+    }
+
+    return $name;
+}
+
+sub _array_list_hosts {
+    my ($class, $scfg, $prefix, %opts) = @_;
+
+    my $api   = $class->_api($scfg, %opts);
+    my $hosts = eval { $api->host_list(%opts) } // [];
+
+    my @out;
+    for my $host (@$hosts) {
+        my $name = $api->host_name($host) // next;
+        next if defined $prefix && length $prefix && index($name, $prefix) != 0;
+        push @out, { name => $name };
+    }
+
+    return \@out;
+}
+
+sub _array_map_to_host {
+    my ($class, $scfg, $name, $host, %opts) = @_;
+
+    my $api = $class->_api($scfg, %opts);
+
+    return 1 if $api->is_mapped_to_any($name,
+        $class->_mapping_identities($scfg, $host), %opts);
+
+    return $api->volume_map($name, $host,
+        lun_base => $scfg->{'msa-lun-id-base'} // 1, %opts);
+}
+
+sub _array_unmap_from_host {
+    my ($class, $scfg, $name, $host, %opts) = @_;
+
+    my $api = $class->_api($scfg, %opts);
+
+    return 1 unless $api->volume_get_by_name($name, %opts);
+
+    # Every row that is this host — by its name, or by this node's own
+    # initiators when $host is this node — is unmapped in the form the array
+    # reported it: '<host>.*' for a host, the bare id for an initiator an
+    # operator mapped directly. $host itself may be an initiator id, which
+    # is what _array_mapped_hosts returns for a row without a host nickname.
+    my %want = map { $_ => 1 } grep { defined && length }
+        @{ $class->_mapping_identities($scfg, $host) };
+
+    my %seen;
+    my @targets = grep { defined && !$seen{$_}++ }
+        map  { $_->{target} }
+        grep { my $m = $_; grep { $want{$_} } @{ $m->{names} // [] } }
+        @{ $api->volume_mappings($name, %opts) };
+
+    return 1 unless @targets;
+
+    $api->volume_unmap($name, $host, target => $_, %opts) for @targets;
+
+    return 1;
+}
+
+# A mapping row names the host as '<host>.*' in its nickname, or only an
+# initiator id. So "is this volume mapped to this node" looks for the host
+# name OR any of this node's own initiator ids among the rows.
+#
+# This node's initiators, and only when the host asked about IS this node's.
+# _map_to_all_hosts asks the same question about every other node's host, and
+# with this node's initiators always added, a volume mapped here read as
+# mapped THERE: the other node never got its mapping, and a live migration
+# would arrive at a node that cannot see the disk (t/10-msa-plugin.t, 0.4.0).
+sub _mapping_identities {
+    my ($class, $scfg, $host) = @_;
+
+    my @identities = ($host);
+
+    my $mine = eval { $class->_host_name($scfg) };
+    if (defined $mine && defined $host && $host eq $mine) {
+        my $initiators = eval { $class->_initiator_ids($scfg) } // [];
+        push @identities, @$initiators;
+    }
+
+    return \@identities;
+}
+
+sub _array_is_mapped {
+    my ($class, $scfg, $name, $host, %opts) = @_;
+
+    return $class->_api($scfg, %opts)->is_mapped_to_any(
+        $name, $class->_mapping_identities($scfg, $host), %opts);
+}
+
+sub _array_mapped_hosts {
+    my ($class, $scfg, $name, %opts) = @_;
+
+    my $api = $class->_api($scfg, %opts);
+    return [] unless $api->volume_get_by_name($name, %opts);
+
+    my %seen;
+    my @hosts;
+    for my $mapping (@{ $api->volume_mappings($name, %opts) }) {
+        my $host = $mapping->{host} // next;
+        push @hosts, $host unless $seen{$host}++;
+    }
+
+    return \@hosts;
+}
+
+sub _array_get_portals {
+    my ($class, $scfg, %opts) = @_;
+
+    return $class->_api($scfg, %opts)->iscsi_portals(%opts);
+}
+
+1;
+
+__END__
+
+=head1 NAME
+
+PVE::Storage::Custom::HPEMSAPlugin - HPE MSA storage plugin for Proxmox VE
+
+=head1 SYNOPSIS
+
+    pvesm add hpemsa msa1 \
+        --hpe-portal 192.168.1.60,192.168.1.61 \
+        --hpe-username manage \
+        --hpe-password 'SecurePassword' \
+        --hpe-protocol iscsi \
+        --msa-pool A \
+        --content images,rootdir \
+        --shared 1
+
+=head1 DESCRIPTION
+
+Covers the HPE MSA 2070/2072, and is expected to work on the 2060/2062/1060.
+Fibre Channel and iSCSI; SAS is not implemented.
+
+A linked clone on this family is a snapshot with a volume-shaped name: MSA
+snapshots are writable and mappable, so no data is copied. Every name fits in
+24 bytes, the MSA 2070's limit for a snapshot.
+
+=head1 STATUS
+
+Not verified against hardware. Everything array-facing follows the HPE MSA
+2070/2072 CLI Reference Guide; see docs/TESTING.md.
+
+=head1 AUTHOR
+
+Jason Cheng (Jason Tools) <jason@jason.tools>
+
+=head1 LICENSE
+
+MIT License
+
+=cut

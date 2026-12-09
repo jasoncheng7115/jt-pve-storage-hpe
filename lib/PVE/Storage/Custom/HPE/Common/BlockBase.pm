@@ -1158,7 +1158,21 @@ sub _activate_iscsi {
         my $address = $portal->{portal} or next;
         my $target  = $portal->{iqn} or next;
 
-        my ($ip, $port) = split(/:/, $address);
+        # 'ip:port', '[v6]:port' or a bare address. split(/:/) cut an IPv6
+        # portal — '[fd00::10]:3260', which iscsi_portals produces — into
+        # '[fd00' and an empty port (t/14-parsing.t, 0.4.0). The brackets are
+        # kept: iscsiadm takes '[v6]:port'. NOT VERIFIED on an IPv6 fabric.
+        my ($ip, $port);
+        if ($address =~ /\A(\[[^\]]+\])(?::(\d+))?\z/) {
+            ($ip, $port) = ($1, $2);
+        } elsif ($address =~ /\A([^:]+)(?::(\d+))?\z/) {
+            ($ip, $port) = ($1, $2);
+        } elsif ($address =~ /\A[0-9A-Fa-f:.]+\z/) {
+            $ip = "[$address]";
+        } else {
+            warn "Ignoring iSCSI portal '$address': not an address this plugin can read.\n";
+            next;
+        }
         $port //= 3260;
         my $addr = "$ip:$port";
 
@@ -1642,7 +1656,7 @@ sub alloc_image {
             last unless $@;
 
             $error = $@;
-            $taken = $error =~ /already exists|duplicate|conflict|409/i ? 1 : 0;
+            $taken = $class->_name_taken_after_refusal($scfg, $array_name, $error);
 
             die "Failed to create volume '$array_name': $error" unless $taken;
         }
@@ -1770,7 +1784,7 @@ sub _purge_own_snapshots {
     for my $snap (@{ $snaps // [] }) {
         my $name = $snap->{name} or next;
 
-        my $decoded = $class->naming->decode_snapshot_name($name) or next;
+        my $decoded = $class->_decode_snapshot_row($snap) or next;
         next unless ($decoded->{volume} // '') eq $array_name;
 
         next if $opts{keep_base} && $decoded->{is_base};
@@ -2188,6 +2202,40 @@ sub list_images {
 # plain name is a supported shape rather than a wrong one.
 sub _array_clone_parents { return {} }
 
+# After a create was refused: was it because the name is now taken — another
+# worker won the race between "is it free" and "create" — or for some other
+# reason? Asked of the ARRAY first (rule 30): if the name exists now, it is
+# taken. The wording is only a second signal, for a holder no listing shows
+# (PowerStore's recycle bin, dellemc issue #9). A wrong "taken" costs one
+# retry under the next free id; a wrong "not taken" fails an allocation that
+# had only lost a race. The HPE MSA's refusal for a name in use says "already
+# in use" (t/13-hostile.t, 0.4.0), which the wording list did not have.
+sub _name_taken_after_refusal {
+    my ($class, $scfg, $name, $error) = @_;
+
+    return 1 if eval { $class->_array_get_volume($scfg, $name) };
+    return ($error // '') =~ /already exists|already in use|duplicate|conflict|409/i ? 1 : 0;
+}
+
+# What a snapshot row from _array_snapshot_list is: { volume, snapname,
+# is_base }, or undef when it is not a snapshot this plugin made.
+#
+# The default reads the NAME, which on every family dellemc has carries the
+# volume's name inside it. A family whose snapshot names cannot (the HPE MSA:
+# 24 bytes, see MSA::Naming) overrides this to take the volume from the
+# array's own record of the parent, and must prove the pair rather than trust
+# either half. Every caller compares 'volume' against a name, so a decode that
+# cannot say returns undef 'volume' and matches nothing — the safe direction.
+sub _decode_snapshot_row {
+    my ($class, $row) = @_;
+
+    return undef unless ref($row) eq 'HASH';
+    my $name = $row->{name};
+    return undef unless defined $name && length $name;
+
+    return $class->naming->decode_snapshot_name($name);
+}
+
 # Volumes that carry a .pve-base marker snapshot. Families may override with
 # a cheaper query.
 sub _array_list_base_snapshots {
@@ -2197,8 +2245,7 @@ sub _array_list_base_snapshots {
 
     my @bases;
     for my $snap (@$snaps) {
-        my $name = $snap->{name} or next;
-        my $decoded = $class->naming->decode_snapshot_name($name);
+        my $decoded = $class->_decode_snapshot_row($snap);
         push @bases, $decoded->{volume} if $decoded && $decoded->{is_base};
     }
 
@@ -2789,9 +2836,8 @@ sub _remove_temp_clone {
     # the snapshot-access path and it deletes an array volume either way. The
     # infix is what makes a temporary clone identifiable as one; a VM disk
     # shares the prefix and nothing else.
-    my $infix = $class->naming->temp_clone_infix;
     unless (index($name, $class->naming->volume_prefix($storeid)) == 0
-            && index($name, $infix) > 0) {
+            && $class->naming->is_temp_clone_name($name)) {
         warn "Refusing to remove '$name' as a temporary clone: the name is not"
            . " one this storage would have given to one.\n";
         return 0;
@@ -2878,7 +2924,6 @@ sub _reap_temp_clones {
 
     my $removed = 0;
     my $prefix = $class->naming->volume_prefix($storeid);
-    my $infix  = $class->naming->temp_clone_infix;
 
     for my $name (@$stale) {
         # This runs unattended, in the background of a poll, and it deletes
@@ -2887,10 +2932,12 @@ sub _reap_temp_clones {
         # naming a real disk would be enough to delete it with nobody
         # watching.
         #
-        # A temporary clone is the only object whose name carries the temp
-        # clone infix. Requiring it means the worst a corrupt record can do is
-        # name something that is not there.
-        unless (index($name, $prefix) == 0 && index($name, $infix) > 0) {
+        # A temporary clone's name is a volume name, the infix, and a token,
+        # and nothing else has that shape (Naming::is_temp_clone_name). The
+        # infix alone is not enough: on the MSA it is '-t', which a TPM disk
+        # contains. Requiring the shape means the worst a corrupt record can
+        # do is name something that is not there.
+        unless (index($name, $prefix) == 0 && $class->naming->is_temp_clone_name($name)) {
             warn "Ignoring temporary-clone record '$name': it is not a name"
                . " this storage would have given a temporary clone. Removing"
                . " the record; the object itself is left alone.\n"
@@ -3235,8 +3282,7 @@ sub volume_snapshot_list {
 
     my @res;
     for my $snap (@$snaps) {
-        my $name = $snap->{name} or next;
-        my $decoded = $class->naming->decode_snapshot_name($name);
+        my $decoded = $class->_decode_snapshot_row($snap);
         next unless $decoded && !$decoded->{is_base};
         next unless defined $decoded->{snapname};
 
@@ -3355,7 +3401,7 @@ sub clone_image {
         last unless $@;
 
         my $err = $@;
-        if ($attempt < 5 && $err =~ /already exists|duplicate|conflict|409/i) {
+        if ($attempt < 5 && $class->_name_taken_after_refusal($scfg, $target, $err)) {
             $diskid = $class->_find_free_diskid($scfg, $storeid, $vmid);
             $target_volname = "vm-${vmid}-disk-${diskid}";
             $target = $class->naming->encode_volume_name($storeid, $vmid, $diskid);

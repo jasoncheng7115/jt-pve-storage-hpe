@@ -4,18 +4,18 @@ HPE MSA storage plugin for Proxmox VE.
 
 **[繁體中文說明](README_zh-TW.md)**
 
-> ## ⚠️ IN DEVELOPMENT — NOT USABLE YET
+> ## ⚠️ BETA — NEVER RUN ON AN HPE MSA
 >
-> **This is 0.3.0~beta1.** The host-side layer and the MSA client are in
-> place; there is still no storage plugin, so the package registers no
-> storage type. Nothing in it has run against an HPE
-> MSA, and there is no simulator to run it against: everything array-facing
-> will be written from HPE's published CLI Reference Guide and marked
-> `NOT VERIFIED` until it has run on real hardware.
+> **This is 0.4.0~beta1, the first version with a storage plugin:** installing
+> it registers the `hpemsa` storage type on the node. Nothing in it has run
+> against an HPE MSA, and there is no simulator to run it against: everything
+> array-facing is written from HPE's published CLI Reference Guide, tested
+> against a fake MSA (`t/fake/msa.py`) that refuses what the guide says the
+> array refuses, and marked `NOT VERIFIED` until it has run on real hardware.
 >
-> When it does ship, a storage plugin runs as root, creates and deletes
-> volumes on the array, and manipulates block devices on every node. Use a
-> test cluster, a test array, and independent backups.
+> The plugin runs as root, creates and deletes volumes on the array, and
+> manipulates block devices on every node. Use a test cluster, a test array,
+> and independent backups.
 
 ## Scope
 
@@ -55,11 +55,48 @@ neither package's removal touches the other's files.
 | 0 | 0.1.0 | Skeleton: Makefile, `debian/`, CI, README | **done** |
 | 1 | 0.2.0 | Shared host-side layer, ported from jt-pve-storage-dellemc | **done** |
 | 2 | 0.3.0 | `HPE::MSA::API`: sessions, commands, JSON, return codes | **done** |
-| 3 | 0.4.0 | `hpemsa` plugin: volumes, mappings, snapshots, rollback, resize, clone, export/import | not started |
+| 3 | 0.4.0 | `hpemsa` plugin: volumes, mappings, snapshots, rollback, resize, clone, export/import | **done** (against the fake MSA) |
 | 4 | 0.5.0 | MSA-specific limits: MSA-DP+ minimum size, snapshot retention, licence limits | not started |
 | 5 | 0.6.0 | Documentation and documentation site | not started |
 | 6 | 0.x | Real MSA output replaces the test fixtures | needs a read-only MSA account |
 | 7 | 1.0.0 | Full run on a real MSA | needs hardware |
+
+## Trying it
+
+Only on a test cluster with a test array. Install the package on **every**
+node, then:
+
+```bash
+pvesm add hpemsa msa1 \
+    --hpe-portal 192.0.2.10,192.0.2.11 \
+    --hpe-username manage --hpe-password '<password>' \
+    --hpe-protocol iscsi \
+    --msa-pool A \
+    --content images
+```
+
+- **Keep the storage id to 6 characters.** Every name this plugin creates on
+  the array fits in 24 bytes, the MSA 2070's limit for a snapshot name (a
+  linked clone is created as a snapshot), so only the first 6 characters of
+  the storage id go into a volume name: `msa1234` makes `pve-msa123-100-d0`.
+  A second storage whose id shortens to the same 6 characters is refused when
+  it is added, because the two would own each other's volumes.
+- `hpe-portal` lists both controllers' management addresses: the MSA has no
+  floating management address.
+- `msa-pool` is required and cannot be changed later: it is part of what the
+  storage is.
+- `hpe-protocol` is `iscsi` or `fc`. SAS is not implemented.
+- `msa-snapshot-retention` (default `never-delete`) is given to every new
+  volume, so the array never deletes a snapshot PVE still lists when the
+  pool's snapshot space runs out.
+- `msa-volume-group`, `msa-tier-affinity` and `msa-lun-id-base` are
+  optional. The options shared with the related projects (`hpe-host-mode`,
+  `hpe-cluster-name`, the timeouts) behave as in jt-pve-storage-dellemc.
+  Full documentation comes in 0.6.0.
+
+**Never run `multipath -F`** (capital F) on a node: it flushes every unused
+multipath map, including other vendors' storage. Flush one map at a time
+with `multipath -f /dev/mapper/<wwid>`.
 
 ## Building
 

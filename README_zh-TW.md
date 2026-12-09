@@ -4,14 +4,15 @@ HPE MSA 儲存伺服器的 Proxmox VE 儲存外掛。
 
 **[English](README.md)**
 
-> ## ⚠️ 開發中，目前還不能使用
+> ## ⚠️ 測試版：從未在 HPE MSA 上跑過
 >
-> **這是 0.3.0~beta1。** 主機端底層與 MSA 用戶端已經完成，但還沒有儲存外掛，所以套件不會註冊任何 storage type。
-> 這裡沒有任何東西在 HPE MSA 上跑過，也沒有模擬器可以跑：所有面向儲存伺服器的部分都會依照
-> HPE 公開的 CLI Reference Guide 撰寫，在實機上跑過之前一律標為 `NOT VERIFIED`。
+> **這是 0.4.0~beta1，第一個包含儲存外掛的版本：** 安裝後會在節點上註冊 `hpemsa` storage type。
+> 這裡沒有任何東西在 HPE MSA 上跑過，也沒有模擬器可以跑：所有面向儲存伺服器的部分都依照
+> HPE 公開的 CLI Reference Guide 撰寫，拿一個會拒絕手冊上說儲存伺服器會拒絕之請求的假 MSA
+> （`t/fake/msa.py`）測試，在實機上跑過之前一律標為 `NOT VERIFIED`。
 >
-> 正式釋出後，儲存外掛以 root 權限執行，會在儲存伺服器上建立與刪除磁碟區，並在每一台節點上
-> 操作區塊裝置。請使用測試用叢集、測試用儲存伺服器，並保留獨立備份。
+> 儲存外掛以 root 權限執行，會在儲存伺服器上建立與刪除磁碟區，並在每一台節點上操作區塊裝置。
+> 請使用測試用叢集、測試用儲存伺服器，並保留獨立備份。
 
 ## 範圍
 
@@ -47,11 +48,40 @@ HPE MSA 和 Dell PowerVault ME4／ME5 使用同源的控制器平台，本外掛
 | 0 | 0.1.0 | 骨架：Makefile、`debian/`、CI、README | **已完成** |
 | 1 | 0.2.0 | 共用的主機端底層，移植自 jt-pve-storage-dellemc | **已完成** |
 | 2 | 0.3.0 | `HPE::MSA::API`：session、指令、JSON、回傳碼 | **已完成** |
-| 3 | 0.4.0 | `hpemsa` 外掛：磁碟區、對應、快照、倒回、擴充、複製、匯出匯入 | 尚未開始 |
+| 3 | 0.4.0 | `hpemsa` 外掛：磁碟區、對應、快照、倒回、擴充、複製、匯出匯入 | **已完成**（對假 MSA） |
 | 4 | 0.5.0 | MSA 特有的限制：MSA-DP+ 最小容量、快照保留、授權上限 | 尚未開始 |
 | 5 | 0.6.0 | 文件與文件網站 | 尚未開始 |
 | 6 | 0.x | 以真正的 MSA 輸出取代測試資料 | 需要一個 MSA 唯讀帳號 |
 | 7 | 1.0.0 | 在真正的 MSA 上完整跑過 | 需要實機 |
+
+## 試用
+
+只在測試用叢集與測試用儲存伺服器上試用。**每一台**節點都要安裝套件，然後：
+
+```bash
+pvesm add hpemsa msa1 \
+    --hpe-portal 192.0.2.10,192.0.2.11 \
+    --hpe-username manage --hpe-password '<password>' \
+    --hpe-protocol iscsi \
+    --msa-pool A \
+    --content images
+```
+
+- **storage id 請控制在 6 個字元以內。** 外掛在儲存伺服器上建立的每個名稱都在 24 bytes 以內，
+  這是 MSA 2070 快照名稱的上限（連結複製是以快照的形式建立的），所以磁碟區名稱只放得進 storage id
+  的前 6 個字元：`msa1234` 會產生 `pve-msa123-100-d0`。另一個 storage 的 id 縮短後若是同樣的
+  6 個字元，新增時會被拒絕，否則兩者會把對方的磁碟區當成自己的。
+- `hpe-portal` 要列出兩個控制器的管理位址：MSA 沒有浮動的管理位址。
+- `msa-pool` 是必填，之後不能修改：它是這個 storage 身分的一部分。
+- `hpe-protocol` 是 `iscsi` 或 `fc`。SAS 沒有實作。
+- `msa-snapshot-retention`（預設 `never-delete`）會套用到每個新磁碟區，pool 的快照空間用完時，
+  儲存伺服器就不會刪掉 PVE 還列著的快照。
+- `msa-volume-group`、`msa-tier-affinity`、`msa-lun-id-base` 是選填。和相關專案共用的選項
+  （`hpe-host-mode`、`hpe-cluster-name`、各項逾時）行為與 jt-pve-storage-dellemc 相同。
+  完整文件在 0.6.0。
+
+**絕不要在節點上執行 `multipath -F`**（大寫 F）：它會清掉所有未使用的 multipath map，
+包括其他廠商的儲存。一次只清一個 map：`multipath -f /dev/mapper/<wwid>`。
 
 ## 建置
 

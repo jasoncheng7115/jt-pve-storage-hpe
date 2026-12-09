@@ -319,8 +319,8 @@ for my $file (sort @files) {
         or diag('the extraction regex no longer matches; fix the TEST');
 
     # The plugin files this check must cover, named rather than globbed alone:
-    # a glob that matches nothing passes silently. Phase 3 adds HPEMSAPlugin.pm.
-    my @expected = ();
+    # a glob that matches nothing passes silently.
+    my @expected = ('HPEMSAPlugin.pm');
     my @found = sort glob('lib/PVE/Storage/Custom/*Plugin.pm');
     is_deeply(\@found, [ map { "lib/PVE/Storage/Custom/$_" } @expected ],
         'the family plugins checked here are exactly the ones expected');

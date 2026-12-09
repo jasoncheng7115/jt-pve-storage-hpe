@@ -18,8 +18,8 @@
 #      are read out of its installed files - as TEXT, never loaded - and
 #      must not intersect ours.
 #
-# The PVE-level check, both plugins registered in one process and the schema
-# built, belongs in t/15-pve-contract.t once HPEMSAPlugin exists (Phase 3).
+# The PVE-level check, every installed plugin registered in one process and
+# the schema built, is in t/15-pve-contract.t.
 #
 # This file is the one place allowed to name dellemc's files: t/11-imports.t
 # forbids it everywhere else, because elsewhere it would mean testing Dell's

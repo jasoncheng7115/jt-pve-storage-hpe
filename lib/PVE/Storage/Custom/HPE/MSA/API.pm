@@ -550,7 +550,8 @@ sub _parse_size_string {
     return undef unless defined $value;
     return $value + 0 if $value =~ /^\d+$/;
 
-    return undef unless $value =~ /^\s*([\d.]+)\s*([KMGTP]?)(i?)B\s*$/i;
+    # One number, optionally with ONE decimal point: '1.2.3GB' is not a size.
+    return undef unless $value =~ /^\s*(\d+(?:\.\d+)?)\s*([KMGTP]?)(i?)B\s*$/i;
 
     my ($number, $unit, $binary) = ($1, uc($2), $3);
 
@@ -592,6 +593,16 @@ sub volume_list {
 
     my $data = $self->_cmd(\@tokens, %opts);
 
+    # Only a body that IS a volumes listing can say "none". _objects reads a
+    # body without a 'volumes' array — '{}', a renamed key, a string — as an
+    # empty one; for volume_get_by_name's fallback that is proof of absence,
+    # and free_image would report a delete for a volume still on the array
+    # (rule 21a; t/14-parsing.t, 0.4.0). A caller asking for proof says so.
+    die $self->_msg("'show volumes' answered without a volumes listing;"
+        . " cannot tell whether the volume exists") . "\n"
+        if $opts{require_listing}
+        && !(ref($data) eq 'HASH' && ref($data->{volumes}) eq 'ARRAY');
+
     return $self->_objects($data, 'volumes');
 }
 
@@ -615,7 +626,7 @@ sub volume_get_by_name {
     # among them, it is not there. If the listing fails too, the original
     # error was real and is what gets reported.
     if ($error) {
-        my $rows = eval { $self->volume_list($name, %opts) };
+        my $rows = eval { $self->volume_list($name, %opts, require_listing => 1) };
         die $error if $@ || !defined $rows;
 
         return $self->_exact_volume($rows, $name);
@@ -740,12 +751,18 @@ sub volume_used {
 sub wwn_to_wwid {
     my ($class, $wwn) = @_;
 
-    return undef unless defined $wwn && length $wwn;
+    return undef unless defined $wwn && !ref($wwn) && length $wwn;
 
+    # Separators are dropped; anything else that is not hex makes the value
+    # not a WWN. Deleting every non-hex character instead built WWIDs out of
+    # prose: 'serial:00c0ff...' became '3ea00c0ff...', a device that will
+    # never appear, waited for (t/14-parsing.t, 0.4.0).
     my $naa = lc($wwn);
+    $naa =~ s/^\s+|\s+\z//g;
     $naa =~ s/^naa\.//;
     $naa =~ s/^0x//;
-    $naa =~ s/[^0-9a-f]//g;
+    $naa =~ s/[:\-\s.]//g;
+    return undef unless $naa =~ /\A[0-9a-f]+\z/;
 
     return undef unless length($naa) >= 16;
     # A WWID that already carries the NAA type prefix must not gain a second.
@@ -818,10 +835,18 @@ sub snapshot_list {
 
 # The volume a snapshot was taken of, as the array reports it. undef when the
 # row does not say.
+#
+# Only for a row of the SNAPSHOTS basetype. The volumes basetype has a field
+# of the same name that holds the parent's SERIAL NUMBER (2070 CLI Reference,
+# Table 151: "Parent volume serial number"), where the snapshots basetype has
+# its NAME. A 'show volumes' row read here would hand a serial number to code
+# that compares it with names (rule 27).
 sub snapshot_parent {
     my ($self, $row) = @_;
 
     return undef unless ref($row) eq 'HASH';
+    my $kind = $row->{'object-name'};
+    return undef if defined $kind && !ref($kind) && lc($kind) ne 'snapshots';
     my $parent = $row->{'volume-parent'};
 
     return (defined $parent && !ref($parent) && length($parent)) ? $parent : undef;
@@ -1109,9 +1134,24 @@ sub host_add_initiators {
     # An initiator that is already a member is the state we wanted. This path
     # runs on activation, so a refusal that means "it is already how you want
     # it" must not turn a healthy storage into a failing one.
-    $self->_cmd(['add', 'host-members', 'initiators',
-                 join(',', @$initiators), $name],
-        %opts, tolerate => qr/already|is a member|duplicate/i);
+    #
+    # Recognised by asking the array, not by reading its words (rule 30): the
+    # refusal for an initiator that belongs to ANOTHER host may well say
+    # "already" too, and reading that as success would attach this node's
+    # volumes to a host that is not this node. After a refusal, the host is
+    # read back; only if every initiator is on THIS host is it success.
+    eval {
+        $self->_cmd(['add', 'host-members', 'initiators',
+                     join(',', @$initiators), $name], %opts);
+    };
+    my $error = $@;
+    return 1 unless $error;
+
+    my $host = eval { $self->host_get_by_name($name, %opts) };
+    die $error unless $host;
+
+    my @missing = grep { !$self->host_has_initiator($host, $_) } @$initiators;
+    die $error if @missing;
 
     return 1;
 }
@@ -1284,8 +1324,18 @@ sub volume_mappings {
 
         next unless @names;
 
+        # What to hand back to 'unmap volume initiator', spelt as the array
+        # spelt it: '<host>.*' or '<group>.*.*' for a host or a group, the
+        # bare id or nickname for an initiator. Re-decorating a stripped name
+        # turned an initiator's mapping into '<iqn>.*', a host that does not
+        # exist, and the unmap was refused (rule 37 — both directions;
+        # t/10-msa-plugin.t, 0.4.0).
+        my ($target) = grep { defined && !ref && length && !/\Aall other initiators\z/i }
+            ($row->{'nickname'}, $row->{'identifier'});
+
         push @out, {
             host    => $names[0],   # the friendliest name available
+            target  => $target,
             names   => \@names,     # everything this row could be matched by
             lun     => $row->{lun},
             access  => $row->{access},
@@ -1396,13 +1446,18 @@ sub volume_map {
 sub volume_unmap {
     my ($self, $volume, $host, %opts) = @_;
 
+    # A mapping row's own 'target' (volume_mappings) is already in the form
+    # the array wants, and is sent as it is.
+    my $target = delete $opts{target};
+    $target = $self->_host_arg($host)
+        unless defined $target && !ref($target) && length $target;
+
     # Verified on a Dell ME4024 running GT280R011-01, together with the '<host>.*'
     # form the identifier has to take. Without the suffix this addresses an
     # initiator that does not exist; with an EMPTY host it would become
     # 'unmap volume <volume>', which the ME guide documents as removing the DEFAULT
     # mapping — _cmd refuses an empty argument for exactly that reason.
-    $self->_cmd(['unmap', 'volume', 'initiator', $self->_host_arg($host),
-                 $volume], %opts);
+    $self->_cmd(['unmap', 'volume', 'initiator', $target, $volume], %opts);
 
     return 1;
 }
@@ -1466,6 +1521,11 @@ sub _port_ip {
             my $ip = $row->{$field};
             next unless defined $ip && !ref($ip) && length $ip;
             next if $ip =~ /\A0\.0\.0\.0\z/ || $ip eq '::';
+            # An address, or nothing: 'N/A', '-' or 'none' in this field would
+            # otherwise become a portal to resolve, probe and log in to
+            # (t/14-parsing.t, 0.4.0).
+            next unless $ip =~ /\A\d{1,3}(?:\.\d{1,3}){3}\z/
+                     || ($ip =~ /:/ && $ip =~ /\A[0-9A-Fa-f:.]+\z/);
             return $ip;
         }
     }
@@ -1487,7 +1547,12 @@ sub iscsi_portals {
         my $ip = $self->_port_ip($port) // next;
 
         # 'Target ID' is the node name for an iSCSI port.
-        my $target = $port->{'target-id'} // $port->{'iqn'} // next;
+        # The first of the two that is a usable string, not the first that is
+        # defined: an empty or structured 'target-id' must not hide a valid
+        # 'iqn' beside it (rule 25; t/14-parsing.t, 0.4.0).
+        my ($target) = grep { defined && !ref && /\S/ }
+            ($port->{'target-id'}, $port->{'iqn'});
+        next unless defined $target;
 
         unless ($self->_port_is_usable($port)) {
             push @skipped, $ip;

@@ -108,18 +108,23 @@ sub _re {
     return qr/^$p-($PFX)-$body/;
 }
 
-sub _RE_DISK      { $_[0]->_re(qr/(\d+)-d(\d+)\z/) }
-sub _RE_CLOUDINIT { $_[0]->_re(qr/(\d+)-ci\z/) }
-sub _RE_EFIDISK   { $_[0]->_re(qr/(\d+)-e(\d+)\z/) }
-sub _RE_TPMSTATE  { $_[0]->_re(qr/(\d+)-t(\d+)\z/) }
-sub _RE_STATE     { $_[0]->_re(qr/(\d+)-st-(.+)\z/) }
-sub _RE_EFIENROLL { $_[0]->_re(qr/(\d+)-ee\z/) }
-sub _RE_FLEECE    { $_[0]->_re(qr/(\d+)-f(\d+)\z/) }
+# Numbers in their canonical spelling only: no leading zero. The encoder
+# never writes one, and int() would fold 'pve-msa1-0100-d0' and
+# 'pve-msa1-100-d00' onto vm-100-disk-0 — a hand-made volume would pass the
+# ownership gate as a second copy of a real disk, and freeing it would free
+# the real one (t/13-hostile.t, 0.4.0).
+sub _RE_DISK      { $_[0]->_re(qr/([1-9]\d*)-d(0|[1-9]\d*)\z/) }
+sub _RE_CLOUDINIT { $_[0]->_re(qr/([1-9]\d*)-ci\z/) }
+sub _RE_EFIDISK   { $_[0]->_re(qr/([1-9]\d*)-e(0|[1-9]\d*)\z/) }
+sub _RE_TPMSTATE  { $_[0]->_re(qr/([1-9]\d*)-t(0|[1-9]\d*)\z/) }
+sub _RE_STATE     { $_[0]->_re(qr/([1-9]\d*)-st-(.+)\z/) }
+sub _RE_EFIENROLL { $_[0]->_re(qr/([1-9]\d*)-ee\z/) }
+sub _RE_FLEECE    { $_[0]->_re(qr/([1-9]\d*)-f(0|[1-9]\d*)\z/) }
 
 # The VM configuration backup is not offered on this family (lesson 82: no
 # inert options), so nothing ever has this shape. It is still recognised, so
 # that a name of that shape is never mistaken for a disk.
-sub _RE_VMCONF    { $_[0]->_re(qr/(\d+)-vc-(.+)\z/) }
+sub _RE_VMCONF    { $_[0]->_re(qr/([1-9]\d*)-vc-(.+)\z/) }
 
 # base32, lower case: [a-z2-7]. No character a volume name begins with
 # ('pve-...') is excluded, but the shape below ('-' or '_' at a fixed offset

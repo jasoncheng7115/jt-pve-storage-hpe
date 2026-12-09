@@ -20,6 +20,9 @@ marked otherwise:
   names      volume <= 32 bytes, no " , < \\ ${ ; snapshot <= 24 bytes, no
              " ' , : < > \\ ${ ; host <= 32, no " , . < \\ ${ ; volume and
              snapshot names unique across the system.
+  parents    a 'show volumes' row's volume-parent is the parent's SERIAL
+             number, a 'show snapshots' row's is its NAME (Table 151 against
+             the snapshots basetype), so a client reading the wrong one fails.
   sizes      aligned to 4 MiB by rounding DOWN; 'expand' is additive.
   volumes    'create volume' needs 'pool'; 'show volumes' has no 'type all'.
   delete     a volume or snapshot with child snapshots is refused; so is a
@@ -120,7 +123,10 @@ def volume_row(v):
             "storage-pool-name": v["pool"], "serial-number": v["serial"],
             "wwn": v["wwn"], "size": f"{v['size'] / 1e9:.1f}GB",
             "size-numeric": blocks, "total-size-numeric": blocks,
-            "allocated-size-numeric": 0, "volume-parent": v.get("parent") or "",
+            "allocated-size-numeric": 0,
+            # The volumes basetype's volume-parent is the parent's SERIAL
+            # NUMBER (Table 151); only the snapshots basetype has its name.
+            "volume-parent": VOLUMES[v["parent"]]["serial"] if v.get("parent") else "",
             "volume-type": "snapshot" if v.get("parent") else "base",
             "snapshot-retention-priority": v.get("retention", "medium")}
 
@@ -302,6 +308,10 @@ def cmd(tokens):
     if (verb, obj) == ("show", "snapshots"):
         opts, rest = parse(args, 0, ("pattern", "pool", "type", "volume"))
         rows = [v for v in VOLUMES.values() if v.get("parent")]
+        if "pattern" in opts:
+            rx = re.compile(re.escape(opts["pattern"]).replace(r"\*", ".*")
+                            .replace(r"\?", "."))
+            rows = [v for v in rows if rx.search(v["name"])]
         if "volume" in opts:
             rows = [v for v in rows if v["parent"] == opts["volume"]]
         if "pool" in opts:

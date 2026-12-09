@@ -386,6 +386,30 @@ sub encode_temp_clone_name {
     return $prefix . $suffix;
 }
 
+# Whether a name is one encode_temp_clone_name would produce: a volume name
+# this family generates, the infix, then a token. Every gate that DELETES a
+# temporary clone must ask this, not merely look for the infix: on the HPE
+# MSA the infix is '-t', which a TPM disk ('pve-msa1-100-t0'), a state
+# volume of a snapshot called 'pre-test', and every disk of a storage whose
+# id starts with 't' ('pve-tank-100-d0') all contain. A corrupt temp-clone
+# record naming any of those would have had a real disk released, unattended
+# (found by t/13-hostile.t, 0.4.0).
+#
+# The whole name must NOT decode as a volume or a snapshot, and what stands in
+# front of the LAST infix must decode as a volume.
+sub is_temp_clone_name {
+    my ($class, $name) = @_;
+
+    return 0 unless defined $name && !ref($name) && length $name;
+    return 0 if defined $class->decode_volume_name($name);
+    return 0 if $class->decode_snapshot_name($name);
+
+    my $infix = quotemeta($class->temp_clone_infix);
+    my ($stem) = $name =~ /\A(.+)$infix[A-Za-z0-9_]+\z/ or return 0;
+
+    return defined($class->decode_volume_name($stem)) ? 1 : 0;
+}
+
 # Marker snapshot that turns a volume into a template base.
 sub encode_base_snapshot_name {
     my ($class, $volume) = @_;

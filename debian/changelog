@@ -1,3 +1,31 @@
+jt-pve-storage-hpe (0.4.0~beta1-1) unstable; urgency=medium
+
+  * BETA RELEASE. Not for production use. Never run on an HPE MSA.
+  * The hpemsa storage plugin, ported from jt-pve-storage-dellemc's
+    PowerVault ME plugin. This version registers a storage type.
+  * Options msa-pool (required, fixed), msa-volume-group,
+    msa-tier-affinity, msa-snapshot-retention (default never-delete),
+    msa-lun-id-base.
+  * A snapshot's volume is read from the array's 'show snapshots' listing
+    (volume-parent there is a NAME; in 'show volumes' it is a serial
+    number) and proved by recomputing the snapshot's name before it is
+    listed, purged or deleted.
+  * Common: BlockBase reads snapshot rows through _decode_snapshot_row.
+  * Fixed, found by t/10, t/13 and t/14 (also in dellemc's code, reported):
+    the temp-clone reaper's '-t' gate matched TPM disks and every disk of a
+    storage id starting with 't'; data-path API clients were shared across
+    storages; another node's host read as mapped through this node's
+    initiators; a non-listing fallback body read as "volume absent"; an
+    "already" refusal counted as host membership; initiator mappings were
+    unmapped as '<id>.*'; a lost allocation race failed; zero-padded names
+    passed the ownership gate; IPv6 portals, junk addresses, target-id,
+    WWIDs from text, and malformed sizes.
+  * t/19-msa-lifecycle.t drives the real plugin against the fake MSA;
+    t/15-pve-contract.t builds PVE's schema with every installed
+    third-party plugin registered beside this one.
+
+ -- Jason Cheng (Jason Tools) <jason@jason.tools>  Wed, 09 Dec 2026 18:00:00 +0800
+
 jt-pve-storage-hpe (0.3.0~beta1-1) unstable; urgency=medium
 
   * BETA RELEASE. Not for production use.

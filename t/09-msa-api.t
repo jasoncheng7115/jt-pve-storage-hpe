@@ -8,7 +8,7 @@
 # rather than a total, an error that arrives with HTTP 200, and a warning
 # that is not an error.
 #
-# The plugin half of dellemc's file comes back with HPEMSAPlugin (Phase 3).
+# The plugin half of dellemc's file is t/10-msa-plugin.t.
 #
 # Copyright (c) 2026 Jason Cheng (Jason Tools) - MIT License
 
@@ -1299,18 +1299,43 @@ sub fixture {
 }
 
 {
-    # Adding an initiator that is already a member is the state we wanted.
-    my ($api, $ua) = make_api(handler => sub {
+    # Adding an initiator that is already a member is the state we wanted —
+    # but that is established by reading the host back, never by the words of
+    # the refusal (rule 30). The refusal for an initiator that belongs to
+    # ANOTHER host may say "already" just the same, and taking that as
+    # success would attach this node to a host that is not this node.
+    my $groups = sub {
+        my (@initiators) = @_;
+        return { %{ ok_status() }, 'host-group' => [{
+            'object-name' => 'host-group', name => '-ungrouped-',
+            host => [{ 'object-name' => 'host', name => 'pve-pve-node1',
+                       initiator => [ map { { 'object-name' => 'initiator',
+                                              id => $_, nickname => '' } } @initiators ] }],
+        }] };
+    };
+
+    my ($api) = make_api(handler => sub {
         my ($req, $path) = @_;
         return reply(err_status('The initiator is already a member of the host', -1))
             if $path =~ m{/add/host-members};
+        return reply($groups->('iqn.test')) if $path =~ m{/show/host-groups};
         return reply(ok_status());
     });
-
     ok(eval { $api->host_add_initiators('pve-pve-node1', ['iqn.test']); 1 },
-        'an initiator that is already a member is not an error');
+        'a refused add is success when the host, read back, carries the initiator')
+        or diag($@);
 
-    my ($api2, $ua2) = make_api(handler => sub {
+    my ($api1) = make_api(handler => sub {
+        my ($req, $path) = @_;
+        return reply(err_status('The initiator is already in use by host other', -1))
+            if $path =~ m{/add/host-members};
+        return reply($groups->('iqn.someone-else')) if $path =~ m{/show/host-groups};
+        return reply(ok_status());
+    });
+    ok(!eval { $api1->host_add_initiators('pve-pve-node1', ['iqn.test']); 1 },
+        'a refusal that says "already" is NOT success when the initiator is not on this host');
+
+    my ($api2) = make_api(handler => sub {
         my ($req, $path) = @_;
         return reply(err_status('No such host', -10058))
             if $path =~ m{/add/host-members};
