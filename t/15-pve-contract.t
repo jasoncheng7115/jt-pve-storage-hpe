@@ -967,4 +967,38 @@ my %BASE_DEFAULT_IS_RIGHT = (
     }
 }
 
+# ---------------------------------------------------------------------------
+# PVE 9.3's SAN code, read as it is installed: setting 'target' on one of
+# these storages is what makes it refuse to wipe our LUNs or build a volume
+# group on them. The device helpers are stubbed; the decision is PVE's own.
+# ---------------------------------------------------------------------------
+SKIP: {
+    skip "this Proxmox VE has no PVE::Storage::SAN (before 9.3)", 6
+        unless eval { require PVE::Storage::SAN; 1 };
+
+    no warnings 'redefine', 'once';
+    my $IQN = 'iqn.2007-11.com.nimblestorage:g-1234';
+    local *PVE::Storage::LVMPlugin::lun_volume_groups = sub { [] };
+    local *PVE::Storage::SAN::lun_partitions          = sub { [] };
+    local *PVE::Storage::SAN::lun_paths               = sub { ['/dev/sdzz'] };
+    local *PVE::ISCSI::Topology::device_map           = sub { { sdzz => { target => $IQN } } };
+
+    my $lun = { devpath => '/dev/mapper/2deadbeef', wwid => '2deadbeef' };
+    for my $type (qw(hpemsa hpenimble)) {
+        my $plugin = PVE::Storage::Plugin->lookup($type);
+        ok($plugin->options()->{target}, "$type lists 'target' in its options");
+
+        my $cfg = { ids => { st1 => { type => $type, content => { images => 1 } } } };
+        my $ok = eval { PVE::Storage::SAN::assert_lun_unreferenced($cfg, $lun); 1 };
+        my $err = $@;
+        ok($ok || $err !~ /st1/, "$type without 'target': PVE does not recognise the LUN as ours")
+            or diag($err);
+
+        $cfg->{ids}{st1}{target} = $IQN;
+        ok(!eval { PVE::Storage::SAN::assert_lun_unreferenced($cfg, $lun); 1 }
+                && $@ =~ /storage 'st1' serves images from this target/,
+            "$type with 'target': PVE refuses the LUN, naming the storage") or diag($@);
+    }
+}
+
 done_testing();

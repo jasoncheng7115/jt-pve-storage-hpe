@@ -132,7 +132,14 @@ block(sub {
         for qw(msa-lun-id-base msa-tier-affinity msa-snapshot-retention);
     ok(!$adv->{'msa-pool'},
         "'msa-pool' is on the first page, with the other options 'pvesm add' requires");
-    my @undeclared = grep { !$props->{$_} } sort keys %$adv;
+    # 'target' is ISCSIPlugin's property: listed in options(), never declared
+    # here (a second declaration kills SectionConfig::init on the node).
+    require PVE::Storage::ISCSIPlugin;
+    ok(PVE::Storage::ISCSIPlugin->properties()->{target},
+        "'target' is declared by PVE's ISCSIPlugin");
+    ok(!$props->{target}, '... and not by this plugin');
+    ok($adv->{target}, "'target' is under Advanced in the dialog");
+    my @undeclared = grep { !$props->{$_} && $_ ne 'target' } sort keys %$adv;
     is_deeply(\@undeclared, [], 'every Advanced entry names a declared property');
 });
 

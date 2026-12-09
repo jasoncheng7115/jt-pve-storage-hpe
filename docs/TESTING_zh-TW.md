@@ -71,7 +71,7 @@ make unit-nopve      # 在沒有 Proxmox VE 的機器上，照 CI 的方式跑
 make release-check   # 以上全部，再加上版本一致性檢查
 ```
 
-在 Proxmox VE 節點上，`make unit` 大約執行 7,200 個測試（0.9.0 是 7,213 個；執行結果會印出確切數字，`make release-check` 會拿文件網站上的數字和它比對）。沒有一個需要儲存伺服器或裝置。會載入 `PVE::Storage::Plugin` 的測試，在沒有 Proxmox VE 的機器上會自行跳過；`make unit-nopve` 就是照這種方式跑，和 CI 相同。
+在 Proxmox VE 節點上，`make unit` 大約執行 7,200 個測試（0.9.1 是 7,238 個；執行結果會印出確切數字，`make release-check` 會拿文件網站上的數字和它比對）。沒有一個需要儲存伺服器或裝置。會載入 `PVE::Storage::Plugin` 的測試，在沒有 Proxmox VE 的機器上會自行跳過；`make unit-nopve` 就是照這種方式跑，和 CI 相同。
 
 | 檔案 | 保護的是什麼 |
 |---|---|
@@ -195,6 +195,7 @@ make release-check   # 以上全部，再加上版本一致性檢查
 | 19 | session 被拒絕或過期時的訊息文字，跟著帳號的語系 | 用戶端在 `response` 文字說 session 無效時會重新登入，而這個比對是英文 | 用戶端也會自行每 15 分鐘重新登入一次；在這一項有答案之前，外掛使用的帳號語系請維持英文 | 把帳號的逾時設短，讓 session 過期 |
 | 20 | `show maps` 中的存取值 | 佔位列是用 `access-numeric 0` 辨識的 | HPE 記載 0 not-mapped、1 no-access、2 read-only、3 read-write。相關專案在 ME4024 上記錄的 `1` 是 read-only；操作人員手動建立的 `no-access` 對應會被當成對應 | 以 read-write 對應之後執行 `show maps` |
 | 21 | MSA 2060、2062 與 1060 | 預期可以運作；它們的手冊（ED5）指令相同 | 沒有任何機型被另外處理 | 其中任何一台 |
+| 22 | iSCSI 連接埠的 `target-id`，與核心 session 回報的 target 名稱完全相同 | 只有在兩者一字不差時，`target`（0.9.1）才能讓 PVE 9.3 的 SAN 程式保護 LUN | 外掛拿 `target` 與 `target-id` 比對並提醒；PVE 拿它與 session 比對。`t/15` 以假的 session 執行 PVE 自己的檢查 | 比對 `show ports` 與 `iscsiadm -m session`；再看 SAN 頁面的「使用者」欄 |
 
 **SAS 沒有實作**，這和「未驗證」不是同一件事：`hpe-protocol` 只接受 `iscsi` 與 `fc`，所以根本無法設定成 SAS。CLI 那一側不需要改，但主機那一側（initiator 識別碼、探索）必須另外寫，而在有儲存伺服器可以核對之前，不應該為它寫任何東西。
 
@@ -238,6 +239,7 @@ make release-check   # 以上全部，再加上版本一致性檢查
 | N26 | FC：initiator 以冒號格式 `aa:bb:...` 的 WWPN 加入；群組的 FC target 匯出每一個磁碟區 | FC 資料路徑 | 送冒號格式，兩邊比對時都去掉分隔符號、不分大小寫 | 一個 FC 群組 |
 | N27 | 哪些 NimbleOS 版本與機型具備本外掛用到的 GST、`inherit_acl`、`expiry_after`；HPE 的 SDK 涵蓋 NimbleOS 5.0 以上；Alletra 5000/6000 執行 NimbleOS 6.x | 較舊的 CS 系列可能沒有 | 不依版本號分支：程式讀的是欄位與錯誤碼。每個儲存區記一次 `version_current` | 盡可能多個版本的 `groups.json` |
 | N28 | 下表的欄位名稱 | 外掛讀取的每一列 | 讀不到的值是「不知道」，破壞性的路徑遇到它就拒絕（`t/24`） | 步驟 N0 |
+| N29 | 在 GST 下，`group_target_name` 與核心 session 回報的 target 名稱完全相同 | 同 MSA 清單第 22 項：兩者不同時，`target` 什麼也保護不了 | 同第 22 項 | 比對 `groups.json` 與 `iscsiadm -m session`；再看 SAN 頁面的「使用者」欄 |
 
 不支援，而不是未驗證：Volume Scoped Target（透過每個磁碟區各自的 target 走 iSCSI）、走連接埠 443 的多租戶存取、Peer Persistence（同步複寫），以及 volume collection：外掛從不建立它，拒絕倒回它的成員，而儲存伺服器會拒絕刪除它的成員（`SM_vol_assoc_volcoll`）。
 

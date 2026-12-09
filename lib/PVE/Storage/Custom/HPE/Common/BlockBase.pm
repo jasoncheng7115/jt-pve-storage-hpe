@@ -1117,6 +1117,8 @@ sub _activate_fc {
         udev_refresh();
     }
 
+    eval { $class->_check_san_target($storeid, $scfg, undef) };
+
     # activate_storage runs every ~10s per node per storage, so an
     # unconditional warn on a condition that persists is a line every ten
     # seconds in the journal — which buries whatever else is being logged.
@@ -1141,6 +1143,84 @@ sub _activate_fc {
     }
 
     return 1;
+}
+
+# PVE 9.3's SAN code (PVE::Storage::SAN) decides whether a LUN is in use by
+# owners it recognises: a volume group, an LVM base volume, an NVMe-oF
+# subsystem, or an iSCSI target named in some storage's 'target'. A plugin
+# has no way to claim its LUNs, so without 'target' every disk of this
+# storage that no process on THIS node holds open - a guest running on
+# another node, every stopped guest - is offered for wiping on the SAN page,
+# and passes the only check on every operation that creates a volume group
+# on a LUN (Add Shared LVM, 'pvesm add lvm --base', Disks > LVM and
+# LVM-Thin, Ceph OSD). 'target' is ISCSIPlugin's property; this plugin only
+# lists it in options(). Nothing else in PVE reads 'target' for a type other
+# than 'iscsi' (9.1.26: the multipath generator and storage.pm both check
+# the type), so it changes nothing but those ownership checks.
+#
+# This compares it with the target names the array returned for the
+# portals, once a day per node: a wrong value, or - on a PVE that has the
+# SAN code - a missing one, is logged with the exact command. It never
+# writes storage.cfg: the file is cluster-wide, and a node still running a
+# plugin older than 0.9.1 drops the key whenever it writes the file.
+# FC has no target name, so on FC 'target' protects nothing; that is said
+# too, once a day.
+use constant SAN_TARGET_ADVICE_SECS => 86400;
+
+sub _pve_has_san_view {
+    return scalar(grep { !ref($_) && -e "$_/PVE/Storage/SAN.pm" } @INC) ? 1 : 0;
+}
+
+sub _check_san_target {
+    my ($class, $storeid, $scfg, $portals) = @_;
+
+    my $configured = $scfg->{target};
+    $configured = undef unless defined $configured && length $configured;
+
+    if (!defined $portals) {
+        return 0 unless defined $configured;
+        return $class->_warn_once($storeid, 'san-target',
+            "Storage '$storeid': 'target' is set ('$configured'), but this"
+          . " storage uses Fibre Channel, which has no iSCSI target name."
+          . " Proxmox VE's SAN code recognises LUNs only by an iSCSI target,"
+          . " so 'target' protects nothing here: never wipe this storage's LUNs"
+          . " or create a volume group on them. Remove it with 'pvesm set"
+          . " $storeid --delete target'.",
+            interval => SAN_TARGET_ADVICE_SECS);
+    }
+
+    my %served;
+    for my $p (@{ $portals // [] }) {
+        next unless ref($p) eq 'HASH';
+        my $iqn = $p->{iqn};
+        $served{$iqn} = 1 if defined $iqn && !ref($iqn) && length $iqn;
+    }
+    return 0 unless %served;
+    return 0 if defined $configured && $served{$configured};
+    return 0 if !defined $configured && !$class->_pve_has_san_view();
+
+    my @names = sort keys %served;
+    my $msg = defined $configured
+        ? "Storage '$storeid': 'target' is '$configured', but the array serves"
+          . " iSCSI target " . join(', ', map { "'$_'" } @names) . "."
+          . " Proxmox VE's SAN code then does not see this storage's LUNs as"
+          . " in use."
+        : "Storage '$storeid': 'target' is not set. Proxmox VE's SAN page"
+          . " (Node > SAN) then offers this storage's LUNs for wiping on every"
+          . " node where no process holds them open - including disks of"
+          . " guests running on another node - and creating an LVM volume"
+          . " group on one is not refused either.";
+
+    # Printed as a command only when it can be pasted as one.
+    my ($suggest) = grep { /\A[A-Za-z0-9.:_-]+\z/ } @names;
+    $msg .= defined $suggest
+        ? " Once every node runs this package 0.9.1 or later: 'pvesm set"
+          . " $storeid --target $suggest'."
+        : " Set 'target' to the array's iSCSI target name once every node"
+          . " runs this package 0.9.1 or later.";
+
+    return $class->_warn_once($storeid, 'san-target', $msg,
+        interval => SAN_TARGET_ADVICE_SECS);
 }
 
 sub _activate_iscsi {
@@ -1247,6 +1327,10 @@ sub _activate_iscsi {
               . " to the nodes that can reach it.";
         die "$msg\n";
     }
+
+    # Uses the target names the array already returned with the portals: no
+    # array call is added to this path (rule 18/19).
+    eval { $class->_check_san_target($storeid, $scfg, $portals) };
 
     if ($class->_should_rescan($storeid, $scfg, $forced_rescan)) {
         $class->_mark_rescan($storeid);

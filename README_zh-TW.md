@@ -6,7 +6,7 @@ HPE MSA 與 HPE Nimble Storage／Alletra 5000/6000 儲存伺服器的 Proxmox VE
 
 > ## ⚠️ 測試版：從未在 HPE MSA 或 Nimble 上跑過
 >
-> **這是 0.9.0~beta1。** 安裝後會在節點上註冊兩個 storage type：`hpemsa`（HPE MSA，0.4.0 起）
+> **這是 0.9.1~beta1。** 安裝後會在節點上註冊兩個 storage type：`hpemsa`（HPE MSA，0.4.0 起）
 > 與 `hpenimble`（HPE Nimble Storage 與 HPE Alletra 5000／6000，0.8.0 起）。這裡沒有任何東西在這兩種
 > 儲存伺服器上跑過，也沒有模擬器可以跑：所有面向儲存伺服器的部分都依照 HPE 公開的文件（MSA 的
 > CLI Reference Guide、NimbleOS 的 REST API Reference）撰寫，拿會拒絕文件上說儲存伺服器會拒絕之請求的
@@ -131,7 +131,9 @@ pvesm add hpenimble nimble1 \
 > **PVE 9.3：絕不要抹除這些 LUN，或在上面建立 LVM volume group**，不論從哪裡：SAN 頁面、新增共用 LVM、
 > `pvesm add lvm --base`、磁碟 → LVM 或 LVM-Thin，或是 Ceph OSD。PVE 認不出 LUN 屬於本外掛，
 > 會把停機中客體的磁碟，以及執行中客體在其他每個節點上的磁碟，都列為未使用。
-> 抹除就會毀掉儲存伺服器上的磁碟。詳見 [TROUBLESHOOTING](docs/TROUBLESHOOTING_zh-TW.md) 的「PVE 9.3」一節。
+> 抹除就會毀掉儲存伺服器上的磁碟。iSCSI 儲存區在每台節點都升級到 0.9.1 以後，請把 `target` 設為儲存伺服器的
+> iSCSI target 名稱，PVE 就會對這些 LUN 拒絕這兩種操作（[CONFIGURATION](docs/CONFIGURATION_zh-TW.md)）；FC 沒有對應的做法。
+> 詳見 [TROUBLESHOOTING](docs/TROUBLESHOOTING_zh-TW.md) 的「PVE 9.3」一節。
 
 ## 文件
 

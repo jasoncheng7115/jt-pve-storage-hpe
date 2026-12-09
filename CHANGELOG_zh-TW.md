@@ -5,6 +5,18 @@ English version: [CHANGELOG.md](CHANGELOG.md)
 
 版本規則：小版號逐次遞增，到 .99 才進位到次版號：0.1.0、0.1.1、……、0.1.99，然後 0.2.0。所有 0.x 版本都屬於預先發行版；1.0.0 的門檻是實機測試通過。
 
+## [0.9.1~beta1] - 2026-12-10
+
+### 新增
+- 兩種 storage type 都接受 `target`，也就是 PVE 內建 iSCSI 儲存的屬性（列在選項中、絕不重複宣告：重複宣告會讓節點上所有儲存失效）。
+  設為儲存伺服器的 iSCSI target 名稱後，PVE 9.3 不論從哪條路徑（SAN 頁面的抹除、新增共用 LVM、`pvesm add lvm --base`、
+  磁碟 → LVM 與 LVM-Thin、Ceph OSD），都會拒絕抹除這個儲存區的 LUN，也拒絕在上面建立 volume group；SAN 頁面的「使用者」欄也會列出這個儲存區。
+  `t/15` 直接執行 PVE 自己的檢查。
+  - **等每台節點都升級到 0.9.1 以後再設定。** 舊版外掛會記錄 `unexpected property 'target'`，而且那台節點寫入 `storage.cfg` 時會把這個鍵丟掉。
+  - 外掛在每台節點上每天比對一次這個值與儲存伺服器為 portal 回報的 target 名稱（不多發請求），缺少或錯誤時記錄完整的 `pvesm set` 指令。
+    外掛絕不自己寫入設定。
+  - FC 沒有 target 名稱，也沒有對應的做法；FC 儲存區設了 `target` 什麼也保護不了，外掛會提醒。
+
 ## [0.9.0~beta1] - 2026-12-09
 
 ### 新增

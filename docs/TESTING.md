@@ -103,7 +103,7 @@ make unit-nopve      # the suite as CI runs it, on a machine without Proxmox VE
 make release-check   # all of the above, plus version consistency
 ```
 
-`make unit` runs about 7,200 tests on a Proxmox VE node (7,213 at 0.9.0; the
+`make unit` runs about 7,200 tests on a Proxmox VE node (7,238 at 0.9.1; the
 run prints the exact figure, and `make release-check`
 compares the documentation site's figure against it). None of them needs an
 array or a device. Tests that load `PVE::Storage::Plugin` skip themselves on
@@ -266,6 +266,7 @@ chosen to fail safe rather than to act on a guess.
 | 19 | The text of a refused or expired session, in the account's locale | the client re-logs in when the `response` text says the session is invalid, and that match is in English | the client also re-logs in on its own every 15 minutes; keep the plugin account's locale English until this is answered | let a session expire with the account's timeout set short |
 | 20 | Access values in `show maps` | the placeholder row is recognised by `access-numeric 0` | HPE documents 0 not-mapped, 1 no-access, 2 read-only, 3 read-write. The related project recorded `1` as read-only on the ME4024; a `no-access` mapping an operator made by hand is treated as a mapping | `show maps` after mapping read-write |
 | 21 | MSA 2060, 2062 and 1060 | expected to work; the guide for them (ED5) shows the same commands | none is treated differently | any of them |
+| 22 | The `target-id` of an iSCSI port is the exact target name the kernel's session reports | `target` (0.9.1) protects a LUN from PVE 9.3's SAN code only if it equals the session's target name, character for character | the plugin compares `target` with `target-id` and advises; PVE compares it with the session. `t/15` runs PVE's own check with a stubbed session | `show ports` against `iscsiadm -m session`; then the SAN page's Used By column |
 
 **SAS is not implemented**, which is not the same as unverified:
 `hpe-protocol` accepts only `iscsi` and `fc`, so a storage cannot be
@@ -321,6 +322,7 @@ to fail safe. The steps named in the last column are in
 | N26 | FC: an initiator is added as a WWPN in the colon form `aa:bb:...`; the group's FC target exports every volume | the FC data path | the colon form is sent, and WWPNs are compared without separators or case on both sides | an FC group |
 | N27 | Which NimbleOS releases and models carry what this plugin uses: GST, `inherit_acl`, `expiry_after`; HPE's SDKs cover NimbleOS 5.0 and later; Alletra 5000/6000 run NimbleOS 6.x | older CS-series arrays may lack them | nothing branches on the version: the code reads fields and codes. `version_current` is logged once per storage | `groups.json` from as many releases as possible |
 | N28 | The field names in the table below | every row the plugin reads | an unreadable value is "not known", and a destructive path refuses on it (`t/24`) | step N0 |
+| N29 | `group_target_name` is the exact target name the kernel's session reports under GST | as row 22 of the MSA register: `target` protects nothing if the two differ | as row 22 | `groups.json` against `iscsiadm -m session`; the SAN page's Used By column |
 
 Not supported, rather than unverified: a Volume Scoped Target (iSCSI through
 per-volume targets), multi-tenant access on port 443, Peer Persistence

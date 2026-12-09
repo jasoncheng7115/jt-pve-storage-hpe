@@ -7,7 +7,7 @@ Proxmox VE storage plugin for HPE MSA and for HPE Nimble Storage / Alletra
 
 > ## ⚠️ BETA — NEVER RUN ON AN HPE MSA OR NIMBLE
 >
-> **This is 0.9.0~beta1.** Installing it registers two storage types on the
+> **This is 0.9.1~beta1.** Installing it registers two storage types on the
 > node: `hpemsa` (HPE MSA, since 0.4.0) and `hpenimble` (HPE Nimble Storage
 > and HPE Alletra 5000/6000, since 0.8.0). Nothing in it has run against
 > either array, and there is no simulator to run it against: everything
@@ -163,7 +163,10 @@ with `multipath -f /dev/mapper/<wwid>`.
 > Disks → LVM or LVM-Thin, or a Ceph OSD. PVE cannot tell that a LUN belongs
 > to this plugin, and lists a stopped guest's disk, or a running
 > guest's disk on every other node, as unused. Wiping one destroys the disk
-> on the array. See
+> on the array. On iSCSI, set `target` to the array's iSCSI target name once
+> every node runs 0.9.1 or later, and PVE refuses both operations for these
+> LUNs ([CONFIGURATION](docs/CONFIGURATION.md#target-iscsi-pve-93)); FC has
+> no equivalent. See
 > [TROUBLESHOOTING](docs/TROUBLESHOOTING.md#pve-93-the-san-views-list-this-plugins-volumes-as-unused).
 
 ## Documentation

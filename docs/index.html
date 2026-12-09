@@ -12,7 +12,7 @@
 <meta property="og:description" content="HPE MSA and HPE Nimble / Alletra 5000/6000 storage plugin for Proxmox VE. Snapshots, linked clones, multipath. Beta, never run on an HPE MSA or a Nimble. Open source, MIT License.">
 <meta property="og:url" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/">
 <meta property="og:site_name" content="jt-pve-storage-hpe">
-<meta property="og:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.9.0">
+<meta property="og:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.9.1">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="jt-pve-storage-hpe — HPE MSA Storage Plugin for Proxmox VE">
@@ -21,7 +21,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="jt-pve-storage-hpe">
 <meta name="twitter:description" content="HPE MSA and HPE Nimble / Alletra 5000/6000 storage plugin for Proxmox VE. Beta. Open source, MIT License.">
-<meta name="twitter:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.9.0">
+<meta name="twitter:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.9.1">
 
 <link rel="stylesheet" href="style.css">
 </head>
@@ -198,7 +198,7 @@
     <div class="hero__glow"></div>
     <div class="hero__glow-left"></div>
     <div class="hero__content">
-        <div class="hero__badge">v0.9.0~beta1 <span class="hero__badge-sep"></span> MIT License</div>
+        <div class="hero__badge">v0.9.1~beta1 <span class="hero__badge-sep"></span> MIT License</div>
         <h1 class="hero__title">jt-pve-storage-hpe</h1>
         <p class="hero__project-desc">
             <span class="lang-en">HPE MSA and HPE Nimble / Alletra 5000/6000 Storage Plugin for Proxmox VE</span>
@@ -761,8 +761,8 @@
             </p>
             <pre><span class="cmd">sha256sum</span> -c SHA256SUMS --ignore-missing <span class="comment"># must say OK before installing</span></pre>
             <p>
-                <span class="lang-en">Check the sum before installing: this package writes to <code>/etc/multipath/conf.d</code> and talks to your array. The file name spells the version with a dot (<code>..._0.9.0.beta1-1_all.deb</code>) because GitHub will not serve an asset name containing <code>~</code>; the version inside the package is unchanged.</span>
-                <span class="lang-zh">安裝前先核對雜湊值：這個套件會寫入 <code>/etc/multipath/conf.d</code>，也會與你的儲存伺服器通訊。檔名裡的版本用點分隔（<code>..._0.9.0.beta1-1_all.deb</code>），因為 GitHub 不會提供檔名含 <code>~</code> 的附件；套件內部的版本不變。</span>
+                <span class="lang-en">Check the sum before installing: this package writes to <code>/etc/multipath/conf.d</code> and talks to your array. The file name spells the version with a dot (<code>..._0.9.1.beta1-1_all.deb</code>) because GitHub will not serve an asset name containing <code>~</code>; the version inside the package is unchanged.</span>
+                <span class="lang-zh">安裝前先核對雜湊值：這個套件會寫入 <code>/etc/multipath/conf.d</code>，也會與你的儲存伺服器通訊。檔名裡的版本用點分隔（<code>..._0.9.1.beta1-1_all.deb</code>），因為 GitHub 不會提供檔名含 <code>~</code> 的附件；套件內部的版本不變。</span>
             </p>
         </div>
     </div>
@@ -864,8 +864,8 @@
     </h2>
 
     <div class="alert alert--danger">
-        <span class="lang-en"><strong>PVE 9.3: never wipe these LUNs or create an LVM volume group on them</strong>, by any route: the SAN views, Add Shared LVM, <code>pvesm add lvm --base</code>, Disks &rarr; LVM or LVM-Thin, or a Ceph OSD. PVE cannot tell that a LUN belongs to this plugin, and lists a stopped guest&rsquo;s disk, or a running guest&rsquo;s disk on every other node, as unused. Wiping one destroys the disk on the array. See <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TROUBLESHOOTING.md#pve-93-the-san-views-list-this-plugins-volumes-as-unused">TROUBLESHOOTING</a>.</span>
-        <span class="lang-zh"><strong>PVE 9.3：絕不要抹除這些 LUN，或在上面建立 LVM volume group</strong>，不論從哪裡：SAN 頁面、新增共用 LVM、<code>pvesm add lvm --base</code>、磁碟 &rarr; LVM 或 LVM-Thin，或是 Ceph OSD。PVE 認不出 LUN 屬於本外掛，會把停機中客體的磁碟，以及執行中客體在其他每個節點上的磁碟，都列為未使用。抹除就會毀掉儲存伺服器上的磁碟。詳見 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TROUBLESHOOTING_zh-TW.md">TROUBLESHOOTING</a>。</span>
+        <span class="lang-en"><strong>PVE 9.3: never wipe these LUNs or create an LVM volume group on them</strong>, by any route: the SAN views, Add Shared LVM, <code>pvesm add lvm --base</code>, Disks &rarr; LVM or LVM-Thin, or a Ceph OSD. PVE cannot tell that a LUN belongs to this plugin, and lists a stopped guest&rsquo;s disk, or a running guest&rsquo;s disk on every other node, as unused. Wiping one destroys the disk on the array. On iSCSI, set <code>target</code> to the array&rsquo;s iSCSI target name once every node runs 0.9.1 or later, and PVE refuses both operations for these LUNs (<a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/CONFIGURATION.md#target-iscsi-pve-93">CONFIGURATION</a>); FC has no equivalent. See <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TROUBLESHOOTING.md#pve-93-the-san-views-list-this-plugins-volumes-as-unused">TROUBLESHOOTING</a>.</span>
+        <span class="lang-zh"><strong>PVE 9.3：絕不要抹除這些 LUN，或在上面建立 LVM volume group</strong>，不論從哪裡：SAN 頁面、新增共用 LVM、<code>pvesm add lvm --base</code>、磁碟 &rarr; LVM 或 LVM-Thin，或是 Ceph OSD。PVE 認不出 LUN 屬於本外掛，會把停機中客體的磁碟，以及執行中客體在其他每個節點上的磁碟，都列為未使用。抹除就會毀掉儲存伺服器上的磁碟。iSCSI 儲存區在每台節點都升級到 0.9.1 以後，請把 <code>target</code> 設為儲存伺服器的 iSCSI target 名稱，PVE 就會對這些 LUN 拒絕這兩種操作（<a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/CONFIGURATION_zh-TW.md">CONFIGURATION</a>）；FC 沒有對應的做法。詳見 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TROUBLESHOOTING_zh-TW.md">TROUBLESHOOTING</a>。</span>
     </div>
 
     <h3 class="subsection-title">
@@ -991,6 +991,8 @@
                     <td><span class="lang-en">iSCSI only. Wall-clock budget for the portal discovery and login loop. <code>0</code> disables it</span><span class="lang-zh">僅限 iSCSI。portal 探索與登入迴圈的總時間預算。<code>0</code> 表示停用</span></td></tr>
                 <tr><td><code>hpe-rescan-interval</code></td><td><code>300</code></td>
                     <td><span class="lang-en">Minimum seconds between periodic SAN rescans. <code>0</code> rescans on every activation</span><span class="lang-zh">週期性 SAN 重新掃描的最小間隔秒數。<code>0</code> 表示每次啟用都掃描</span></td></tr>
+                <tr><td><code>target</code></td><td>&mdash;</td>
+                    <td><span class="lang-en">iSCSI, PVE 9.3, since 0.9.1. The array&rsquo;s iSCSI target name; PVE&rsquo;s own property. With it, PVE refuses to wipe these LUNs or build a volume group on them. Set it once every node runs 0.9.1 or later</span><span class="lang-zh">iSCSI、PVE 9.3，0.9.1 起。儲存伺服器的 iSCSI target 名稱；這是 PVE 自己的屬性。設定後，PVE 會拒絕抹除這些 LUN，也拒絕在上面建立 volume group。請等每台節點都升級到 0.9.1 以後再設定</span></td></tr>
                 <tr><td><code>hpe-rollback-any-snapshot</code></td><td><code>0</code></td>
                     <td><span class="lang-en">Allow rolling back to a snapshot that is not the most recent. Off because HPE does not document what a rollback does to the snapshots taken after the one restored</span><span class="lang-zh">允許倒回到不是最新的快照。預設關閉，因為 HPE 沒有說明倒回之後，那些在目標快照之後建立的快照會怎麼樣</span></td></tr>
             </tbody>
@@ -1568,8 +1570,8 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
         <span class="lang-zh">驗證狀態</span>
     </h2>
     <p class="section-subtitle">
-        <span class="lang-en">7,213 unit tests run without an array or a device. What they cannot tell you is whether the field names are right or whether a device ever appears; only an MSA or a Nimble can, and neither has yet.</span>
-        <span class="lang-zh">7,213 個單元測試在沒有儲存伺服器、也沒有裝置的情況下執行。它們無法告訴你欄位名稱對不對、裝置會不會出現；只有 MSA 或 Nimble 能回答，而目前兩者都還沒有任何一台跑過。</span>
+        <span class="lang-en">7,238 unit tests run without an array or a device. What they cannot tell you is whether the field names are right or whether a device ever appears; only an MSA or a Nimble can, and neither has yet.</span>
+        <span class="lang-zh">7,238 個單元測試在沒有儲存伺服器、也沒有裝置的情況下執行。它們無法告訴你欄位名稱對不對、裝置會不會出現；只有 MSA 或 Nimble 能回答，而目前兩者都還沒有任何一台跑過。</span>
     </p>
 
     <h3 class="subsection-title">
@@ -1924,6 +1926,15 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
         <span class="lang-en">Changelog</span>
         <span class="lang-zh">變更紀錄</span>
     </h2>
+
+    <div class="changelog-entry">
+        <div class="changelog-version">v0.9.1~beta1</div>
+        <div class="changelog-date">2026-12-10</div>
+        <div class="changelog-summary">
+            <span class="lang-en">Both storage types accept <code>target</code>, PVE&rsquo;s own iSCSI property. Set to the array&rsquo;s iSCSI target name, it makes PVE 9.3 refuse to wipe this storage&rsquo;s LUNs or create a volume group on them, by every route, and the SAN page lists the storage under Used By. Set it only once every node runs 0.9.1: an older plugin drops it when it writes <code>storage.cfg</code>. The plugin compares it once a day per node with the name the array returned, logs the exact <code>pvesm set</code> command when it is missing or wrong, and never writes the configuration itself. FC has no equivalent. Never run on an HPE MSA or a Nimble.</span>
+            <span class="lang-zh">兩種 storage type 都接受 PVE 自己的 iSCSI 屬性 <code>target</code>。設為儲存伺服器的 iSCSI target 名稱後，PVE 9.3 不論從哪條路徑，都會拒絕抹除這個儲存區的 LUN，也拒絕在上面建立 volume group，SAN 頁面的「使用者」欄也會列出這個儲存區。請等每台節點都升級到 0.9.1 再設定：舊版外掛寫入 <code>storage.cfg</code> 時會把它丟掉。外掛每台節點每天比對一次它與儲存伺服器回報的名稱，缺少或錯誤時記錄完整的 <code>pvesm set</code> 指令，絕不自己寫入設定。FC 沒有對應的做法。從未在 HPE MSA 或 Nimble 上跑過。</span>
+        </div>
+    </div>
 
     <div class="changelog-entry">
         <div class="changelog-version">v0.9.0~beta1</div>

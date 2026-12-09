@@ -1123,6 +1123,14 @@ running it, even a running guest's disk is listed as `unused`; a stopped
 guest's disk, a template and the clone a backup reads through are `unused`
 everywhere.
 
+**On iSCSI, set `target`** (0.9.1, once every node runs it): PVE then
+refuses both operations for every LUN this node reaches through the array's
+target, and the SAN page shows the storage under Used By. See
+[CONFIGURATION](CONFIGURATION.md#target-iscsi-pve-93). If the plugin logged
+`'target' is not set` or `'target' is '...', but the array serves`, that
+line carries the exact `pvesm set` command. On FC there is no equivalent:
+the rest of this section is the only protection.
+
 Before acting on a LUN there, look it up on the array. A volume of this plugin
 is named `pve-<storeid>-...` (or `<hpe-name-prefix>-<storeid>-...`). On a node
 with an `hpemsa` storage, a LUN whose vendor is HP or HPE and whose product is

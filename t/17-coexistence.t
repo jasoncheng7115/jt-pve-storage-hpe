@@ -96,11 +96,15 @@ SKIP: {
 my @foreign = grep { !/^(?:hpe|msa|nimble)-[a-z0-9-]+\z/ } sort keys %ours;
 is_deeply(\@foreign, [], 'every option we declare is hpe-*, msa-* or nimble-*');
 
-# The options list may also name PVE's own (nodes, disable, content, shared);
+# The options list may also name PVE's own (nodes, disable, content, shared,
+# and ISCSIPlugin's target, which PVE 9.3's SAN code reads for any type);
 # those are not declared by us and do not collide.
-my @opt_foreign = grep { !/^(?:hpe|msa|nimble)-/ && !/^(?:nodes|disable|content|shared)\z/ }
+my @opt_foreign = grep { !/^(?:hpe|msa|nimble)-/ && !/^(?:nodes|disable|content|shared|target)\z/ }
     sort keys %{ $SCHEMA->common_options() };
 is_deeply(\@opt_foreign, [], 'the options list names nothing else of a third party');
+ok($SCHEMA->common_options()->{target}, "'target' is in the options list");
+ok(!$SCHEMA->common_properties()->{target},
+    "... and never declared: ISCSIPlugin owns it, and a second declaration kills SectionConfig::init");
 
 {
     local $ENV{PVE_HPE_STATE_DIR};

@@ -7,6 +7,26 @@ Versioning: the patch number increments per release and runs to .99 before
 the minor number moves — 0.1.0, 0.1.1, … 0.1.99, then 0.2.0. Every 0.x
 release is a prerelease; 1.0.0 is the on-hardware test pass.
 
+## [0.9.1~beta1] - 2026-12-10
+
+### Added
+- Both storage types accept `target`, the in-tree property of PVE's own
+  iSCSI storage (listed in the options, never declared: a second declaration
+  would stop every storage on the node). Set to the array's iSCSI target
+  name, it makes PVE 9.3 refuse to wipe this storage's LUNs or create a
+  volume group on them, by every route (the SAN page's Wipe, Add Shared LVM,
+  `pvesm add lvm --base`, Disks > LVM and LVM-Thin, a Ceph OSD), and the
+  SAN page lists the storage under Used By. `t/15` runs PVE's own check.
+  - **Set it only once every node runs 0.9.1 or later.** An older plugin
+    logs `unexpected property 'target'` and drops the key when that node
+    writes `storage.cfg`.
+  - Once a day on each node the plugin compares it with the target name the
+    array returned for its portals (no extra request), and logs a missing or
+    wrong value with the exact `pvesm set` command. It never writes the
+    configuration itself.
+  - FC has no target name and no equivalent; `target` on an FC storage
+    protects nothing, and the plugin says so.
+
 ## [0.9.0~beta1] - 2026-12-09
 
 ### Added

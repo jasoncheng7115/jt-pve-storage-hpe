@@ -215,6 +215,12 @@ sub common_options {
         'hpe-activate-deadline'     => { optional => 1 },
         'hpe-rollback-any-snapshot' => { optional => 1 },
         'hpe-rescan-interval'       => { optional => 1 },
+        # ISCSIPlugin's property, listed here and never declared: a second
+        # declaration makes SectionConfig::init die and takes every storage
+        # on the node down. The array's iSCSI target name; PVE 9.3's SAN code
+        # recognises this storage's LUNs by it. See BlockBase
+        # _check_san_target.
+        target  => { optional => 1 },
         nodes   => { optional => 1 },
         disable => { optional => 1 },
         content => { optional => 1 },
@@ -233,7 +239,7 @@ sub advanced_properties {
             hpe-name-prefix hpe-cluster-name
             hpe-device-timeout hpe-portal-probe-timeout hpe-status-timeout
             hpe-activate-deadline hpe-rescan-interval
-            hpe-rollback-any-snapshot
+            hpe-rollback-any-snapshot target
         )
     };
 }

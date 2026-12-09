@@ -215,6 +215,41 @@ Because NimbleOS requires it:
 - `nodes` limits the storage to the nodes that are on the fabric or can
   reach the iSCSI ports.
 
+### `target` (iSCSI, PVE 9.3)
+
+`target` is the in-tree property of PVE's own iSCSI storage; since 0.9.1
+this plugin accepts it too, and never declares it (a second declaration would
+stop every storage on the node). Set it to the array's iSCSI target name.
+
+PVE 9.3's SAN code cannot ask a third-party plugin which LUNs are its own. It
+recognises an owner only by a volume group, an LVM base volume, an NVMe-oF
+subsystem, or an iSCSI target named in some storage's `target`. With
+`target` set, PVE refuses to wipe a LUN this node reaches through that target
+or to create a volume group on it, by every route (the SAN page's Wipe, Add
+Shared LVM, `pvesm add lvm --base`, Disks → LVM or LVM-Thin, a Ceph OSD), and
+the SAN page lists the storage under Used By.
+
+```bash
+pvesm set msa1 --target <the array's iSCSI target name>
+```
+
+- **Set it only once every node runs 0.9.1 or later.** `storage.cfg` is
+  cluster-wide. A node with an older version of this plugin logs `unexpected
+  property 'target'` on every read of the file, and drops the key whenever
+  it writes the file.
+- **The name:** on an MSA, the `target-id` of its iSCSI ports; on a Nimble,
+  the group's `group_target_name`. `iscsiadm -m session` shows it as the last
+  field of each of this storage's sessions. The plugin also compares it, once
+  a day on each node, with the name the array returned for its portals (no
+  extra request), and logs a missing or wrong value together with the exact
+  `pvesm set` command. It never writes `storage.cfg` itself.
+- **FC has no equivalent.** There is no target name on FC, so PVE cannot be
+  told about FC LUNs at all; `target` on an FC storage protects nothing, and
+  the plugin says so once a day. On FC the rule in
+  [TROUBLESHOOTING](TROUBLESHOOTING.md#pve-93-the-san-views-list-this-plugins-volumes-as-unused)
+  is the only protection.
+- It is a second line, not a licence: the rule stays "never wipe these LUNs".
+
 ## Examples
 
 Adding the storage. The password is given here and stored apart from

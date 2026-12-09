@@ -182,6 +182,29 @@ hpenimble: nimfc
 - 這個類型的 `shared` 永遠是 `1`：不論設定中有沒有這一行，PVE 都把它當成共享儲存。
 - `nodes` 用來把儲存區限定在接上 fabric、或連得到 iSCSI 連接埠的節點。
 
+### `target`（iSCSI，PVE 9.3）
+
+`target` 是 PVE 內建 iSCSI 儲存的屬性；從 0.9.1 起，本外掛也接受它，但絕不重複宣告（重複宣告會讓節點上所有儲存都失效）。
+請把它設為儲存伺服器的 iSCSI target 名稱。
+
+PVE 9.3 的 SAN 程式無法詢問第三方外掛哪些 LUN 是它的。它只認得幾種擁有者：volume group、LVM base 磁碟區、
+NVMe-oF 子系統，以及某個儲存區的 `target` 所指名的 iSCSI target。設了 `target` 之後，對於這台節點經由那個 target 連到的 LUN，
+PVE 會拒絕抹除，也會拒絕在上面建立 volume group，不論從哪條路徑（SAN 頁面的抹除、新增共用 LVM、`pvesm add lvm --base`、
+磁碟 → LVM 或 LVM-Thin、Ceph OSD）；SAN 頁面的「使用者」（Used By）欄也會列出這個儲存區。
+
+```bash
+pvesm set msa1 --target <儲存伺服器的 iSCSI target 名稱>
+```
+
+- **等每一台節點都升級到 0.9.1 以後再設定。** `storage.cfg` 是整個叢集共用的。裝著舊版外掛的節點每次讀這個檔案都會記錄
+  `unexpected property 'target'`，而且每次寫入這個檔案時都會把這個鍵丟掉。
+- **名稱：** MSA 是 iSCSI 連接埠的 `target-id`；Nimble 是群組的 `group_target_name`。`iscsiadm -m session`
+  會在這個儲存區每個 session 的最後一欄顯示它。外掛也會在每台節點上每天比對一次這個值與儲存伺服器為 portal 回報的名稱
+  （不多發任何請求），缺少或錯誤時記錄下來，並附上完整的 `pvesm set` 指令。外掛絕不自己寫入 `storage.cfg`。
+- **FC 沒有對應的做法。** FC 沒有 target 名稱，所以無法讓 PVE 認得 FC 的 LUN；FC 儲存區設了 `target` 什麼也保護不了，
+  外掛每天會提醒一次。FC 上唯一的保護，就是 [TROUBLESHOOTING](TROUBLESHOOTING_zh-TW.md) 的「PVE 9.3」一節所說的規則。
+- 這是第二道防線，不是許可：規則仍然是「絕不要抹除這些 LUN」。
+
 ## 範例
 
 新增儲存區。密碼在這裡提供，並與 `storage.cfg` 分開存放：

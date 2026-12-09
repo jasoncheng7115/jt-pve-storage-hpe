@@ -2436,4 +2436,66 @@ SKIP: {
     }
 }
 
+# 'target' for PVE 9.3's SAN code (0.9.1): compared with the target names the
+# array returned for the portals; advice once a day, never a write.
+{
+    Test::Plugin->reset_state();
+    my $dir = "$TMP/santarget";
+    mkdir $dir;
+
+    no warnings 'redefine', 'once';
+    no strict 'refs';
+    my $WS = 'PVE::Storage::Custom::HPE::Common::WwidState';
+    local *{"${WS}::state_dir"} = sub { $dir };
+    local *{"${WS}::lock_dir"}  = sub { $dir };
+    my $san = 1;
+    local *Test::Plugin::_pve_has_san_view = sub { $san };
+
+    my @warned;
+    local $SIG{__WARN__} = sub { push @warned, $_[0] };
+    my $IQN = 'iqn.2007-11.com.nimblestorage:g-1234';
+    my $portals = [ { portal => '192.0.2.10:3260', iqn => $IQN },
+                    { portal => '192.0.2.11:3260', iqn => $IQN } ];
+    my $check = sub {
+        my ($st, $scfg, $p) = @_;
+        @warned = ();
+        Test::Plugin->_check_san_target($st, $scfg, $p);
+        return join('', @warned);
+    };
+    my $sandir = sub { unlink glob("$dir/warned-*") };
+
+    is($check->('s1', { target => $IQN }, $portals), '', 'the right target: nothing said');
+    like($check->('s2', {}, $portals), qr/'target' is not set.*pvesm set s2 --target \Q$IQN\E/s,
+        'missing on a PVE with the SAN code: the exact command');
+    is($check->('s2', {}, $portals), '', '... once a day, not every poll');
+    $sandir->();
+    $san = 0;
+    is($check->('s3', {}, $portals), '', 'missing on a PVE without the SAN code: nothing to protect against');
+    $san = 1;
+    like($check->('s4', { target => 'iqn.x:wrong' }, $portals),
+        qr/'target' is 'iqn\.x:wrong', but the array serves iSCSI target '\Q$IQN\E'.*--target \Q$IQN\E/s,
+        'a wrong target: both names, and the command');
+    $san = 0;
+    $sandir->();
+    like($check->('s4', { target => 'iqn.x:wrong' }, $portals), qr/iqn\.x:wrong/,
+        '... said even without the SAN code, since the value is wrong');
+    $san = 1;
+    is($check->('s5', {}, []), '', 'no portals, no target names: nothing to compare with');
+    is($check->('s5', {}, [ { iqn => undef }, { iqn => [] }, 'x' ]), '', '... nor from unusable rows');
+    like($check->('s6', {}, [ { iqn => 'iqn.a:b c;rm' } ]), qr/Set 'target' to the array's iSCSI target name/,
+        'a name that cannot be pasted as a command is not printed as one');
+    unlike($check->('s6b', {}, [ { iqn => 'iqn.a:b c;rm' } ]), qr/pvesm set/, '... and no command at all');
+    my $two = $check->('s7', { target => 'iqn.b:2' },
+        [ { iqn => 'iqn.b:2' }, { iqn => 'iqn.a:1' } ]);
+    is($two, '', 'several target names: any one of them is enough (PVE matches any path\'s target)');
+
+    # FC: no target name exists.
+    is($check->('f1', {}, undef), '', 'FC without target: nothing said');
+    like($check->('f2', { target => $IQN }, undef), qr/Fibre Channel.*protects nothing.*--delete target/s,
+        'FC with target: it protects nothing, and how to remove it');
+
+    my @files = glob("$dir/warned-*");
+    ok(!grep({ !/warned-[^\/]+-san-target\z/ } @files), 'the only state written is the warn-once flag');
+}
+
 done_testing();

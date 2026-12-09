@@ -612,6 +612,8 @@ devices {
 
 不要對本外掛的磁碟區做其中任何一項；每一項都會毀掉儲存伺服器上的客體磁碟。PVE 依自己的儲存判斷「使用中」，無法詢問第三方外掛，所以本外掛的磁碟區只有在同一台節點上有行程以寫入模式開啟它時才算使用中。為了讓客體可以遷移，磁碟區會一直對應到每一台節點，所以除了客體正在執行的那台以外，其他節點連執行中客體的磁碟都會列為 `unused`；停機客體的磁碟、範本，以及備份時讀取用的複製，則在每一台節點上都是 `unused`。
 
+**iSCSI 請設定 `target`**（0.9.1 起，等每台節點都升級之後）：PVE 就會對這台節點經由儲存伺服器 target 連到的每一顆 LUN，拒絕這兩種操作，SAN 頁面的「使用者」欄也會列出這個儲存區。見 [CONFIGURATION](CONFIGURATION_zh-TW.md) 的〈`target`〉一節。如果外掛記錄了 `'target' is not set` 或 `'target' is '...', but the array serves`，那一行就附有完整的 `pvesm set` 指令。FC 沒有對應的做法：本節其餘的內容就是唯一的保護。
+
 在那裡動任何 LUN 之前，請先到儲存伺服器上查。本外掛的磁碟區名稱是 `pve-<storeid>-...`（或 `<hpe-name-prefix>-<storeid>-...`）。在有 `hpemsa` 儲存的節點上，vendor 是 HP 或 HPE、product 是 MSA 的 LUN，在儲存伺服器確認之前，都應該當作是本外掛的磁碟區；在有 `hpenimble` 儲存的節點上，vendor 是 Nimble、product 是 Server 的 LUN 也一樣。
 
 資料中心 → SAN 也負責管理 PVE 自己 SAN 儲存的 multipath，而那裡有一項設定會蓋過本外掛：針對單一 WWID 的項目可以把 **No Path Retry** 設為 `queue`，而單一 WWID 的項目優先於本外掛的 `devices` 區段。那顆 LUN 在所有路徑都斷掉時就會無限期排隊 I/O，上面的客體會卡住，而不是收到錯誤。請不要為本外掛的 LUN 新增項目。本外掛自己的拆除流程不受影響：移除 map 之前，它會在執行期間對那個 map 關閉排隊。

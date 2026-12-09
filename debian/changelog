@@ -1,3 +1,12 @@
+jt-pve-storage-hpe (0.9.1~beta1-1) unstable; urgency=medium
+
+  * BETA RELEASE. Not for production use. Never run on an HPE MSA or Nimble.
+  * Both storage types accept PVE's iSCSI 'target' property, so PVE 9.3
+    refuses to wipe their LUNs or build a volume group on them. Set it only
+    once every node runs 0.9.1. FC has no equivalent.
+
+ -- Jason Cheng (Jason Tools) <jason@jason.tools>  Thu, 10 Dec 2026 00:20:00 +0800
+
 jt-pve-storage-hpe (0.9.0~beta1-1) unstable; urgency=medium
 
   * BETA RELEASE. Not for production use. Never run on an HPE MSA or Nimble.
