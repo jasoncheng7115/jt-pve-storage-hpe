@@ -29,7 +29,7 @@
 </header>
 
 <div class="hero">
-    <div class="hero__badge">v0.2.0~beta1 <span class="hero__badge-sep"></span> MIT License</div>
+    <div class="hero__badge">v0.3.0~beta1 <span class="hero__badge-sep"></span> MIT License</div>
     <h1>
         <span class="lang-en">HPE MSA storage plugin for Proxmox VE</span>
         <span class="lang-zh">HPE MSA 儲存伺服器的 Proxmox VE 儲存外掛</span>
@@ -96,12 +96,12 @@
         <tr>
             <td>2 · 0.3.0</td>
             <td><span class="lang-en">MSA client: session, commands, JSON, return codes</span><span class="lang-zh">MSA 用戶端：session、指令、JSON、回傳碼</span></td>
-            <td><span class="lang-en">In progress</span><span class="lang-zh">進行中</span></td>
+            <td><span class="lang-en">Done</span><span class="lang-zh">已完成</span></td>
         </tr>
         <tr>
             <td>3 · 0.4.0</td>
             <td><span class="lang-en">The <code>hpemsa</code> storage plugin</span><span class="lang-zh"><code>hpemsa</code> 儲存外掛</span></td>
-            <td><span class="lang-en">Not started</span><span class="lang-zh">尚未開始</span></td>
+            <td><span class="lang-en">In progress</span><span class="lang-zh">進行中</span></td>
         </tr>
         <tr>
             <td>4 · 0.5.0</td>
@@ -120,8 +120,8 @@
         </tr>
     </table>
     <p>
-        <span class="lang-en">936 unit tests run without an array or a device. What they cannot tell you is whether the field names are right or whether a device ever appears; only an MSA can, and none has yet.</span>
-        <span class="lang-zh">936 個單元測試在沒有儲存伺服器、也沒有裝置的情況下執行。它們無法告訴你欄位名稱對不對、裝置會不會出現；只有 MSA 能回答，而目前還沒有任何一台跑過。</span>
+        <span class="lang-en">1,362 unit tests run without an array or a device. What they cannot tell you is whether the field names are right or whether a device ever appears; only an MSA can, and none has yet.</span>
+        <span class="lang-zh">1,362 個單元測試在沒有儲存伺服器、也沒有裝置的情況下執行。它們無法告訴你欄位名稱對不對、裝置會不會出現；只有 MSA 能回答，而目前還沒有任何一台跑過。</span>
     </p>
 </section>
 
@@ -137,6 +137,13 @@ make deb      # builds ../jt-pve-storage-hpe_&lt;version&gt;_all.deb</pre>
 
 <section>
     <h2><span class="lang-en">Changelog</span><span class="lang-zh">變更紀錄</span></h2>
+
+    <div class="changelog-entry">
+        <div class="changelog-version">v0.3.0~beta1</div>
+        <div class="changelog-date">2026-12-09</div>
+        <p class="lang-en">The MSA client, ported from jt-pve-storage-dellemc's PowerVault ME client and checked against HPE's CLI Reference Guide. A command that changes something on the array is sent exactly once: every MSA command is an HTTP GET, and a retried <code>expand volume</code> would have grown a volume twice. Every generated name fits the 2070's 24-byte snapshot limit. A fake MSA over HTTPS refuses what the real one refuses, and the real client is tested against it. Still no storage type is registered.</p>
+        <p class="lang-zh">MSA 用戶端，移植自 jt-pve-storage-dellemc 的 PowerVault ME 用戶端，並對照 HPE 的 CLI Reference Guide。會改變儲存伺服器狀態的指令只送一次：MSA 的每個指令都是 HTTP GET，重送一次 <code>expand volume</code> 會讓磁碟區被擴充兩次。產生的每個名稱都符合 2070 的 24 bytes 快照名稱上限。一個走 HTTPS 的假 MSA 會拒絕真機會拒絕的請求，真正的用戶端拿它來測試。仍然不會註冊任何 storage type。</p>
+    </div>
 
     <div class="changelog-entry">
         <div class="changelog-version">v0.2.0~beta1</div>

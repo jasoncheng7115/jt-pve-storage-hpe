@@ -39,7 +39,7 @@ jobs:
           # of testing anything, and a green run would mean nothing.
           sudo apt-get install -y --no-install-recommends \
             build-essential debhelper fakeroot \
-            libwww-perl libjson-perl liburi-perl
+            libwww-perl libjson-perl liburi-perl liblwp-protocol-https-perl
 
       # One step per check, deliberately. The step list of a job is readable
       # through the public API while the logs are not, so a split like this

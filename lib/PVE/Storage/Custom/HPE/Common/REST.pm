@@ -654,6 +654,22 @@ sub _request {
 
         my $code = $resp->code;
 
+        # A request the caller marked 'once' changes something on the array
+        # and is sent exactly one time, whatever came back. On a CLI-over-HTTPS
+        # array every command is a GET — 'create volume', 'delete volumes',
+        # 'expand volume' — so the method cannot say which requests are safe
+        # to repeat, and the POST rule below never applies to them. A read
+        # timeout or a 5xx is not proof that the command did not run, and
+        # 'expand volume size <delta>' is ADDITIVE: run twice, it grows the
+        # volume twice. A dead controller is still failed over: the login
+        # before this request is what finds the live address.
+        if ($opts{once}) {
+            my $body = $self->_response_bytes($resp) // '';
+            $last_error = $self->translate_error($code, $body,
+                scalar eval { decode_json($body) });
+            last;
+        }
+
         # LWP answers a connection it could not make with an internal 500 and
         # marks it 'Client-Warning: Internal response'. That is not the array
         # speaking - the array was never reached - so with another address

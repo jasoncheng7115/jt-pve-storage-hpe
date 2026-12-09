@@ -28,7 +28,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            libwww-perl libjson-perl liburi-perl
+            libwww-perl libjson-perl liburi-perl liblwp-protocol-https-perl
 
       # Guarded separately from `make test` so a failure here is obvious in
       # the job list: the capital-F flush wipes every unused map on the node.

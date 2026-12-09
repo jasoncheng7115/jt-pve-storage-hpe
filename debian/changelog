@@ -1,3 +1,23 @@
+jt-pve-storage-hpe (0.3.0~beta1-1) unstable; urgency=medium
+
+  * BETA RELEASE. Not for production use.
+  * HPE::MSA::API, the MSA client, ported from jt-pve-storage-dellemc's
+    PowerVault ME client and checked against the HPE MSA 2070/2072 CLI
+    Reference Guide (ED4). Still no storage plugin: the package registers no
+    storage type and changes nothing on the node.
+  * A command that changes something on the array is sent exactly once. Every
+    MSA command is an HTTP GET, so the transport's retry would have repeated
+    'expand volume size <delta>', which is additive.
+  * A return code in the documented warning range (-1000 to -1999) counts as
+    success only when response-type agrees; an Error never does.
+  * HPE::MSA::Naming: every generated name fits in 24 bytes, the 2070's
+    snapshot limit, and a snapshot is named after a key of its volume,
+    proved against the array's volume-parent.
+  * t/fake/msa.py, a fake MSA over HTTPS that refuses what the real one
+    refuses, and t/18-fake-msa.t, which drives the real client against it.
+
+ -- Jason Cheng (Jason Tools) <jason@jason.tools>  Wed, 09 Dec 2026 12:00:00 +0800
+
 jt-pve-storage-hpe (0.2.0~beta1-1) unstable; urgency=medium
 
   * BETA RELEASE. Not for production use.

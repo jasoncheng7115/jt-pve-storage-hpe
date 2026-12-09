@@ -279,10 +279,25 @@ ok(!$N->is_valid_snapshot_name('.leading-dot'), 'snapshot must start alphanumeri
 # because then the volume name itself contains '-s-'.
 # ---------------------------------------------------------------------------
 
+require PVE::Storage::Custom::HPE::MSA::Naming;
+
+# Does the snapshot name $enc, decoded as $dec, belong to $vol?
+#
+# Common's names carry their volume, so the decoded half is compared. An MSA
+# snapshot name cannot (24 bytes, see MSA::Naming): there the volume comes
+# from the array's 'volume-parent' and the name is RECOMPUTED from it, so the
+# same question is asked of snapshot_belongs_to — and the decoded volume must
+# be undef, never a guess.
+sub belongs {
+    my ($N, $dec, $enc, $vol) = @_;
+    return ($dec->{volume} // '') eq $vol unless $N->can('snapshot_belongs_to');
+    return !defined($dec->{volume}) && $N->snapshot_belongs_to($enc, $vol);
+}
+
 {
     my @families = (
         'PVE::Storage::Custom::HPE::Common::Naming',
-        # HPE::MSA::Naming joins these loops when it is ported (Phase 2).
+        'PVE::Storage::Custom::HPE::MSA::Naming',
     );
 
     # Every one of these passes PVE's own pve-configid check.
@@ -327,7 +342,7 @@ ok(!$N->is_valid_snapshot_name('.leading-dot'), 'snapshot must start alphanumeri
                 my $got = $dec ? ($dec->{snapname} // '') : '';
 
                 unless ($dec
-                        && ($dec->{volume} // '') eq $vol
+                        && belongs($N, $dec, $enc, $vol)
                         && length($got)
                         && index($snap, $got) == 0) {
                     $bad++;
@@ -346,7 +361,8 @@ ok(!$N->is_valid_snapshot_name('.leading-dot'), 'snapshot must start alphanumeri
 {
     # The template marker must not be confused with a snapshot called 'base',
     # nor a snapshot whose name merely ends in it.
-    for my $N ('PVE::Storage::Custom::HPE::Common::Naming') {
+    for my $N ('PVE::Storage::Custom::HPE::Common::Naming',
+               'PVE::Storage::Custom::HPE::MSA::Naming') {
         (my $short = $N) =~ s/.*:://;
 
         my $vol    = $N->encode_volume_name('st', 100, 0);
@@ -357,7 +373,7 @@ ok(!$N->is_valid_snapshot_name('.leading-dot'), 'snapshot must start alphanumeri
 
         my $dm = $N->decode_snapshot_name($marker);
         ok($dm && $dm->{is_base}, "$short: the marker decodes as the marker");
-        is($dm->{volume}, $vol, "$short: ... of the right volume");
+        ok(belongs($N, $dm, $marker, $vol), "$short: ... of the right volume");
 
         my $ds = $N->decode_snapshot_name($snap);
         ok($ds && !$ds->{is_base},
@@ -371,7 +387,8 @@ ok(!$N->is_valid_snapshot_name('.leading-dot'), 'snapshot must start alphanumeri
     # silently renamed. Storing 'trailing' when the user asked for
     # 'trailing-' leaves the snapshot listed under a name that does not match
     # the VM configuration, and lets a later 'trailing' collide with it.
-    for my $N ('PVE::Storage::Custom::HPE::Common::Naming') {
+    for my $N ('PVE::Storage::Custom::HPE::Common::Naming',
+               'PVE::Storage::Custom::HPE::MSA::Naming') {
         (my $short = $N) =~ s/.*:://;
         my $vol = $N->encode_volume_name('st', 100, 0);
 

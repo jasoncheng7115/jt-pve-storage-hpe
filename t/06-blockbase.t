@@ -809,7 +809,9 @@ SKIP: {
     # the family limit and PowerVault would reject it.
     for my $case (
         ['PVE::Storage::Custom::HPE::Common::Naming',     'pve-ps1-100-disk0', 63],
-        # HPE::MSA::Naming joins this list when it is ported (Phase 2).
+        # 24, not 32: a temporary clone is created as a snapshot.
+        ['PVE::Storage::Custom::HPE::MSA::Naming',        'pve-msa1-100-d0',   24],
+        ['PVE::Storage::Custom::HPE::MSA::Naming',        'pve-msa207-9999-t10', 24],
     ) {
         my ($naming, $volume, $limit) = @$case;
         eval "require $naming" or die $@;
@@ -819,6 +821,9 @@ SKIP: {
         ok($naming->is_valid_volume_name($name),
             "$naming produces a name the array would accept");
         like($name, qr/^\Q$volume\E/, '... derived from the volume it clones');
+        ok($naming->is_pve_managed_volume($name, $volume =~ /^pve-msa207-/ ? 'msa207'
+                                                 : $volume =~ /^pve-msa1-/ ? 'msa1' : 'ps1'),
+            '... and the ownership gate accepts it, so it can be cleaned up');
     }
 }
 

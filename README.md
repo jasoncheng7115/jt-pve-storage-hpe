@@ -6,8 +6,9 @@ HPE MSA storage plugin for Proxmox VE.
 
 > ## ⚠️ IN DEVELOPMENT — NOT USABLE YET
 >
-> **This is 0.2.0~beta1.** The host-side layer is in place; there is still
-> no storage plugin, so the package registers no storage type. Nothing in it has run against an HPE
+> **This is 0.3.0~beta1.** The host-side layer and the MSA client are in
+> place; there is still no storage plugin, so the package registers no
+> storage type. Nothing in it has run against an HPE
 > MSA, and there is no simulator to run it against: everything array-facing
 > will be written from HPE's published CLI Reference Guide and marked
 > `NOT VERIFIED` until it has run on real hardware.
@@ -53,7 +54,7 @@ neither package's removal touches the other's files.
 |---|---|---|---|
 | 0 | 0.1.0 | Skeleton: Makefile, `debian/`, CI, README | **done** |
 | 1 | 0.2.0 | Shared host-side layer, ported from jt-pve-storage-dellemc | **done** |
-| 2 | 0.3.0 | `HPE::MSA::API`: sessions, commands, JSON, return codes | not started |
+| 2 | 0.3.0 | `HPE::MSA::API`: sessions, commands, JSON, return codes | **done** |
 | 3 | 0.4.0 | `hpemsa` plugin: volumes, mappings, snapshots, rollback, resize, clone, export/import | not started |
 | 4 | 0.5.0 | MSA-specific limits: MSA-DP+ minimum size, snapshot retention, licence limits | not started |
 | 5 | 0.6.0 | Documentation and documentation site | not started |
