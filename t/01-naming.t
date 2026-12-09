@@ -293,6 +293,7 @@ ok(!$N->is_valid_snapshot_name('.leading-dot'), 'snapshot must start alphanumeri
 # ---------------------------------------------------------------------------
 
 require PVE::Storage::Custom::HPE::MSA::Naming;
+require PVE::Storage::Custom::HPE::Nimble::Naming;
 
 # Does the snapshot name $enc, decoded as $dec, belong to $vol?
 #
@@ -311,6 +312,7 @@ sub belongs {
     my @families = (
         'PVE::Storage::Custom::HPE::Common::Naming',
         'PVE::Storage::Custom::HPE::MSA::Naming',
+        'PVE::Storage::Custom::HPE::Nimble::Naming',
     );
 
     # Every one of these passes PVE's own pve-configid check.
@@ -375,7 +377,8 @@ sub belongs {
     # The template marker must not be confused with a snapshot called 'base',
     # nor a snapshot whose name merely ends in it.
     for my $N ('PVE::Storage::Custom::HPE::Common::Naming',
-               'PVE::Storage::Custom::HPE::MSA::Naming') {
+               'PVE::Storage::Custom::HPE::MSA::Naming',
+               'PVE::Storage::Custom::HPE::Nimble::Naming') {
         (my $short = $N) =~ s/.*:://;
 
         my $vol    = $N->encode_volume_name('st', 100, 0);
@@ -400,6 +403,8 @@ sub belongs {
     # silently renamed. Storing 'trailing' when the user asked for
     # 'trailing-' leaves the snapshot listed under a name that does not match
     # the VM configuration, and lets a later 'trailing' collide with it.
+    # Nimble::Naming is not in this loop: it alters nothing ('trailing-' is
+    # stored as itself), and t/21-nimble-naming.t proves that instead.
     for my $N ('PVE::Storage::Custom::HPE::Common::Naming',
                'PVE::Storage::Custom::HPE::MSA::Naming') {
         (my $short = $N) =~ s/.*:://;

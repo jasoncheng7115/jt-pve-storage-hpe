@@ -7,6 +7,32 @@ Versioning: the patch number increments per release and runs to .99 before
 the minor number moves — 0.1.0, 0.1.1, … 0.1.99, then 0.2.0. Every 0.x
 release is a prerelease; 1.0.0 is the on-hardware test pass.
 
+## [0.7.0~beta1] - 2026-12-09
+
+Groundwork for a second family: HPE Nimble Storage and HPE Alletra
+5000/6000 (NimbleOS REST API). There is no Nimble storage type in this
+release; nothing loads the new modules until the plugin works.
+
+### Added
+- `HPE::Nimble::API`: token login and logout, every write sent once (with
+  one fresh login and one resend on 401), refusals recognised by the
+  array's own codes, 202 jobs that succeed only when their result says so,
+  and lookups that tell "absent" from "could not ask".
+- `HPE::Nimble::Naming`: Nimble names have no underscore, so `_` is written
+  as `.`; the encoding is one-to-one and every name decodes one way.
+- `t/fake/nimble.py`, a fake Nimble over HTTPS that refuses what HPE's REST
+  API Reference says the array refuses, and the tests that drive the client
+  against it.
+
+### Changed
+- The device gate is a (vendor, product) pair per family. A storage gates
+  on its own family's pair; a cleanup that names no family accepts any
+  family's whole pair, never a vendor of one with the product of another.
+
+### Fixed
+- A response body that is not JSON put a Perl file and line number into the
+  message. Reported to jt-pve-storage-dellemc, which has the same code.
+
 ## [0.6.1~beta1] - 2026-12-09
 
 ### Fixed

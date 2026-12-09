@@ -801,6 +801,10 @@ sub _decode_success {
     if ($@) {
         my $why = $@;
         chomp $why;
+        # decode_json's message ends " at /usr/share/perl5/.../REST.pm line
+        # 800." That is this file speaking, not the array, and an operator
+        # reading the log cannot act on it.
+        $why =~ s/ at \S+ line \d+\.?\z//;
         die $self->_msg("$method $endpoint returned a body that is not JSON:"
             . " $why\n  The first bytes of it were: "
             . $self->_body_excerpt($content)) . "\n";

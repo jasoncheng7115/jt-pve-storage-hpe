@@ -5,6 +5,24 @@ English version: [CHANGELOG.md](CHANGELOG.md)
 
 版本規則：小版號逐次遞增，到 .99 才進位到次版號：0.1.0、0.1.1、……、0.1.99，然後 0.2.0。所有 0.x 版本都屬於預先發行版；1.0.0 的門檻是實機測試通過。
 
+## [0.7.0~beta1] - 2026-12-09
+
+第二個系列的基礎工作：HPE Nimble Storage 與 HPE Alletra 5000／6000（NimbleOS REST API）。
+這一版沒有 Nimble 的 storage type；外掛能用之前，沒有任何東西會載入這些新模組。
+
+### 新增
+- `HPE::Nimble::API`：token 登入與登出；每個寫入請求只送一次（遇到 401 時重新登入、只重送一次）；
+  依儲存伺服器自己的錯誤碼辨識拒絕；202 的 job 只有結果說成功才算成功；查詢會區分「不存在」與「問不到」。
+- `HPE::Nimble::Naming`：Nimble 的名稱不能有底線，所以 `_` 寫成 `.`；編碼一對一，每個名稱只有一種解讀。
+- `t/fake/nimble.py`：一個走 HTTPS 的假 Nimble，會拒絕 HPE REST API Reference 說儲存伺服器會拒絕的請求，以及用它驅動客戶端的測試。
+
+### 變更
+- 裝置閘門改為每個系列一組（vendor、product）配對。儲存區只認自己系列的配對；沒有指定系列的清理接受任一系列的完整配對，
+  絕不接受一個系列的 vendor 配上另一個系列的 product。
+
+### 修正
+- 回應本體不是 JSON 時，訊息裡會出現 Perl 的檔名與行號。已回報 jt-pve-storage-dellemc（同一段程式）。
+
 ## [0.6.1~beta1] - 2026-12-09
 
 ### 修正

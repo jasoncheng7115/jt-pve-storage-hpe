@@ -72,7 +72,7 @@ make unit-nopve      # the suite as CI runs it, on a machine without Proxmox VE
 make release-check   # all of the above, plus version consistency
 ```
 
-`make unit` runs about 4,300 tests on a Proxmox VE node (4,354 at 0.6.0; the
+`make unit` runs about 6,700 tests on a Proxmox VE node (6,745 at 0.7.0; the
 run prints the exact figure, and `make release-check`
 compares the documentation site's figure against it). None of them needs an
 array or a device. Tests that load `PVE::Storage::Plugin` skip themselves on

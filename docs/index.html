@@ -12,7 +12,7 @@
 <meta property="og:description" content="HPE MSA storage plugin for Proxmox VE. Snapshots, linked clones, multipath. Beta, never run on an HPE MSA. Open source, MIT License.">
 <meta property="og:url" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/">
 <meta property="og:site_name" content="jt-pve-storage-hpe">
-<meta property="og:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.6.1">
+<meta property="og:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.7.0">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="jt-pve-storage-hpe — HPE MSA Storage Plugin for Proxmox VE">
@@ -21,7 +21,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="jt-pve-storage-hpe">
 <meta name="twitter:description" content="HPE MSA storage plugin for Proxmox VE. Beta. Open source, MIT License.">
-<meta name="twitter:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.6.1">
+<meta name="twitter:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.7.0">
 
 <link rel="stylesheet" href="style.css">
 </head>
@@ -194,7 +194,7 @@
     <div class="hero__glow"></div>
     <div class="hero__glow-left"></div>
     <div class="hero__content">
-        <div class="hero__badge">v0.6.1~beta1 <span class="hero__badge-sep"></span> MIT License</div>
+        <div class="hero__badge">v0.7.0~beta1 <span class="hero__badge-sep"></span> MIT License</div>
         <h1 class="hero__title">jt-pve-storage-hpe</h1>
         <p class="hero__project-desc">
             <span class="lang-en">HPE MSA Storage Plugin for Proxmox VE</span>
@@ -710,8 +710,8 @@
             </p>
             <pre><span class="cmd">sha256sum</span> -c SHA256SUMS --ignore-missing <span class="comment"># must say OK before installing</span></pre>
             <p>
-                <span class="lang-en">Check the sum before installing: this package writes to <code>/etc/multipath/conf.d</code> and talks to your array. The file name spells the version with a dot (<code>..._0.6.1.beta1-1_all.deb</code>) because GitHub will not serve an asset name containing <code>~</code>; the version inside the package is unchanged.</span>
-                <span class="lang-zh">安裝前先核對雜湊值：這個套件會寫入 <code>/etc/multipath/conf.d</code>，也會與你的儲存伺服器通訊。檔名裡的版本用點分隔（<code>..._0.6.1.beta1-1_all.deb</code>），因為 GitHub 不會提供檔名含 <code>~</code> 的附件；套件內部的版本不變。</span>
+                <span class="lang-en">Check the sum before installing: this package writes to <code>/etc/multipath/conf.d</code> and talks to your array. The file name spells the version with a dot (<code>..._0.7.0.beta1-1_all.deb</code>) because GitHub will not serve an asset name containing <code>~</code>; the version inside the package is unchanged.</span>
+                <span class="lang-zh">安裝前先核對雜湊值：這個套件會寫入 <code>/etc/multipath/conf.d</code>，也會與你的儲存伺服器通訊。檔名裡的版本用點分隔（<code>..._0.7.0.beta1-1_all.deb</code>），因為 GitHub 不會提供檔名含 <code>~</code> 的附件；套件內部的版本不變。</span>
             </p>
         </div>
     </div>
@@ -1342,8 +1342,8 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
         <span class="lang-zh">驗證狀態</span>
     </h2>
     <p class="section-subtitle">
-        <span class="lang-en">4,354 unit tests run without an array or a device. What they cannot tell you is whether the field names are right or whether a device ever appears; only an MSA can, and none has yet.</span>
-        <span class="lang-zh">4,354 個單元測試在沒有儲存伺服器、也沒有裝置的情況下執行。它們無法告訴你欄位名稱對不對、裝置會不會出現；只有 MSA 能回答，而目前還沒有任何一台跑過。</span>
+        <span class="lang-en">6,745 unit tests run without an array or a device. What they cannot tell you is whether the field names are right or whether a device ever appears; only an MSA can, and none has yet.</span>
+        <span class="lang-zh">6,745 個單元測試在沒有儲存伺服器、也沒有裝置的情況下執行。它們無法告訴你欄位名稱對不對、裝置會不會出現；只有 MSA 能回答，而目前還沒有任何一台跑過。</span>
     </p>
 
     <h3 class="subsection-title">
@@ -1596,6 +1596,15 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
         <span class="lang-en">Changelog</span>
         <span class="lang-zh">變更紀錄</span>
     </h2>
+
+    <div class="changelog-entry">
+        <div class="changelog-version">v0.7.0~beta1</div>
+        <div class="changelog-date">2026-12-09</div>
+        <div class="changelog-summary">
+            <span class="lang-en">Groundwork for a second family, HPE Nimble Storage and HPE Alletra 5000/6000. This release adds its API client, its naming and a fake Nimble that refuses what HPE's REST API Reference says the array refuses. There is no Nimble storage type yet: nothing loads the new code until its plugin works. The device gate is now a vendor and product pair per family, never a vendor of one family with the product of another. A body that is not JSON no longer puts a Perl file and line into the message. Nothing changes for MSA storages. Never run on an HPE MSA or a Nimble.</span>
+            <span class="lang-zh">第二個系列（HPE Nimble Storage 與 HPE Alletra 5000／6000）的基礎工作。這一版加入它的 API 客戶端、命名規則，以及一個依 HPE REST API Reference 拒絕儲存伺服器會拒絕之請求的假 Nimble。目前還沒有 Nimble 的 storage type：外掛能用之前，沒有任何東西會載入這些新程式。裝置閘門改為每個系列一組 vendor 與 product 配對，絕不接受一個系列的 vendor 配上另一個系列的 product。不是 JSON 的回應本體，訊息裡不再出現 Perl 的檔名與行號。MSA 儲存區沒有任何改變。從未在 HPE MSA 或 Nimble 上跑過。</span>
+        </div>
+    </div>
 
     <div class="changelog-entry">
         <div class="changelog-version">v0.6.1~beta1</div>

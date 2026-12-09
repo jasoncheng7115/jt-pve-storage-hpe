@@ -449,4 +449,195 @@ for my $mode ('refused_login', 'unauthorized') {
         'a timeout of 0 disables the pre-check, as documented');
 }
 
+# ---------------------------------------------------------------------------
+# HPE Nimble / Alletra 5000-6000 (Nimble::API)
+#
+# The same states, for the JSON REST family: a socket that says nothing, a
+# body cut short, HTML, a closed connection, a login that is refused or hands
+# back no token, a 404 that is not the array's, a write answered with 5xx or
+# never answered. Each must fail quickly, name the storage, and never hang;
+# a write must be sent once.
+# ---------------------------------------------------------------------------
+
+require PVE::Storage::Custom::HPE::Nimble::API;
+my $NIMBLE = 'PVE::Storage::Custom::HPE::Nimble::API';
+
+my $NIM_TOKEN = '{"data":{"session_token":"AbCdEf0123456789AbCdEf0123456789",'
+    . '"id":"1f0000000000000000000000000000000000000001"}}';
+my $NIM_GROUP = '{"startRow":0,"endRow":1,"totalRows":1,"data":[{"id":"00a","name":"g"}]}';
+
+sub start_nimble_server {
+    my ($mode) = @_;
+
+    my $listener = IO::Socket::INET->new(
+        LocalAddr => '127.0.0.1', LocalPort => 0, Proto => 'tcp',
+        Listen => 16, ReuseAddr => 1,
+    ) or return;
+
+    my $port = $listener->sockport;
+    pipe(my $count_r, my $count_w) or return;
+
+    my $pid = fork();
+    return unless defined $pid;
+
+    if ($pid == 0) {
+        close($count_r);
+        $count_w->autoflush(1);
+        $SIG{ALRM} = sub { POSIX::_exit(0) };
+        alarm(60);
+
+        while (my $client = $listener->accept()) {
+            $client->autoflush(1);
+
+            my $request_line = <$client> // '';
+            my $length = 0;
+            while (my $line = <$client>) {
+                last if $line =~ /^\r?\n$/;
+                $length = $1 if $line =~ /^Content-Length:\s*(\d+)/i;
+            }
+            read($client, my $body, $length) if $length;
+            my ($method, $path) = $request_line =~ m{^(\w+) (\S+)};
+            $method //= '';
+            $path   //= '';
+
+            if ($method eq 'POST' && $path eq '/v1/tokens') {
+                if ($mode eq 'refused_login') {
+                    print $client http('401 Unauthorized', 'application/json',
+                        '{"messages":[{"code":"SM_http_unauthorized","severity":"error",'
+                      . '"text":"Unauthorized"}]}');
+                } elsif ($mode eq 'no_token') {
+                    print $client http('201 Created', 'application/json',
+                        '{"data":{"id":"1f0000000000000000000000000000000000000001"}}');
+                } else {
+                    print $client http('201 Created', 'application/json', $NIM_TOKEN);
+                }
+                close($client);
+                next;
+            }
+            if ($method eq 'DELETE' && $path =~ m{^/v1/tokens/}) {
+                print $client http('200 OK', 'application/json', '{}');
+                close($client);
+                next;
+            }
+
+            print $count_w "$method $path\n";
+
+            if ($mode eq 'silent') {
+                sleep 60;
+            } elsif ($mode eq 'truncated') {
+                print $client "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n"
+                    . "Content-Length: 400\r\n\r\n" . '{"totalRows":1,"data":[{"name":"pve-';
+            } elsif ($mode eq 'html') {
+                print $client http('200 OK', 'text/html',
+                    '<html><body>Authentication portal</body></html>');
+            } elsif ($mode eq 'html404') {
+                print $client http('404 Not Found', 'text/html', '<html>Not Found</html>');
+            } elsif ($mode eq 'empty') {
+                # Close without writing a byte.
+            } elsif ($mode eq 'server_error') {
+                print $client http('500 Internal Server Error', 'application/json',
+                    '{"messages":[{"code":"SM_einternal","text":"oops"}]}');
+            } else {
+                print $client http('200 OK', 'application/json', $NIM_GROUP);
+            }
+            close($client);
+        }
+
+        POSIX::_exit(0);
+    }
+
+    close($count_w);
+    close($listener);
+    return ($port, $pid, $count_r);
+}
+
+sub nimble_on {
+    my ($port, %args) = @_;
+    return $NIMBLE->new(
+        portal => '127.0.0.1', port => $port, scheme => 'http',
+        username => 'admin', password => 'secret', storeid => 'nim1',
+        type => 'hpenimble', timeout => $args{timeout} // 3,
+        retries => $args{retries} // 1, retry_delay => 0, %args,
+    );
+}
+
+for my $case (
+    [ 'silent',    10, sub { $_[0]->system_get() },                     qr/nim1|hpenimble/ ],
+    [ 'truncated', 15, sub { $_[0]->volume_list('pve-nim1-') },         qr/nim1/ ],
+    [ 'html',      15, sub { $_[0]->system_get() },                     qr/JSON/i ],
+    [ 'empty',     15, sub { $_[0]->system_get() },                     qr/nim1/ ],
+    [ 'html404',   15, sub { $_[0]->volume_get('06' . ('0' x 40)) },    qr/cannot tell/ ],
+) {
+    my ($mode, $limit, $run, $says) = @$case;
+    my ($port, $pid, $count) = start_nimble_server($mode);
+
+    SKIP: {
+        skip 'cannot start a local server', 4 unless $port;
+
+        my $api = nimble_on($port, timeout => 2);
+        my ($elapsed, $err) = timed_failure(sub { $run->($api) }, $limit, "Nimble: $mode");
+        like($err // '', $says, "Nimble $mode: the error says what it was");
+        unlike($err // '', qr/at \S+ line \d+/, "Nimble $mode: and carries no Perl line number");
+
+        stop_server($pid, $count);
+    }
+}
+
+for my $mode ('refused_login', 'no_token') {
+    my ($port, $pid, $count) = start_nimble_server($mode);
+
+    SKIP: {
+        skip 'cannot start a local server', 4 unless $port;
+
+        my $api = nimble_on($port, retries => 3);
+        my ($elapsed, $err) = timed_failure(sub { $api->system_get() }, 20,
+            "Nimble: $mode");
+        like($err // '', qr/nim1.*authentication failed/s,
+            "Nimble $mode: names the storage and the login");
+        my @sent = stop_server($pid, $count);
+        is(scalar(@sent), 0, "Nimble $mode: and no request was sent without a token");
+    }
+}
+
+{
+    my ($port, $pid, $count) = start_nimble_server('server_error');
+
+    SKIP: {
+        skip 'cannot start a local server', 6 unless $port;
+
+        my $api = nimble_on($port, retries => 3);
+
+        ok(!eval { $api->volume_create('pve-nim1-100-disk0', 2**30,
+            pool_id => '0a' . ('1' x 40)); 1 }, 'Nimble: a create answered with 5xx fails');
+        ok(!eval { $api->_send('PUT', '/volumes/06' . ('0' x 40), { size => 2048 }); 1 },
+            'Nimble: so does a resize');
+        ok(!eval { $api->_send('DELETE', '/access_control_records/0e' . ('0' x 40)); 1 },
+            'Nimble: and an unmap');
+        eval { $api->system_get() };
+
+        my @sent = stop_server($pid, $count);
+        is(scalar(grep { m{^POST /v1/volumes\b} } @sent), 1, 'Nimble: the create was sent once')
+            or diag(join("\n", @sent));
+        is(scalar(grep { m{^PUT /v1/volumes/} } @sent), 1, 'Nimble: the resize was sent once');
+        is(scalar(grep { m{^GET /v1/groups/detail} } @sent), 3,
+            'Nimble: a GET is still retried, up to the configured attempts');
+    }
+}
+
+{
+    my ($port, $pid, $count) = start_nimble_server('silent');
+
+    SKIP: {
+        skip 'cannot start a local server', 2 unless $port;
+
+        my $api = nimble_on($port, retries => 3, timeout => 1);
+        ok(!eval { $api->_send('POST', '/snapshots', { name => 'x', vol_id => '06' . ('0' x 40) }); 1 },
+            'Nimble: a snapshot create that timed out is a failure');
+
+        my @sent = stop_server($pid, $count);
+        is(scalar(grep { m{^POST /v1/snapshots} } @sent), 1,
+            '... and was sent once, not once per attempt');
+    }
+}
+
 done_testing();

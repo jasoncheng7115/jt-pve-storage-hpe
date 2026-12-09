@@ -273,6 +273,19 @@ for my $retries (1, 3) {
 }
 
 {
+    # A 200 whose body is not JSON. The message quotes the body, and not the
+    # Perl file and line decode_json appends to its own error.
+    my ($api) = make_api(handler => sub {
+        HTTP::Response->new(200, undef, HTTP::Headers->new('Content-Type' => 'text/html'),
+            '<html>maintenance</html>');
+    });
+    eval { $api->get('/volume') };
+    like($@, qr/not JSON/, 'a non-JSON success body is refused');
+    like($@, qr/maintenance/, '... quoting the body');
+    unlike($@, qr/ line \d+/, '... without a Perl file and line in it');
+}
+
+{
     # A session belonging to another process must not be reused.
     my ($api) = make_api(handler => sub { json_response(200, {}) });
     $api->get('/volume');

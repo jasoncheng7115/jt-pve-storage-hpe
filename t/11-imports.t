@@ -70,6 +70,13 @@ my %OWN_EXPORTS;
     # nothing: after the port from DellEMC/ that is a guard testing nothing.
     ok(scalar(@own) >= 9, 'this project\'s own modules were found under lib/.../HPE')
         or diag('found ' . scalar(@own) . '; the path in this test is wrong');
+
+    # Each family's modules by name, as well as by count: a family directory
+    # renamed or left out of the scan would still leave nine modules found.
+    for my $mod (qw(MSA/API.pm MSA/Naming.pm Nimble/API.pm Nimble/Naming.pm)) {
+        ok((grep { $_ eq "lib/PVE/Storage/Custom/HPE/$mod" } @own),
+            "the scan covers HPE/$mod");
+    }
     for my $mod (@own) {
         open(my $mh, '<', $mod) or next;
         my $src = do { local $/; <$mh> };
