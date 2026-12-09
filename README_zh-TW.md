@@ -6,7 +6,7 @@ HPE MSA 儲存伺服器的 Proxmox VE 儲存外掛。
 
 > ## ⚠️ 測試版：從未在 HPE MSA 上跑過
 >
-> **這是 0.5.0~beta1。** 從 0.4.0 起，安裝後會在節點上註冊 `hpemsa` storage type。
+> **這是 0.6.0~beta1。** 從 0.4.0 起，安裝後會在節點上註冊 `hpemsa` storage type。
 > 這裡沒有任何東西在 HPE MSA 上跑過，也沒有模擬器可以跑：所有面向儲存伺服器的部分都依照
 > HPE 公開的 CLI Reference Guide 撰寫，拿一個會拒絕手冊上說儲存伺服器會拒絕之請求的假 MSA
 > （`t/fake/msa.py`）測試，在實機上跑過之前一律標為 `NOT VERIFIED`。
@@ -50,7 +50,7 @@ HPE MSA 和 Dell PowerVault ME4／ME5 使用同源的控制器平台，本外掛
 | 2 | 0.3.0 | `HPE::MSA::API`：session、指令、JSON、回傳碼 | **已完成** |
 | 3 | 0.4.0 | `hpemsa` 外掛：磁碟區、對應、快照、倒回、擴充、複製、匯出匯入 | **已完成**（對假 MSA） |
 | 4 | 0.5.0 | MSA 特有的限制：MSA-DP+ 最小容量、快照保留、授權上限 | **已完成**（對假 MSA） |
-| 5 | 0.6.0 | 文件與文件網站 | 尚未開始 |
+| 5 | 0.6.0 | 文件與文件網站 | **已完成** |
 | 6 | 0.x | 以真正的 MSA 輸出取代測試資料 | 需要一個 MSA 唯讀帳號 |
 | 7 | 1.0.0 | 在真正的 MSA 上完整跑過 | 需要實機 |
 
@@ -84,10 +84,25 @@ pvesm add hpemsa msa1 \
   90% 時，`pvestatd` 的紀錄會發出警告。
 - `msa-volume-group`、`msa-tier-affinity`、`msa-lun-id-base` 是選填。和相關專案共用的選項
   （`hpe-host-mode`、`hpe-cluster-name`、各項逾時）行為與 jt-pve-storage-dellemc 相同。
-  完整文件在 0.6.0。
+  所有選項請見 [docs/CONFIGURATION_zh-TW.md](docs/CONFIGURATION_zh-TW.md)。
 
 **絕不要在節點上執行 `multipath -F`**（大寫 F）：它會清掉所有未使用的 multipath map，
 包括其他廠商的儲存。一次只清一個 map：`multipath -f /dev/mapper/<wwid>`。
+
+## 文件
+
+| 文件 | 用途 |
+|---|---|
+| [QUICKSTART](docs/QUICKSTART_zh-TW.md) | 安裝並新增第一個儲存區 |
+| [CONFIGURATION](docs/CONFIGURATION_zh-TW.md) | 每個選項、預設值與存在的理由 |
+| [TROUBLESHOOTING](docs/TROUBLESHOOTING_zh-TW.md) | 依看到的訊息查詢 |
+| [FIRST_RUN](docs/FIRST_RUN_zh-TW.md) | 給第一位在真正 MSA 上執行的人 |
+| [TESTING](docs/TESTING_zh-TW.md) | 測過什麼，以及什麼尚未驗證 |
+| [RELEASE_TESTING](docs/RELEASE_TESTING_zh-TW.md) | 每次發版都要經過的階段 |
+| [ARCHITECTURE](docs/ARCHITECTURE_zh-TW.md) | 各層如何組成，以及遵守的規則 |
+| [NAMING_CONVENTIONS](docs/NAMING_CONVENTIONS_zh-TW.md) | 儲存伺服器上每個名稱的意義 |
+
+同一套文件也在[文件網站](https://jasoncheng7115.github.io/jt-pve-storage-hpe/?lang=zh)上。
 
 ## 建置
 

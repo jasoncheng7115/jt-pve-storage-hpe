@@ -371,4 +371,64 @@ ok($P->_array_ensure_host($dp, 'dp1'), "activation creates this node's host");
     is_deeply([ grep { /\./ } @names ], [], 'and none has a dot, which <name>.* would make ambiguous');
 }
 
+# ---------------------------------------------------------------------------
+# 8. RAM-state names: shortened names never collide, and never get reclaimed
+#
+# alloc_image reclaims an existing volume with a RAM-state volume's array
+# name as the leftover of a failed attempt. When the name was truncated to
+# 24 bytes, 'before-upgrade' and 'before-update' were the same array volume:
+# taking the second snapshot DELETED the first one's RAM state.
+# ---------------------------------------------------------------------------
+
+{
+    # alloc_image waits for a dictated volume's device at once, because PVE
+    # writes into it the moment the call returns; there is no device here.
+    no warnings 'redefine';
+    local *PVE::Storage::Custom::HPE::Common::BlockBase::wait_for_multipath_device =
+        sub { '/dev/mapper/' . $_[0] };
+    local *PVE::Storage::Custom::HPEMSAPlugin::_rescan_transport = sub { 1 };
+
+    my $state = sub { 'vm-400-state-' . $_[0] };
+    my $array = sub { $N->pve_volname_to_array('r61', $state->($_[0])) };
+
+    isnt($array->('before-upgrade'), $array->('before-update'),
+        'two snapshot names alike in their first characters get different RAM-state volumes');
+    ok($N->state_name_is_exact('r61', 400, 'snap1'), 'a short name is kept as it is');
+    ok(!$N->state_name_is_exact('r61', 400, 'before-upgrade'), '... a long one is not');
+
+    # Disjoint by length: no exact name equals a digest, whatever it spells.
+    my ($prefix_len) = length($N->volume_prefix('r61') . '400-st-');
+    my $budget = $N->max_volume_name_length - $prefix_len;
+    for my $n (map { "x$_" } 1 .. 300) {
+        my $e = $N->encode_state_name('r61', 400, $n);
+        my $exact = $N->state_name_is_exact('r61', 400, $n);
+        my $suffix = length($e) - $prefix_len;
+        if ($exact) { die "exact '$n' at budget length" if $suffix >= $budget }
+        else        { die "digest '$n' not at budget length" if $suffix != $budget }
+    }
+    pass('every exact name is shorter than the budget, every digest fills it');
+
+    my $first = $P->alloc_image('r61', $r6, 400, 'raw', $state->('before-upgrade'), 4096);
+    my $second = eval { $P->alloc_image('r61', $r6, 400, 'raw', $state->('before-update'), 4096) };
+    ok($second, 'the second snapshot\'s RAM state is created') or diag($@);
+    ok(obj($array->('before-upgrade')), "... and the first snapshot's RAM state is still on the array");
+
+    # A leftover whose name was shortened is never reclaimed: it cannot be
+    # told apart from another snapshot's state.
+    @WARN = ();
+    my $again = eval { $P->alloc_image('r61', $r6, 400, 'raw', $state->('before-upgrade'), 4096); 1 };
+    my $err = $@;
+    ok(!$again, 'a RAM-state volume whose shortened name exists is refused, not reclaimed');
+    like($err, qr/shortened to fit .* not reclaimed/s, '... and the message says why');
+    ok(obj($array->('before-upgrade')), '... and the volume is untouched');
+    unlike(join('', @WARN), qr/Reclaiming/, '... with no reclaim attempted');
+
+    # An exact name proves whose leftover it is, and is reclaimed as before.
+    $P->alloc_image('r61', $r6, 400, 'raw', $state->('snap1'), 4096);
+    @WARN = ();
+    ok(eval { $P->alloc_image('r61', $r6, 400, 'raw', $state->('snap1'), 4096); 1 },
+        'a leftover with an exact RAM-state name is reclaimed') or diag($@);
+    like(join('', @WARN), qr/Reclaiming orphaned volume/, '... and the task log says so');
+}
+
 done_testing();

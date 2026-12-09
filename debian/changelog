@@ -1,3 +1,15 @@
+jt-pve-storage-hpe (0.6.0~beta1-1) unstable; urgency=medium
+
+  * BETA RELEASE. Not for production use. Never run on an HPE MSA.
+  * Fix: a snapshot with RAM could delete an earlier snapshot's RAM state
+    when the two names truncated alike. Long names now get a digest, and
+    a RAM-state volume is reclaimed only under an unshortened name.
+  * Snapshot rows named 'snapshot' (singular) are no longer ignored.
+  * The documentation set, in English and Traditional Chinese, and
+    t/16-docs.t to keep it in step with the code.
+
+ -- Jason Cheng (Jason Tools) <jason@jason.tools>  Wed, 09 Dec 2026 23:00:00 +0800
+
 jt-pve-storage-hpe (0.5.0~beta1-1) unstable; urgency=medium
 
   * BETA RELEASE. Not for production use. Never run on an HPE MSA.

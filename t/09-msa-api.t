@@ -324,7 +324,11 @@ sub make_api {
         return reply(err_status('This command requires a license.'));
     });
     eval { $api->snapshot_create('v', 's') };
-    like($@, qr/licen/i, 'a licensing failure is explained');
+    my $err = $@;
+    like($err, qr/requires a license/, "a refusal carries the array's own words");
+    unlike($err, qr/licen[cs]e limit|Advanced Data Services/,
+        '... and no licence explanation is guessed from them: that is only given'
+      . " when 'show license' says the limit is reached (t/20)");
 }
 
 {

@@ -67,12 +67,12 @@ sub common_properties {
         'hpe-name-prefix' => {
             title => "Name Prefix",
             description => "Leading component of every object this storage"
-                . " creates on the array, so 'pve-<storage>-<vmid>-disk0'"
-                . " becomes '<prefix>-<storage>-<vmid>-disk0'. Defaults to"
+                . " creates on the array, so 'pve-<storage>-<vmid>-d0'"
+                . " becomes '<prefix>-<storage>-<vmid>-d0'. Defaults to"
                 . " 'pve' and normally needs no thought. It exists for two"
                 . " Proxmox CLUSTERS attached to one array: the namespace is"
                 . " otherwise the storage id, so two clusters that both call"
-                . " a storage 'ps1' share every volume name. Set at 'pvesm"
+                . " a storage 'msa1' share every volume name. Set at 'pvesm"
                 . " add' time only - changing it later would make this plugin"
                 . " stop recognising the volumes it has already created, so an"
                 . " update that changes it is refused.",

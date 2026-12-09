@@ -403,8 +403,9 @@ sub _hint_for {
         if $text =~ /already (?:exists|in use)|duplicate/;
 
     return "\n  The pool has no room, or the requested size exceeds what the"
-         . " pool can provide. Free space or choose another pool with"
-         . " msa-pool."
+         . " pool can provide. Free space in the pool. msa-pool cannot be"
+         . " changed on an existing storage; a different pool needs a new"
+         . " storage."
         if $text =~ /not enough|insufficient|space/;
 
     return "\n  The volume is still mapped. Unmap it from every host before"
@@ -414,11 +415,6 @@ sub _hint_for {
     return "\n  The account lacks the role this command needs. Volume"
          . " operations need at least the 'standard' role."
         if $text =~ /permission|not authorized|role/;
-
-    return "\n  This may be the snapshot licence. An MSA without the Advanced"
-         . " Data Services licence holds 64 snapshots in total, and a linked"
-         . " clone counts as one."
-        if $text =~ /licen[cs]e|snapshot.*limit|limit.*snapshot/;
 
     return '';
 }
@@ -949,12 +945,18 @@ sub snapshot_list {
 # Table 151: "Parent volume serial number"), where the snapshots basetype has
 # its NAME. A 'show volumes' row read here would hand a serial number to code
 # that compares it with names (rule 27).
+#
+# 'object-name' is the JSON form of the XML OBJECT's name attribute, which
+# HPE documents only by example and which is not always the basetype: the
+# guide's own examples have basetype 'port' named 'ports'. A snapshots row
+# may say 'snapshot' or 'snapshots' (NOT VERIFIED); accepting only one of
+# them would make every snapshot vanish from PVE and refuse every delete.
 sub snapshot_parent {
     my ($self, $row) = @_;
 
     return undef unless ref($row) eq 'HASH';
     my $kind = $row->{'object-name'};
-    return undef if defined $kind && !ref($kind) && lc($kind) ne 'snapshots';
+    return undef if defined $kind && !ref($kind) && lc($kind) !~ /\Asnapshots?\z/;
     my $parent = $row->{'volume-parent'};
 
     return (defined $parent && !ref($parent) && length($parent)) ? $parent : undef;

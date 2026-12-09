@@ -160,3 +160,21 @@ footer {
     font-size: 0.85rem;
     border-top: 1px solid var(--border);
 }
+
+/* In-page navigation under the hero. Wraps on a narrow screen rather than
+   scrolling sideways; the gutter is the same max() as the page's, so it never
+   goes negative. */
+.page-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    padding: 10px var(--gutter);
+    border-bottom: 1px solid #e3e6ea;
+    font-size: 0.95em;
+}
+.page-nav a {
+    text-decoration: none;
+}
+.page-nav a:hover {
+    text-decoration: underline;
+}

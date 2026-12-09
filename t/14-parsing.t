@@ -411,8 +411,13 @@ is($API->volume_wwid({ 'serial-number' => '00c0ff446d150000fb922a6a01000000',
         $vol, '... whatever the case of object-name');
     is($api->snapshot_parent({ 'volume-parent' => $vol }), $vol,
         '... and a row that does not name its basetype is read');
+    # object-name is the XML object's name, documented only by example and
+    # not always the basetype ('port' rows are named 'ports'). Refusing the
+    # singular would make every snapshot vanish from PVE on such an array.
+    is($api->snapshot_parent({ 'object-name' => 'snapshot', 'volume-parent' => $vol }),
+        $vol, '... and so is a row named in the singular, snapshot');
 
-    for my $kind ('volumes', 'volume', 'snapshot', '', ' ', 'host-view', '0') {
+    for my $kind ('volumes', 'volume', '', ' ', 'host-view', '0', 'snapshots-x') {
         is($api->snapshot_parent({ 'object-name' => $kind,
                                    'volume-parent' => '00c0ff446d150000fb922a6a01000000' }),
             undef, "a row whose object-name is '$kind' gives no parent");

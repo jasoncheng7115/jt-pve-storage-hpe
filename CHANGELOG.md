@@ -7,6 +7,42 @@ Versioning: the patch number increments per release and runs to .99 before
 the minor number moves — 0.1.0, 0.1.1, … 0.1.99, then 0.2.0. Every 0.x
 release is a prerelease; 1.0.0 is the on-hardware test pass.
 
+## [0.6.0~beta1] - 2026-12-09
+
+### Fixed
+- **A snapshot with RAM could delete an earlier snapshot's RAM state.** The
+  volume holding a snapshot's RAM state is named after the snapshot, and the
+  name was truncated to fit 24 bytes: with a 6-character storage id,
+  `before-upgrade` and `before-update` were one array volume. Allocating it,
+  the plugin took the existing volume for the leftover of a failed attempt
+  and deleted it, so a rollback to the first snapshot would have resumed the
+  guest from the second one's memory. A snapshot name that does not fit is
+  now replaced by a digest that fills the space exactly, which no unshortened
+  name can equal, and an existing volume is reclaimed only under an
+  unshortened name; under a digest it is refused, never deleted. Code that
+  came over from jt-pve-storage-dellemc; reported to it.
+- Snapshot rows whose `object-name` is `snapshot` rather than `snapshots` were
+  ignored. HPE documents `object-name` only by example, and it is not always
+  the basetype; ignoring the rows would have hidden every snapshot from PVE.
+- A refused snapshot no longer carries a licence explanation guessed from the
+  array's wording; the one from the array's own count (0.5.0) remains.
+- The "no room in the pool" hint no longer suggests changing `msa-pool`, which
+  cannot be changed, and the prefix-collision message names the shortening
+  of the storage id as well as punctuation.
+
+### Added
+- The documentation: QUICKSTART, CONFIGURATION, TROUBLESHOOTING, FIRST_RUN,
+  TESTING, RELEASE_TESTING, ARCHITECTURE and NAMING_CONVENTIONS, each in
+  English and Traditional Chinese. TESTING lists every field the code reads
+  from the array and what is not verified; FIRST_RUN is for the first person
+  to run this on a real MSA.
+- `t/16-docs.t`: every option documented in both languages and no option
+  documented that does not exist, both languages linked to each other, the
+  field table complete in both, SAS never called merely unverified, every
+  link on the site resolving. Shown to fail on five seeded defects.
+- The documentation site links every document, with an og:image
+  (`docs/og-image.png`, from `docs/scripts/gen_og_image.py`).
+
 ## [0.5.0~beta1] - 2026-12-09
 
 ### Added

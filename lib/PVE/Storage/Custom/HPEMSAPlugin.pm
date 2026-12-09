@@ -15,7 +15,7 @@ use PVE::Storage::Custom::HPE::MSA::Naming;
 use PVE::Storage::Custom::HPE::Common::FC qw(get_fc_wwpns_raw);
 use PVE::Storage::Custom::HPE::Common::ISCSI qw(get_initiator_name);
 
-our $VERSION = '0.5.0~beta1';
+our $VERSION = '0.6.0~beta1';
 
 # HPE MSA 2070/2072 (Gen7), and 2060/2062/1060 (Gen6) expected to work. The
 # host-side work is BlockBase's; this module translates between PVE's names
@@ -284,8 +284,8 @@ sub _snapshot_record {
     my $rows = $api->snapshot_list(pool => $scfg->{'msa-pool'}, %opts) // [];
     for my $row (@$rows) {
         next unless ref($row) eq 'HASH';
-        my $have = $row->{name} // $row->{'volume-name'};
-        return $row if defined $have && !ref($have) && $have eq $name;
+        # Every candidate, not the first defined one (rule 25).
+        return $row if grep { defined && !ref && $_ eq $name } @$row{qw(name volume-name)};
     }
 
     return undef;
@@ -437,6 +437,18 @@ sub _array_create_volume {
     $class->_await_volume($scfg, $name, %opts);
 
     return $name;
+}
+
+# A RAM-state name is reclaimable only in its exact form: the digest form
+# (MSA::Naming::encode_state_name) cannot prove which snapshot it was made
+# for. cloud-init, EFI enrollment and fleecing names carry no free text and
+# are always exact.
+sub _may_reclaim_dictated {
+    my ($class, $storeid, $name) = @_;
+
+    my ($vmid, $snap) = ($name // '') =~ /\Avm-([1-9]\d*)-state-(.+)\z/
+        or return 1;
+    return $class->naming->state_name_is_exact($storeid, $vmid, $snap);
 }
 
 # The smallest volume the storage's pool takes, in bytes: 8 GiB when the pool

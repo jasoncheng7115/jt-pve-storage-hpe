@@ -5,6 +5,29 @@ English version: [CHANGELOG.md](CHANGELOG.md)
 
 版本規則：小版號逐次遞增，到 .99 才進位到次版號：0.1.0、0.1.1、……、0.1.99，然後 0.2.0。所有 0.x 版本都屬於預先發行版；1.0.0 的門檻是實機測試通過。
 
+## [0.6.0~beta1] - 2026-12-09
+
+### 修正
+- **包含 RAM 的快照可能刪掉先前某個快照的 RAM 狀態。** 保存快照 RAM 狀態的磁碟區以快照名稱命名，
+  而名稱會被截短以符合 24 bytes：storage id 為 6 個字元時，`before-upgrade` 與 `before-update`
+  是同一個儲存伺服器磁碟區。配置時，外掛把已存在的磁碟區當成先前失敗留下的而刪除，倒回到第一個快照
+  時，客體會從第二個快照的記憶體繼續執行。現在放不下的快照名稱會以剛好填滿空間的摘要取代，原樣的名稱
+  不可能等於摘要；已存在的磁碟區只有在原樣名稱下才會回收，摘要名稱則會被拒絕，絕不刪除。這段程式來自
+  jt-pve-storage-dellemc，已回報。
+- `object-name` 是 `snapshot` 而不是 `snapshots` 的快照列，原本會被忽略。HPE 只用範例說明
+  `object-name`，而它不一定等於 basetype；忽略這些列，PVE 就看不到任何快照。
+- 快照被拒絕時，不再附上從儲存伺服器措辭推測的授權說明；以儲存伺服器自己的數字判斷的那一行（0.5.0）仍在。
+- 「pool 沒有空間」的提示不再建議修改無法修改的 `msa-pool`；前置字串相撞的訊息除了標點，也會說明
+  storage id 被縮短。
+
+### 新增
+- 文件：QUICKSTART、CONFIGURATION、TROUBLESHOOTING、FIRST_RUN、TESTING、RELEASE_TESTING、
+  ARCHITECTURE 與 NAMING_CONVENTIONS，各有英文與繁體中文版。TESTING 列出程式從儲存伺服器讀取的每個欄位，
+  以及哪些尚未驗證；FIRST_RUN 寫給第一位在真正 MSA 上執行的人。
+- `t/16-docs.t`：每個選項兩種語言都有說明、沒有說明不存在的選項、兩種語言互相連結、欄位表兩種語言都完整、
+  SAS 不會被說成只是尚未驗證、網站上每個連結都能解析。放回五個缺陷時，這個測試確實會失敗。
+- 文件網站連結到每一份文件，並有 og:image（`docs/og-image.png`，由 `docs/scripts/gen_og_image.py` 產生）。
+
 ## [0.5.0~beta1] - 2026-12-09
 
 ### 新增

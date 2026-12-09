@@ -6,7 +6,7 @@ HPE MSA storage plugin for Proxmox VE.
 
 > ## ⚠️ BETA — NEVER RUN ON AN HPE MSA
 >
-> **This is 0.5.0~beta1.** Since 0.4.0, installing
+> **This is 0.6.0~beta1.** Since 0.4.0, installing
 > it registers the `hpemsa` storage type on the node. Nothing in it has run
 > against an HPE MSA, and there is no simulator to run it against: everything
 > array-facing is written from HPE's published CLI Reference Guide, tested
@@ -57,7 +57,7 @@ neither package's removal touches the other's files.
 | 2 | 0.3.0 | `HPE::MSA::API`: sessions, commands, JSON, return codes | **done** |
 | 3 | 0.4.0 | `hpemsa` plugin: volumes, mappings, snapshots, rollback, resize, clone, export/import | **done** (against the fake MSA) |
 | 4 | 0.5.0 | MSA-specific limits: MSA-DP+ minimum size, snapshot retention, licence limits | **done** (against the fake MSA) |
-| 5 | 0.6.0 | Documentation and documentation site | not started |
+| 5 | 0.6.0 | Documentation and documentation site | **done** |
 | 6 | 0.x | Real MSA output replaces the test fixtures | needs a read-only MSA account |
 | 7 | 1.0.0 | Full run on a real MSA | needs hardware |
 
@@ -100,11 +100,26 @@ pvesm add hpemsa msa1 \
 - `msa-volume-group`, `msa-tier-affinity` and `msa-lun-id-base` are
   optional. The options shared with the related projects (`hpe-host-mode`,
   `hpe-cluster-name`, the timeouts) behave as in jt-pve-storage-dellemc.
-  Full documentation comes in 0.6.0.
+  Every option is in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
 **Never run `multipath -F`** (capital F) on a node: it flushes every unused
 multipath map, including other vendors' storage. Flush one map at a time
 with `multipath -f /dev/mapper/<wwid>`.
+
+## Documentation
+
+| Document | For |
+|---|---|
+| [QUICKSTART](docs/QUICKSTART.md) | Install and add a first storage |
+| [CONFIGURATION](docs/CONFIGURATION.md) | Every option, its default and why it exists |
+| [TROUBLESHOOTING](docs/TROUBLESHOOTING.md) | Keyed by the message you see |
+| [FIRST_RUN](docs/FIRST_RUN.md) | For the first person to run it on a real MSA |
+| [TESTING](docs/TESTING.md) | What is tested, and what is not verified |
+| [RELEASE_TESTING](docs/RELEASE_TESTING.md) | The stages every release goes through |
+| [ARCHITECTURE](docs/ARCHITECTURE.md) | How the layers fit, and the rules they keep |
+| [NAMING_CONVENTIONS](docs/NAMING_CONVENTIONS.md) | What every name on the array means |
+
+The same set is on the [documentation site](https://jasoncheng7115.github.io/jt-pve-storage-hpe/).
 
 ## Building
 

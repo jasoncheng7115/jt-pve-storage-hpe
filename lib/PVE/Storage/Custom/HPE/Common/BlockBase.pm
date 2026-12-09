@@ -431,6 +431,12 @@ sub _array_ping         { $_[0]->_abstract('_array_ping') }
 # ($total, $used, $avail) in bytes.
 sub _array_get_capacity { $_[0]->_abstract('_array_get_capacity') }
 
+# Whether an existing volume with the array name of a PVE-dictated volume
+# (vm-N-state-*, -cloudinit, -efi-enroll, -fleece-N) is provably that
+# volume's own leftover, and may be reclaimed. A family whose naming can
+# shorten a dictated name answers no for a shortened one.
+sub _may_reclaim_dictated { 1 }
+
 sub _array_get_volume    { $_[0]->_abstract('_array_get_volume') }
 
 # Why might the array be refusing a name its own listing shows as free?
@@ -1631,6 +1637,14 @@ sub alloc_image {
     my $dictated = ($name && $name =~ /^vm-\d+-(?:state-.+|cloudinit|efi-enroll|fleece-\d+)\z/) ? 1 : 0;
 
     if ($dictated && eval { $class->_array_get_volume($scfg, $array_name) }) {
+        # Only when the array name proves which PVE volume it was made for.
+        # A name that was shortened to fit may be ANOTHER snapshot's RAM
+        # state, and reclaiming it deletes that snapshot's memory.
+        die "Volume '$array_name' already exists on the array. Its name was"
+          . " shortened to fit the array's limit, so it may belong to another"
+          . " snapshot of VM $vmid and is not reclaimed. If it is left over"
+          . " from a failed attempt, delete it on the array.\n"
+            unless $class->_may_reclaim_dictated($storeid, $name);
         warn "Reclaiming orphaned volume '$array_name' from a previous"
            . " failed attempt\n";
         eval { $class->_release_volume($scfg, $storeid, $array_name) };
@@ -3951,9 +3965,10 @@ sub _check_prefix_collision {
           . " it, so on one array the two storages would share every name:"
           . " each would list the other's disks, and deleting a disk from one"
           . " would delete it from the other. The prefix folds '-', '.', '+'"
-          . " and other punctuation to '_', which is why two ids that look"
-          . " different can produce one. Choose a storage id that differs by"
-          . " more than punctuation.\n";
+          . " and other punctuation to '_' and, where the array's names are"
+          . " short, keeps only the first characters of the id, which is why"
+          . " two ids that look different can produce one. Choose a storage"
+          . " id whose prefix differs from '$mine'.\n";
     }
 
     return 1;

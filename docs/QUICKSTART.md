@@ -1,0 +1,237 @@
+# Quick Start
+
+繁體中文：[QUICKSTART_zh-TW.md](QUICKSTART_zh-TW.md)
+
+> **Read this first.** This is a beta, and nothing in it has run against an
+> HPE MSA. There is no simulator: everything array-facing is written from
+> HPE's MSA 2070/2072 CLI Reference Guide and tested against a fake MSA that
+> refuses what the guide says the array refuses. Use a non-production cluster
+> and a non-production array, keep independent backups, and read
+> [TESTING.md](TESTING.md) before you begin — it lists what is `NOT VERIFIED`.
+
+## 1. Prerequisites
+
+On every PVE node:
+
+- Proxmox VE 9.1 or later
+- HTTPS reachability to **both** controllers' management addresses
+- For iSCSI: reachability to the array's iSCSI host ports. For Fibre Channel:
+  HBAs zoned to the array's FC host ports
+- `open-iscsi`, `multipath-tools`, `sg3-utils` and `psmisc`. The package
+  depends on them, so `apt` installs whatever is missing
+
+On the array:
+
+- An MSA 2070 or 2072. The 2060, 2062 and 1060 are expected to work and are
+  not verified; the 2050, 1050 and older are not supported
+- A virtual pool (`A` or `B`) with space in it
+- A management user with the **standard** role or higher (see below)
+- For iSCSI: the iSCSI host ports configured with IP addresses. The plugin
+  reads them from the array and logs in to them itself; nothing has to be set
+  up with `iscsiadm` on the nodes
+- For Fibre Channel: zoning in place
+
+SAS is **not implemented**. `hpe-protocol` accepts `iscsi` and `fc` only, so a
+SAS-attached MSA cannot be configured with this plugin.
+
+### A dedicated account for the plugin
+
+A management session on an MSA is a scarce slot that lives until its idle
+timeout, 1800 seconds by default. The plugin logs out after itself, but a
+process that is killed before it can do so leaves its session behind until
+the array times it out. The timeout is set per user, so give the plugin an
+account of its own with the shortest one the array accepts, and keep the
+default for people:
+
+```
+create user roles standard interfaces wbi timeout 120 pveplugin
+```
+
+- **`roles standard`** can create volumes, snapshots, hosts and mappings. It
+  cannot manage users, which the plugin never does.
+- **`timeout 120`** is the minimum; the range is 120 to 43200 seconds.
+- **`interfaces wbi`** keeps the account off the CLI and SFTP. This is the
+  form the PowerVault ME this plugin was ported from accepted for the same
+  HTTPS API. On an MSA it is **NOT VERIFIED**: if the plugin's login is
+  refused with this account and accepted with your own, compare the two
+  accounts' interfaces first.
+- **Leave the password off the command line**, and the CLI prompts for it.
+  The MSA CLI does not use shell quoting: `password 'secret'` makes the quotes
+  part of the password. The password may not contain a space or any of
+  `" ' , < > \`.
+
+`show sessions` then names the plugin's sessions by this user, apart from a
+person's.
+
+## 2. Install on every node
+
+Take the `.deb` from the
+[release page](https://github.com/jasoncheng7115/jt-pve-storage-hpe/releases)
+— that is the build the release was tested with — and verify it before
+installing:
+
+```bash
+sha256sum -c SHA256SUMS --ignore-missing      # must say OK
+apt install ./jt-pve-storage-hpe_*_all.deb
+```
+
+The file name spells the version with a dot (`..._0.5.0.beta1-1_all.deb`)
+because GitHub will not serve an asset name containing `~`. The version inside
+the package is unchanged, and `SHA256SUMS` names the file as served.
+
+Use `apt install ./file.deb` rather than `dpkg -i`: `dpkg -i` does not install
+dependencies, and a missing binary surfaces much later as a failure inside the
+plugin.
+
+Install it on **every** node. A node without the package answers
+`Parameter verification failed (400)` or `No such storage` for this storage,
+and cannot be a migration target.
+
+The package can be installed beside
+[jt-pve-storage-dellemc](https://github.com/jasoncheng7115/jt-pve-storage-dellemc):
+every option name, Perl module, state directory and multipath drop-in is
+distinct, and removing either package leaves the other's files alone. See
+[ARCHITECTURE.md](ARCHITECTURE.md).
+
+## 3. Check the multipath configuration
+
+The installer prints the safety rules and warns about dangerous settings it
+finds. Confirm two of them by hand:
+
+```bash
+grep -rE 'no_path_retry|dev_loss_tmo|queue_if_no_path' \
+    /etc/multipath.conf /etc/multipath/conf.d/ 2>/dev/null
+```
+
+`no_path_retry queue` and `dev_loss_tmo infinity` must not apply to these
+devices. With every path down, queued I/O that can never complete puts
+processes into uninterruptible sleep, and the node has to be power-cycled.
+
+On PVE 9.3 and later, also look in the cluster-wide `/etc/pve/multipath.cfg`:
+an entry there for one of this plugin's WWIDs overrides the plugin's own
+settings, so do not add any.
+
+The plugin writes its own drop-in, `/etc/multipath/conf.d/hpemsa.conf`, on
+first activation. It carries a version marker; remove the marker and the
+plugin treats the file as yours and never touches it again.
+
+## 4. Add the storage
+
+```bash
+pvesm add hpemsa msa1 \
+    --hpe-portal 192.0.2.10,192.0.2.11 \
+    --hpe-username pveplugin \
+    --hpe-password 'SecurePassword' \
+    --hpe-protocol iscsi \
+    --msa-pool A \
+    --content images,rootdir
+```
+
+Run this once, on any node: `/etc/pve/storage.cfg` is cluster-wide, and the
+storage is shared by every node that has the package.
+
+- **Keep the storage id to 6 characters or fewer.** Every name the plugin
+  creates on the array fits in 24 bytes, the MSA 2070's limit for a snapshot
+  name, and a linked clone is created as a snapshot. Only the first 6
+  characters of the storage id go into a name. See
+  [NAMING_CONVENTIONS.md](NAMING_CONVENTIONS.md).
+- **`--hpe-portal` lists both controllers' management addresses.** An MSA has
+  no floating management address, and `hpe-portal` cannot be changed after
+  the storage exists.
+- **`--msa-pool` is required** and cannot be changed later either.
+- For Fibre Channel use `--hpe-protocol fc`. If only some nodes are on the
+  fabric, add `--nodes node1,node2`.
+- `--content images` alone is also fine; `rootdir` adds container volumes.
+
+Full parameter reference: [CONFIGURATION.md](CONFIGURATION.md).
+
+## 5. Verify
+
+```bash
+pvesm status
+```
+
+The storage should appear as `active` with the pool's capacity. On the array,
+`show host-groups` should now list one host per node that has activated the
+storage, named `pve-pve-<node>`: `pve-`, then `hpe-cluster-name` (default
+`pve`), then the node name.
+
+If it shows `inactive`, the reason is in the journal:
+
+```bash
+journalctl -t pvestatd -n 50 | grep hpe
+```
+
+If host creation is refused because a node's initiator is already attached to
+another host object on the array, the message says so. The plugin does not
+take that object apart; remove it in the MSA's web interface, or see
+[CONFIGURATION.md](CONFIGURATION.md).
+
+## 6. Create a disk and confirm the path
+
+```bash
+qm create 999 --name msa-test --memory 1024
+qm set 999 --scsi0 msa1:8            # 8 GiB
+```
+
+Then check both ends:
+
+```bash
+# On the node: one multipath map with several paths
+multipath -ll | grep -A6 MSA
+
+# On the array
+show volumes pve-msa1-999-d0
+show maps pve-msa1-999-d0
+```
+
+`pvesm list msa1` should show `msa1:vm-999-disk-0`.
+
+On a pool backed by an MSA-DP+ disk group every volume is at least 8 GiB,
+HPE's minimum there. A smaller disk (an EFI disk, TPM state, cloud-init) is
+created at 8 GiB and the task log says so; the pool is virtual, so the extra
+space takes nothing until it is written.
+
+## 7. Try a snapshot
+
+```bash
+qm snapshot 999 before-change
+qm listsnapshot 999
+qm delsnapshot 999 before-change
+```
+
+On the array the snapshot is called `7uf5qosn-before-change`, not
+`pve-msa1-999-d0-…`: an MSA snapshot name is at most 24 bytes, which is not
+enough to carry the volume's name as well. `show snapshots` reports which
+volume it was taken of (`volume-parent`), and that is what the plugin checks
+before it acts on a snapshot. [NAMING_CONVENTIONS.md](NAMING_CONVENTIONS.md)
+explains the scheme.
+
+Without HPE's Advanced Data Services licence an MSA holds 64 snapshots in
+total, and a linked clone counts as one. When a snapshot is refused and the
+array's own figures say that limit is reached, the error says so.
+
+## 8. Clean up the test
+
+```bash
+qm destroy 999
+```
+
+Confirm that the volume is gone from the array (`show volumes pve-msa1-999-d0`
+finds nothing) and that no device is left on the node:
+
+```bash
+multipath -ll | grep -c MSA
+```
+
+**Never run `multipath -F`** (capital F) to tidy up: it flushes every unused
+map on the node, including other vendors' storage. Flush one map at a time,
+as [TROUBLESHOOTING.md](TROUBLESHOOTING.md) describes.
+
+## Next
+
+- [CONFIGURATION.md](CONFIGURATION.md) — every option
+- [TROUBLESHOOTING.md](TROUBLESHOOTING.md) — symptoms and what to do
+- [TESTING.md](TESTING.md) — what has and has not been verified
+- [ARCHITECTURE.md](ARCHITECTURE.md) — how the plugin is put together, and why
+- [NAMING_CONVENTIONS.md](NAMING_CONVENTIONS.md) — the names it gives array objects

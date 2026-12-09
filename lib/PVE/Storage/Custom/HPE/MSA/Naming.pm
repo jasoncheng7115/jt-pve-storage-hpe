@@ -9,7 +9,7 @@ package PVE::Storage::Custom::HPE::MSA::Naming;
 use strict;
 use warnings;
 
-use Digest::SHA qw(sha256);
+use Digest::SHA qw(sha256 sha1_hex);
 
 use base qw(PVE::Storage::Custom::HPE::Common::Naming);
 
@@ -70,7 +70,8 @@ use base qw(PVE::Storage::Custom::HPE::Common::Naming);
 #     TPM state         pve-{prefix}-{vmid}-t{n}
 #     EFI enrollment    pve-{prefix}-{vmid}-ee
 #     fleecing image    pve-{prefix}-{vmid}-f{n}
-#     RAM state         pve-{prefix}-{vmid}-st-{snapname}
+#     RAM state         pve-{prefix}-{vmid}-st-{snapname}, or -st-{hash}
+#                       when the snapshot name does not fit (see below)
 #     snapshot          {tag}{key}-{snapname}
 #     template marker   {tag}{key}_b
 #     temporary clone   {volume}-t{token}
@@ -210,14 +211,51 @@ sub encode_tpmstate_name {
     return $class->_fit_name($class->volume_prefix($storeid) . "${vmid}-t${diskid}");
 }
 
+# A RAM-state volume's name is dictated by PVE: vm-{vmid}-state-{snapname}.
+# BlockBase reclaims one it finds already on the array as the leftover of a
+# failed attempt, on the reasoning that the name "cannot belong to anything
+# else". With 24 bytes that is only true if two snapshot names can never
+# encode alike, and Common's _fit_suffix truncates: 'before-upgrade' and
+# 'before-update' both became '-st-before', so taking the second deleted the
+# first snapshot's RAM state and a rollback to it would have resumed the
+# guest from the other snapshot's memory.
+#
+# So the two forms are disjoint BY LENGTH. A snapshot name that fits
+# unaltered and is SHORTER than the budget is used as it is. Any other is
+# replaced by a hex digest that fills the budget exactly. No unaltered name
+# can therefore equal a digest form, and state_name_is_exact tells a caller
+# which one a name is — only an exact one can be proved to be this
+# snapshot's own leftover.
+sub _state_budget {
+    my ($class, $storeid, $vmid) = @_;
+    my $prefix = $class->volume_prefix($storeid) . "${vmid}-st-";
+    my $budget = $class->max_volume_name_length - length($prefix);
+    die "name prefix '$prefix' leaves no room for a RAM-state name\n" if $budget < 1;
+    return ($prefix, $budget);
+}
+
+sub state_name_is_exact {
+    my ($class, $storeid, $vmid, $snapname) = @_;
+
+    return 0 unless defined $snapname && length $snapname;
+    my (undef, $budget) = $class->_state_budget($storeid, $vmid);
+    return 0 unless length($snapname) < $budget;
+    # sanitize with no length limit: only a name it leaves untouched is exact.
+    return $class->sanitize($snapname, 0) eq $snapname ? 1 : 0;
+}
+
 sub encode_state_name {
     my ($class, $storeid, $vmid, $snapname) = @_;
 
     die "vmid is required\n"     unless defined $vmid;
     die "snapname is required\n" unless defined $snapname;
 
-    my $prefix = $class->volume_prefix($storeid) . "${vmid}-st-";
-    return $prefix . $class->_fit_suffix($prefix, $snapname);
+    my ($prefix, $budget) = $class->_state_budget($storeid, $vmid);
+    return $prefix . $snapname
+        if $class->state_name_is_exact($storeid, $vmid, $snapname);
+
+    # 40 hex digits; a budget is never longer than the 24-byte name.
+    return $prefix . substr(sha1_hex($snapname), 0, $budget);
 }
 
 sub encode_config_volume_name {
