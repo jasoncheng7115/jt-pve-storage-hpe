@@ -228,6 +228,50 @@ like($@, qr/password is required/, 'password is mandatory');
     like($@, qr/not be locked out|locked out/, 'mentioning account lockout');
 }
 
+# A request sent 'once' changes something on the array. A 401 does not get
+# the ordinary retry - unless the caller says the API documents 401 as a
+# refusal before anything ran (Nimble), and then exactly one resend, after a
+# fresh login, even with retries at 1 (the health client).
+for my $retries (1, 3) {
+    my $n401 = sub {
+        my ($first) = @_;
+        return sub {
+            my ($req, $n) = @_;
+            return json_response(401, { messages => [{ code => 'SM_http_unauthorized' }] })
+                if $n <= $first;
+            return json_response(201, { id => 'v1' });
+        };
+    };
+
+    my ($api, $ua) = make_api(retries => $retries, handler => $n401->(1));
+    my $out = eval { $api->post('/volumes', { name => 'x' }, once => 1) };
+    ok(!defined $out && $@ =~ /HTTP 401|401/, "retries $retries: a once POST answered 401 is not resent by default");
+    is($ua->count, 1, '... it went out exactly once');
+
+    ($api, $ua) = make_api(retries => $retries, handler => $n401->(1));
+    {
+        local $SIG{__WARN__} = sub { };
+        $out = eval { $api->post('/volumes', { name => 'x' }, once => 1, reauth_401 => 1) };
+    }
+    is_deeply($out, { id => 'v1' }, "retries $retries: with reauth_401 it logs in again and resends");
+    is($ua->count, 2, '... two requests in all');
+    is($api->{login_calls}, 2, '... after one fresh login');
+    is($ua->last_req->header('X-TEST-TOKEN'), 'tok2', '... carrying the new token');
+
+    ($api, $ua) = make_api(retries => $retries, handler => $n401->(99));
+    {
+        local $SIG{__WARN__} = sub { };
+        $out = eval { $api->post('/volumes', { name => 'x' }, once => 1, reauth_401 => 1) };
+    }
+    ok(!defined $out && $@, "retries $retries: a second 401 is final");
+    is($ua->count, 2, '... one resend, never a loop');
+
+    # Only 401. A 5xx on a once request is still sent exactly once.
+    ($api, $ua) = make_api(retries => $retries, handler => sub { json_response(500, { x => 1 }) });
+    $out = eval { $api->post('/volumes', { name => 'x' }, once => 1, reauth_401 => 1) };
+    is($ua->count, 1, "retries $retries: reauth_401 does not make a 5xx retryable");
+}
+
 {
     # A session belonging to another process must not be reused.
     my ($api) = make_api(handler => sub { json_response(200, {}) });

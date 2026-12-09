@@ -47,6 +47,8 @@ our @EXPORT_OK = qw(
     describe_wwid_state
     default_vendor_re
     default_product_re
+    family_vendor_re
+    family_product_re
     vps_is_ours
     import_raw_stream
 );
@@ -102,23 +104,54 @@ use constant {
 # Process-wide, deliberately: see RECONFIGURE_MIN_INTERVAL.
 my $LAST_RECONFIGURE = 0;
 
-# Which SCSI devices belong to us: vendor HP or HPE, AND an MSA product.
+# Which SCSI devices belong to us: a (vendor, product) PAIR of one of the
+# families this package manages.
 #
-# BOTH halves, always. 'HP'/'HPE' alone would also match other HP storage
-# a node may carry, and this gate is what stands between a cleanup sweep and
-# another storage's devices. It must never match a Dell array either:
-# jt-pve-storage-dellemc may be installed on this node and gates its own
-# (DellEMC); the two packages must not be able to touch each other's devices.
+# BOTH halves, always, and from the SAME family. 'HP'/'HPE' alone would also
+# match other HP storage a node may carry, and this gate is what stands
+# between a cleanup sweep and another storage's devices. A union of halves
+# would be as wrong: vendor 'HPE' with product 'Server' is neither an MSA nor
+# a Nimble. It must never match a Dell array either: jt-pve-storage-dellemc
+# may be installed on this node and gates its own (DellEMC); the two packages
+# must not be able to touch each other's devices.
 #
-# The strings follow multipath-tools 0.11.1's built-in hwtable entry for the
-# MSA (vendor "(HP|HPE)", product "MSA [12]0[4567]0 ..."), narrowed to the
-# models this plugin is for — and widened to 2062/2072, which that hwtable
-# pattern does not match. NOT VERIFIED against an MSA (spec 4.2 item 1):
-# confirm with `sg_inq /dev/sdX` or /sys/block/sdX/device/{vendor,model}. If
-# the real strings differ, this matches NOTHING, which is the safe direction:
-# cleanup of our own devices stops, and nobody else's is touched.
-sub default_vendor_re  { qr/^\s*HPE?\s*\z/i }
-sub default_product_re { qr/^\s*MSA\s*(?:1060|2060|2062|2070|2072)(?:\s|\z)/i }
+# msa: multipath-tools 0.11.1's built-in hwtable entry for the MSA (vendor
+#   "(HP|HPE)", product "MSA [12]0[4567]0 ..."), narrowed to the models this
+#   plugin is for - and widened to 2062/2072, which that hwtable pattern does
+#   not match. NOT VERIFIED against an MSA (spec 4.2 item 1).
+# nimble: Nimble Storage and HPE Alletra 5000/6000 report vendor "Nimble",
+#   product "Server" (multipath-tools hwtable.c, and HPE's own
+#   common-host-libs multipath.conf). NOT VERIFIED against an array (spec
+#   13.9 item 11).
+#
+# Confirm with `sg_inq /dev/sdX` or /sys/block/sdX/device/{vendor,model}. If
+# the real strings differ, a pair matches NOTHING, which is the safe
+# direction: cleanup of our own devices stops, and nobody else's is touched.
+my %FAMILY = (
+    msa    => [ qr/^\s*HPE?\s*\z/i,
+                qr/^\s*MSA\s*(?:1060|2060|2062|2070|2072)(?:\s|\z)/i ],
+    nimble => [ qr/^\s*Nimble\s*\z/i, qr/^\s*Server\s*\z/i ],
+);
+
+sub families { my @f = sort keys %FAMILY; return @f }
+
+sub family_vendor_re {
+    my ($family) = @_;
+    my $pair = $FAMILY{ $family // '' } or die "unknown device family '" . ($family // '') . "'\n";
+    return $pair->[0];
+}
+
+sub family_product_re {
+    my ($family) = @_;
+    my $pair = $FAMILY{ $family // '' } or die "unknown device family '" . ($family // '') . "'\n";
+    return $pair->[1];
+}
+
+# The MSA pair, under the names the port from dellemc gave it. Only the tests
+# and an explicit caller use these: a call that names no family is matched
+# against every family's pair (_is_ours), not against these.
+sub default_vendor_re  { family_vendor_re('msa') }
+sub default_product_re { family_product_re('msa') }
 
 sub _vendor_re {
     my ($opts) = @_;
@@ -137,7 +170,20 @@ sub _product_re {
 sub _is_ours {
     my ($vendor, $product, $opts) = @_;
     return 0 unless defined $vendor && defined $product;
-    return ($vendor =~ _vendor_re($opts) && $product =~ _product_re($opts)) ? 1 : 0;
+
+    # A caller that names a family - a storage acting on its own devices -
+    # gets that family's pair and nothing else.
+    if ($opts && ($opts->{vendor} || $opts->{product})) {
+        return ($vendor =~ _vendor_re($opts) && $product =~ _product_re($opts)) ? 1 : 0;
+    }
+
+    # A call that names none - cleanup_lun_devices($wwid), which already has
+    # the WWID of a volume this package created - accepts a device of ANY of
+    # this package's families, as a whole pair.
+    for my $pair (values %FAMILY) {
+        return 1 if $vendor =~ $pair->[0] && $product =~ $pair->[1];
+    }
+    return 0;
 }
 
 # multipathd's '%s' is "vendor,product[,revision]".
@@ -1819,7 +1865,7 @@ __END__
 =head1 NAME
 
 PVE::Storage::Custom::HPE::Common::Multipath - dm-multipath and SCSI
-device handling for the HPE MSA plugin
+device handling for the jt-pve-storage-hpe plugins
 
 =head1 SYNOPSIS
 
@@ -1842,8 +1888,8 @@ Every sysfs access is a forked, timeout-bounded child and every command runs
 under an alarm, because a plain read of an unresponsive device puts the
 process into uninterruptible sleep that no signal clears.
 
-Destructive sweeps are vendor-gated. See C<default_vendor_re>, whose value is
-NOT yet verified against hardware.
+Destructive sweeps are vendor-gated, by a vendor AND product pair per family
+(C<%FAMILY>). None of the pairs is verified against hardware yet.
 
 C<cleanup_lun_devices> must run before the volume is deleted on the array,
 never after.

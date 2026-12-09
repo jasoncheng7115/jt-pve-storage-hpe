@@ -53,6 +53,8 @@ sub naming { 'PVE::Storage::Custom::HPE::MSA::Naming' }
 # before relying on it.
 sub multipath_vendor  { '(HP|HPE)' }
 sub multipath_product { 'MSA (1060|2060|2062|2070|2072)' }
+# The device gate's (vendor, product) pair: Common::Multipath's %FAMILY.
+sub multipath_family  { 'msa' }
 
 # The built-in entry's values where it has one (no_path_retry 18, ALUA,
 # group_by_prio, failback immediate), and the timings the dellemc project ran

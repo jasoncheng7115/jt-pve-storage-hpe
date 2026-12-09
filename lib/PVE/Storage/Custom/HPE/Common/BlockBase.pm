@@ -1580,7 +1580,7 @@ sub _report_untracked_devices {
         }
 
         warn "orphan cleanup: /dev/mapper/$dev->{name} (WWID $wwid) is not on"
-           . " this storage's array and is not tracked by any HPE MSA storage on"
+           . " this storage's array and is not tracked by any storage of this plugin on"
            . " this node. It may be a hand-attached LUN or a leftover. It will"
            . " NOT be removed automatically. To remove it by hand:\n"
            . "  multipathd disablequeueing map $dev->{name}\n"
@@ -1594,11 +1594,13 @@ sub _report_untracked_devices {
 }
 
 # Vendor and product regexps for device gating. BOTH are applied, always:
-# a vendor alone would match other storage from the same vendor. The
-# defaults live in Common::Multipath; see default_vendor_re there for why
-# they look the way they do and what is not verified.
-sub _vendor_re  { return PVE::Storage::Custom::HPE::Common::Multipath::default_vendor_re() }
-sub _product_re { return PVE::Storage::Custom::HPE::Common::Multipath::default_product_re() }
+# a vendor alone would match other storage from the same vendor. Each family
+# names its pair in Common::Multipath's %FAMILY (see there for why they look
+# the way they do and what is not verified), so a storage of one family never
+# lists another family's devices as its own.
+sub multipath_family { $_[0]->_abstract('multipath_family') }
+sub _vendor_re  { return PVE::Storage::Custom::HPE::Common::Multipath::family_vendor_re($_[0]->multipath_family) }
+sub _product_re { return PVE::Storage::Custom::HPE::Common::Multipath::family_product_re($_[0]->multipath_family) }
 
 # ---------------------------------------------------------------------------
 # Volume allocation
@@ -4574,6 +4576,7 @@ base for HPE block families
     sub type { 'hpemsa' }
     sub multipath_vendor { 'HPE' }
     sub multipath_product { 'MSA' }
+    sub multipath_family { 'msa' }
     sub multipath_defaults { { ... } }
 
     # plus the _array_* methods

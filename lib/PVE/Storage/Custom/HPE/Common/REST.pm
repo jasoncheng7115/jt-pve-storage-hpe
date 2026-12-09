@@ -565,6 +565,12 @@ sub _retry_after {
 #             refusal means can act on the code itself rather than reading
 #             the message the array wrote - a message that is free to change
 #             wording, and in some locales already has.
+#   once      send exactly one time, whatever comes back (see below)
+#   reauth_401  with once: a 401 is answered by ONE fresh login and ONE
+#             resend. Only for an API that documents 401 as "refused before
+#             anything ran" (Nimble: invalid token, or a role that may not do
+#             this). Without it, an expired token fails every create, delete
+#             and map until something else happens to log in again.
 sub _request {
     my ($self, $method, $endpoint, $data, %opts) = @_;
 
@@ -585,7 +591,10 @@ sub _request {
     my $last_error;
     my $rotations = 0;
 
-    for my $attempt (1 .. $attempts) {
+    my $reauthed = 0;
+
+    # C-style, because a reauth_401 resend may extend $attempts by one.
+    for (my $attempt = 1; $attempt <= $attempts; $attempt++) {
         my $req;
 
         unless ($opts{no_auth}) {
@@ -664,6 +673,16 @@ sub _request {
         # volume twice. A dead controller is still failed over: the login
         # before this request is what finds the live address.
         if ($opts{once}) {
+            # The one exception, and only when the caller asked for it: a 401
+            # from an API that documents it as a refusal at the door. One
+            # fresh login, one resend; a second 401 is final.
+            if ($code == 401 && $opts{reauth_401} && !$opts{no_auth} && !$reauthed) {
+                $reauthed = 1;
+                $self->log_warn("session rejected, re-authenticating once before resending");
+                $self->_clear_session();
+                $attempts++ if $attempt >= $attempts;
+                next;
+            }
             my $body = $self->_response_bytes($resp) // '';
             $last_error = $self->translate_error($code, $body,
                 scalar eval { decode_json($body) });

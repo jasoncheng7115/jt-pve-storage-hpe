@@ -38,6 +38,8 @@ use PVE::Storage::Custom::HPE::Common::Multipath qw(
     describe_wwid_state
     default_vendor_re
     default_product_re
+    family_vendor_re
+    family_product_re
     vps_is_ours
 );
 
@@ -128,6 +130,45 @@ ok(!vps_is_ours('3PARdata,VV'),    'nor is a 3PAR or Alletra volume');
 ok(!vps_is_ours('DellEMC,ME4'),    'nor is a Dell PowerVault, whose platform is the same');
 ok(!vps_is_ours('DellEMC,MSA 2070'), 'nor a Dell vendor id with an MSA-looking product');
 ok(!vps_is_ours('HPE'),            'a vps without a product is refused, not guessed at');
+
+# Families. The pair is matched as a PAIR: an MSA vendor with a Nimble
+# product, or the reverse, is neither family's device. A gate built as
+# "any vendor of ours AND any product of ours" would accept both.
+{
+    my $M = 'PVE::Storage::Custom::HPE::Common::Multipath';
+    is_deeply([ $M->can('families')->() ], [qw(msa nimble)], 'two device families are known');
+    ok(vps_is_ours('Nimble,Server'),       'a Nimble or Alletra 5000/6000 map is ours when no family is named');
+    ok(!vps_is_ours('HPE,Server'),         'an HPE vendor with a Nimble product is not');
+    ok(!vps_is_ours('Nimble,MSA 2070 FC'), 'nor a Nimble vendor with an MSA product');
+    ok(!vps_is_ours('Nimble,VV'),          'nor some other Nimble product');
+    ok(!vps_is_ours('3PARdata,Server'),    'nor a 3PAR vendor with the Nimble product string');
+
+    my %msa    = (vendor => family_vendor_re('msa'),    product => family_product_re('msa'));
+    my %nimble = (vendor => family_vendor_re('nimble'), product => family_product_re('nimble'));
+    ok(vps_is_ours('HPE,MSA 2070 FC', %msa),     'a storage that names the MSA family accepts an MSA');
+    ok(!vps_is_ours('Nimble,Server', %msa),      '... and not a Nimble, though the package manages both');
+    ok(vps_is_ours('Nimble,Server', %nimble),    'a storage that names the Nimble family accepts a Nimble');
+    ok(!vps_is_ours('HPE,MSA 2070 FC', %nimble), '... and not an MSA');
+    is(default_vendor_re(), family_vendor_re('msa'), 'the dellemc-era default is the MSA pair');
+
+    eval { family_vendor_re('3par') };
+    like($@, qr/unknown device family '3par'/, 'an unknown family dies rather than matching nothing quietly');
+    eval { family_product_re(undef) };
+    like($@, qr/unknown device family/, '... as does no family at all');
+
+  SKIP: {
+    # The plugin needs PVE::Storage::Plugin; CI's suite runs without PVE.
+    skip 'PVE::Storage::Plugin is not available (not a Proxmox VE node)', 3
+        unless eval { require PVE::Storage::Plugin; 1 };
+    require PVE::Storage::Custom::HPEMSAPlugin;
+    is(PVE::Storage::Custom::HPEMSAPlugin->_vendor_re, family_vendor_re('msa'),
+        'the MSA plugin gates on the MSA vendor half');
+    is(PVE::Storage::Custom::HPEMSAPlugin->_product_re, family_product_re('msa'),
+        '... and the MSA product half');
+    eval { PVE::Storage::Custom::HPE::Common::BlockBase->_vendor_re };
+    ok($@, 'a family that does not name its device family cannot gate at all');
+  }
+}
 ok(!vps_is_ours(''),               'an empty vps is not ours');
 ok(!vps_is_ours(undef),            'nor an undefined one');
 ok(!vps_is_ours('QEMU,QEMU HARDDISK'), 'nor a QEMU disk, which this node has');
