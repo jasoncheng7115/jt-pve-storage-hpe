@@ -7,6 +7,38 @@ Versioning: the patch number increments per release and runs to .99 before
 the minor number moves — 0.1.0, 0.1.1, … 0.1.99, then 0.2.0. Every 0.x
 release is a prerelease; 1.0.0 is the on-hardware test pass.
 
+## [0.8.0~beta1] - 2026-12-09
+
+### Added
+- **`hpenimble`, a storage type for HPE Nimble Storage and HPE Alletra
+  5000/6000** (NimbleOS REST API), over iSCSI or Fibre Channel. Never run on
+  a Nimble. iSCSI needs the group's Group Scoped Target; the plugin refuses
+  to activate without it and never changes a group setting.
+  - Delete and rollback: NimbleOS acts only on an offline volume. The
+    plugin removes every mapping, waits for the array's own connection
+    count to read 0 (a count it cannot read refuses), and takes the volume
+    offline without force. A refused delete or restore sets it back online
+    and says which state it is in.
+  - A clone is created without its parent's mappings and checked for any; a
+    clone that still carries one is deleted again, not handed out.
+  - A snapshot is created never to expire, so a group that auto-deletes
+    unmanaged snapshots does not delete PVE's.
+  - Options `nimble-pool`, `nimble-folder`, `nimble-perfpolicy`,
+    `nimble-subnet`; see docs/CONFIGURATION.md.
+
+### Changed
+- The shared `hpe-*` option descriptions are true for both families.
+- postinst's stale-device report recognises Nimble maps, and no longer
+  counts another vendor's failed paths into the HPE map above them.
+
+### Fixed
+- The test suite could write into `/etc/pve/priv/storage`, the cluster file
+  system: the path was hard-coded, and a test of this release wrote one host
+  file there before it was caught and removed. Every path into that
+  directory now goes through one function that the suite redirects, every
+  test file sets the redirection, and `t/11` fails on a literal path or a
+  test without it.
+
 ## [0.7.0~beta1] - 2026-12-09
 
 Groundwork for a second family: HPE Nimble Storage and HPE Alletra

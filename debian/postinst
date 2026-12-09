@@ -15,7 +15,7 @@ print_safety_warning() {
     cat <<'BANNER'
 
 ==============================================================================
- HPE MSA Plugin: CRITICAL Multipath Safety Rules
+ HPE Storage Plugins: CRITICAL Multipath Safety Rules
 ==============================================================================
  1. NEVER run `multipath -F` (capital F). It flushes ALL unused multipath
     maps system-wide. In a mixed environment this disconnects any storage
@@ -33,7 +33,7 @@ print_safety_warning() {
 
  4. Install this package on EVERY node of the cluster. A node without the
     plugin reports "Parameter verification failed (400)" or
-    "No such storage" for HPE MSA storages.
+    "No such storage" for this package's storages (hpemsa, hpenimble).
 ==============================================================================
 BANNER
 }
@@ -94,7 +94,7 @@ EOF
     fi
 }
 
-detect_stale_msa_devices() {
+detect_stale_hpe_devices() {
     command -v multipath >/dev/null 2>&1 || return 0
     command -v awk >/dev/null 2>&1 || return 0
 
@@ -110,11 +110,20 @@ detect_stale_msa_devices() {
     # vendor alone, which would also match other HP storage. It must never
     # match a Dell array either: jt-pve-storage-dellemc may be installed on
     # this node and reports its own.
+    #
+    # HPE Nimble / Alletra 5000/6000 report vendor "Nimble", product "Server"
+    # (spec 13.6.2, NOT VERIFIED against an array): the pair, never "Nimble"
+    # alone. Any other map's header ENDS the current map without counting it,
+    # so another vendor's failed paths are never added to one of ours.
     local stale
     stale=$(echo "$out" | awk '
-        /^[a-z0-9]+ dm-[0-9]+ (HP|HPE),MSA/ {
+        /^[a-z0-9]+ dm-[0-9]+ ((HP|HPE),MSA|Nimble,Server)/ {
             if (name && pathcount > 0 && pathcount == failcount) print name
             name=$1; pathcount=0; failcount=0; next
+        }
+        /^[^ \t|`]+ dm-[0-9]+ / {
+            if (name && pathcount > 0 && pathcount == failcount) print name
+            name=""; pathcount=0; failcount=0; next
         }
         /[ \t]+(active|failed|faulty)[ \t]+(ready|faulty|ghost|shaky)/ {
             pathcount++
@@ -131,9 +140,9 @@ detect_stale_msa_devices() {
         cat <<'EOF'
 
 ==============================================================================
- STALE HPE MSA MULTIPATH DEVICES DETECTED
+ STALE HPE MULTIPATH DEVICES DETECTED
 ==============================================================================
- These HPE MSA multipath devices have all paths failed. They are likely
+ These HPE MSA / Nimble multipath devices have all paths failed. They are likely
  residue from volumes already deleted on the array:
 
 EOF
@@ -268,7 +277,7 @@ verify_required_binaries() {
 ==============================================================================
  ERROR: Required binaries are not installed on this system
 ==============================================================================
- The HPE MSA plugin needs these binaries, which are not on PATH:
+ The HPE storage plugins need these binaries, which are not on PATH:
 
 EOF
     printf '   - %s\n' "${missing[@]}" >&2
@@ -297,6 +306,7 @@ EOF
 }
 
 PLUGIN_FILE="/usr/share/perl5/PVE/Storage/Custom/HPEMSAPlugin.pm"
+NIMBLE_PLUGIN_FILE="/usr/share/perl5/PVE/Storage/Custom/HPENimblePlugin.pm"
 
 case "$1" in
     configure)
@@ -307,13 +317,13 @@ case "$1" in
         # Until the plugin module ships (0.4.0) this package registers no
         # storage type, so there is nothing for PVE to load and no reason to
         # start daemons or reload PVE services on someone's node.
-        if [ ! -f "$PLUGIN_FILE" ]; then
+        if [ ! -f "$PLUGIN_FILE" ] && [ ! -f "$NIMBLE_PLUGIN_FILE" ]; then
             echo "jt-pve-storage-hpe installed: no storage plugin yet (in development)."
             echo "No storage type is registered yet; nothing on this node was changed."
             exit 0
         fi
 
-        echo "HPE MSA Storage Plugin installed."
+        echo "HPE storage plugins installed: hpemsa (HPE MSA), hpenimble (HPE Nimble / Alletra 5000/6000)."
         echo ""
         echo "To configure an HPE MSA storage:"
         echo "  pvesm add hpemsa <storage-id> \\"
@@ -322,6 +332,16 @@ case "$1" in
         echo "    --hpe-password <password> \\"
         echo "    --hpe-protocol fc \\"
         echo "    --msa-pool A \\"
+        echo "    --content images,rootdir \\"
+        echo "    --shared 1"
+        echo ""
+        echo "To configure an HPE Nimble / Alletra 5000/6000 storage:"
+        echo "  pvesm add hpenimble <storage-id> \\"
+        echo "    --hpe-portal <group-management-ip> \\"
+        echo "    --hpe-username <user> \\"
+        echo "    --hpe-password <password> \\"
+        echo "    --hpe-protocol iscsi \\"
+        echo "    --nimble-pool <pool> \\"
         echo "    --content images,rootdir \\"
         echo "    --shared 1"
         echo ""
@@ -350,7 +370,7 @@ case "$1" in
 
         print_safety_warning
         detect_dangerous_multipath_settings
-        detect_stale_msa_devices
+        detect_stale_hpe_devices
         detect_missing_lvm_global_filter
         warn_inflight_operations
         # $2 is the previously configured version: empty on fresh install.

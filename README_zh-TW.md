@@ -4,27 +4,30 @@ HPE MSA 儲存伺服器的 Proxmox VE 儲存外掛。
 
 **[English](README.md)**
 
-> ## ⚠️ 測試版：從未在 HPE MSA 上跑過
+> ## ⚠️ 測試版：從未在 HPE MSA 或 Nimble 上跑過
 >
-> **這是 0.7.0~beta1。** 從 0.4.0 起，安裝後會在節點上註冊 `hpemsa` storage type。
-> 這裡沒有任何東西在 HPE MSA 上跑過，也沒有模擬器可以跑：所有面向儲存伺服器的部分都依照
-> HPE 公開的 CLI Reference Guide 撰寫，拿一個會拒絕手冊上說儲存伺服器會拒絕之請求的假 MSA
-> （`t/fake/msa.py`）測試，在實機上跑過之前一律標為 `NOT VERIFIED`。
+> **這是 0.8.0~beta1。** 安裝後會在節點上註冊兩個 storage type：`hpemsa`（HPE MSA，0.4.0 起）
+> 與 `hpenimble`（HPE Nimble Storage 與 HPE Alletra 5000／6000，0.8.0 起）。這裡沒有任何東西在這兩種
+> 儲存伺服器上跑過，也沒有模擬器可以跑：所有面向儲存伺服器的部分都依照 HPE 公開的文件（MSA 的
+> CLI Reference Guide、NimbleOS 的 REST API Reference）撰寫，拿會拒絕文件上說儲存伺服器會拒絕之請求的
+> 假儲存伺服器（`t/fake/msa.py`、`t/fake/nimble.py`）測試，在實機上跑過之前一律標為 `NOT VERIFIED`。
 >
 > 儲存外掛以 root 權限執行，會在儲存伺服器上建立與刪除磁碟區，並在每一台節點上操作區塊裝置。
 > 請使用測試用叢集、測試用儲存伺服器，並保留獨立備份。
 
 ## 範圍
 
-名稱寫的是 HPE，外掛涵蓋的**只有 HPE MSA**。產品線放在 storage type 名稱 `hpemsa` 裡，
-日後若加入其他 HPE 產品線，既有設定的寫法不需要改變。
+名稱寫的是 HPE，套件涵蓋**兩條 HPE 產品線**，各有自己的 storage type：MSA 用 `hpemsa`，
+Nimble Storage 與 Alletra 5000／6000 用 `hpenimble`。產品線放在 type 名稱裡，日後再加入其他產品線時，
+既有設定的寫法不需要改變。
 
 | 機型 | 世代 | 本專案 |
 |---|---|---|
 | MSA 2070／2072 | Gen7 | **主要目標** |
 | MSA 2060／2062／1060 | Gen6 | 應可運作，未驗證 |
 | MSA 2050／1050 及更早 | Gen5 及更早 | 不支援 |
-| HPE Alletra、Nimble、3PAR、Primera | — | 不在範圍內（完全不同的 API） |
+| Nimble Storage、Alletra 5000／6000（NimbleOS） | — | `hpenimble`，**0.8.0 起，從未在實機上跑過** |
+| 3PAR、Primera、Alletra 9000、Alletra MP | — | 未排入（不同的 API） |
 
 | 資料路徑 | 本專案 |
 |---|---|
@@ -88,6 +91,24 @@ pvesm add hpemsa msa1 \
 
 **絕不要在節點上執行 `multipath -F`**（大寫 F）：它會清掉所有未使用的 multipath map，
 包括其他廠商的儲存。一次只清一個 map：`multipath -f /dev/mapper/<wwid>`。
+
+> **PVE 9.3：絕不要抹除這些 LUN，或在上面建立 LVM volume group**，不論從哪裡：SAN 頁面、新增共用 LVM、
+> `pvesm add lvm --base`、磁碟 → LVM 或 LVM-Thin，或是 Ceph OSD。PVE 認不出 LUN 屬於本外掛，
+> 會把停機中客體的磁碟，以及執行中客體在其他每個節點上的磁碟，都列為未使用。
+> 抹除就會毀掉儲存伺服器上的磁碟。詳見 [TROUBLESHOOTING](docs/TROUBLESHOOTING_zh-TW.md) 的「PVE 9.3」一節。
+
+**HPE Nimble／Alletra 5000/6000** 的儲存區類型是 `hpenimble`，尚未在任何儲存伺服器上驗證（NOT VERIFIED）。
+`hpe-portal` 填群組唯一的管理位址；`nimble-pool` 必填；iSCSI 需要群組啟用 Group Scoped Target，
+本外掛會檢查，但絕不修改。它要求什麼、拒絕什麼，請見 [CONFIGURATION_zh-TW.md](docs/CONFIGURATION_zh-TW.md)。
+
+```bash
+pvesm add hpenimble nimble1 \
+    --hpe-portal 192.0.2.50 \
+    --hpe-username pveplugin --hpe-password '<password>' \
+    --hpe-protocol iscsi \
+    --nimble-pool default \
+    --content images
+```
 
 ## 文件
 

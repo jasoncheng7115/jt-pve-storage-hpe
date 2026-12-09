@@ -92,6 +92,19 @@ pvesm add hpemsa msa1 \
 
 完整參數說明：[CONFIGURATION_zh-TW.md](CONFIGURATION_zh-TW.md)。
 
+**HPE Nimble／Alletra 5000/6000** 的儲存區類型是 `hpenimble`，尚未在任何儲存伺服器上驗證（NOT VERIFIED）。
+`hpe-portal` 填群組唯一的管理位址；`nimble-pool` 必填；iSCSI 需要群組啟用 Group Scoped Target，
+本外掛會檢查，但絕不修改。它要求什麼、拒絕什麼，請見 [CONFIGURATION_zh-TW.md](CONFIGURATION_zh-TW.md)。
+
+```bash
+pvesm add hpenimble nimble1 \
+    --hpe-portal 192.0.2.50 \
+    --hpe-username pveplugin --hpe-password '<password>' \
+    --hpe-protocol iscsi \
+    --nimble-pool default \
+    --content images
+```
+
 ## 5. 驗證
 
 ```bash

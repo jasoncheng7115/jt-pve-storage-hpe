@@ -4,14 +4,17 @@ HPE MSA storage plugin for Proxmox VE.
 
 **[繁體中文說明](README_zh-TW.md)**
 
-> ## ⚠️ BETA — NEVER RUN ON AN HPE MSA
+> ## ⚠️ BETA — NEVER RUN ON AN HPE MSA OR NIMBLE
 >
-> **This is 0.7.0~beta1.** Since 0.4.0, installing
-> it registers the `hpemsa` storage type on the node. Nothing in it has run
-> against an HPE MSA, and there is no simulator to run it against: everything
-> array-facing is written from HPE's published CLI Reference Guide, tested
-> against a fake MSA (`t/fake/msa.py`) that refuses what the guide says the
-> array refuses, and marked `NOT VERIFIED` until it has run on real hardware.
+> **This is 0.8.0~beta1.** Installing it registers two storage types on the
+> node: `hpemsa` (HPE MSA, since 0.4.0) and `hpenimble` (HPE Nimble Storage
+> and HPE Alletra 5000/6000, since 0.8.0). Nothing in it has run against
+> either array, and there is no simulator to run it against: everything
+> array-facing is written from HPE's published documentation (the MSA CLI
+> Reference Guide, the NimbleOS REST API Reference), tested against a fake
+> array (`t/fake/msa.py`, `t/fake/nimble.py`) that refuses what the
+> documentation says the array refuses, and marked `NOT VERIFIED` until it
+> has run on real hardware.
 >
 > The plugin runs as root, creates and deletes volumes on the array, and
 > manipulates block devices on every node. Use a test cluster, a test array,
@@ -19,16 +22,18 @@ HPE MSA storage plugin for Proxmox VE.
 
 ## Scope
 
-The name covers HPE; the plugin covers **HPE MSA only**. The product line is
-in the storage type, `hpemsa`, so another HPE product line could be added
-later without changing what existing configurations say.
+The name covers HPE; the package covers **two HPE product lines**, each with
+its own storage type: `hpemsa` for the MSA and `hpenimble` for Nimble Storage
+and Alletra 5000/6000. The product line is in the type, so a further one can
+be added without changing what existing configurations say.
 
 | Model | Generation | This project |
 |---|---|---|
 | MSA 2070 / 2072 | Gen7 | **primary target** |
 | MSA 2060 / 2062 / 1060 | Gen6 | expected to work, not verified |
 | MSA 2050 / 1050 and older | Gen5 and older | not supported |
-| HPE Alletra, Nimble, 3PAR, Primera | — | out of scope (a different API entirely) |
+| Nimble Storage, Alletra 5000 / 6000 (NimbleOS) | — | `hpenimble`, **since 0.8.0, never run on one** |
+| 3PAR, Primera, Alletra 9000, Alletra MP | — | not scheduled (a different API) |
 
 | Data path | This project |
 |---|---|
@@ -105,6 +110,29 @@ pvesm add hpemsa msa1 \
 **Never run `multipath -F`** (capital F) on a node: it flushes every unused
 multipath map, including other vendors' storage. Flush one map at a time
 with `multipath -f /dev/mapper/<wwid>`.
+
+> **PVE 9.3: never wipe these LUNs or create an LVM volume group on them**,
+> by any route: the SAN views, Add Shared LVM, `pvesm add lvm --base`,
+> Disks → LVM or LVM-Thin, or a Ceph OSD. PVE cannot tell that a LUN belongs
+> to this plugin, and lists a stopped guest's disk, or a running
+> guest's disk on every other node, as unused. Wiping one destroys the disk
+> on the array. See
+> [TROUBLESHOOTING](docs/TROUBLESHOOTING.md#pve-93-the-san-views-list-this-plugins-volumes-as-unused).
+
+**HPE Nimble / Alletra 5000/6000** is the storage type `hpenimble`, NOT VERIFIED on any
+array. `hpe-portal` is the group's one management address; `nimble-pool` is
+required; iSCSI needs the Group Scoped Target enabled on the group, which the
+plugin checks and never changes. See
+[CONFIGURATION.md](docs/CONFIGURATION.md) for what it requires and refuses.
+
+```bash
+pvesm add hpenimble nimble1 \
+    --hpe-portal 192.0.2.50 \
+    --hpe-username pveplugin --hpe-password '<password>' \
+    --hpe-protocol iscsi \
+    --nimble-pool default \
+    --content images
+```
 
 ## Documentation
 

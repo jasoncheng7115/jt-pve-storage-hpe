@@ -145,6 +145,21 @@ storage is shared by every node that has the package.
 
 Full parameter reference: [CONFIGURATION.md](CONFIGURATION.md).
 
+**HPE Nimble / Alletra 5000/6000** is the storage type `hpenimble`, NOT VERIFIED on any
+array. `hpe-portal` is the group's one management address; `nimble-pool` is
+required; iSCSI needs the Group Scoped Target enabled on the group, which the
+plugin checks and never changes. See
+[CONFIGURATION.md](CONFIGURATION.md) for what it requires and refuses.
+
+```bash
+pvesm add hpenimble nimble1 \
+    --hpe-portal 192.0.2.50 \
+    --hpe-username pveplugin --hpe-password '<password>' \
+    --hpe-protocol iscsi \
+    --nimble-pool default \
+    --content images
+```
+
 ## 5. Verify
 
 ```bash

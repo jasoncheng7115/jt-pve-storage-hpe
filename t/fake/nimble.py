@@ -55,6 +55,12 @@ Cinder driver). Every one of them is NOT VERIFIED against an array:
   snapshots  the listing needs a vol_id or vol_name filter (13.2.2, from HPE's
              tests and a community answer); expiry_after is accepted, or
              refused with SM_unexpected_arg under --old-expiry (13.7).
+  folders    a folder_id must name a folder IN the volume's pool
+             (FAKE_folder_not_in_pool: folder names are unique per pool only,
+             folders.md); a perfpolicy_id must exist. Folder 'pve' exists in
+             both pools.
+  times      creation_time is strictly increasing across volumes and
+             snapshots, so "the latest snapshot" always has an answer.
   initiators iSCSI needs iqn AND label; FC needs a wwpn in the colon form
              'aa:bb:..' (13.6.4); every initiator needs initiator_group_id. An
              initiator already in another igroup is SM_duplicate_initiator.
@@ -80,7 +86,9 @@ Control: POST /fake/control (no token) with a JSON object of
   old_inherit_acl, old_expiry, restore_busy_code, name_filter
   ('exact' | 'ignore' | 'empty' | 'prefix'), partial_get, forbid [op],
   transform_names, volcoll [volume name], snap_online [snapshot name],
-  page_size.
+  page_size, hide_num_connections (the volume rows carry no
+  num_connections), group {field: value} (change a group setting the
+  group row already has).
 where op is 'METHOD /collection' or 'POST /volumes/actions/restore', and
 mode is 'ok', 'fail', 'stuck' or 'cancel'.
 
@@ -120,6 +128,7 @@ CONF = {
     "old_inherit_acl": False, "old_expiry": False, "restore_busy_code": False,
     "name_filter": "exact", "partial_get": False, "forbid": [],
     "transform_names": False, "volcoll": [], "snap_online": [],
+    "hide_num_connections": False,
 }
 
 GROUP = {
@@ -162,6 +171,32 @@ NETWORK_CONFIGS = [{
     "array_list": [{"name": "fake-a", "nic_list": [
         {"name": "tg1a", "data_ip": "127.0.0.99", "subnet_label": "data1"}]}],
 }]
+# Folder names are unique per pool, not per group (folders.md): 'pve' exists
+# in both pools, so a client that looks a folder up by name alone picks
+# whichever comes first.
+FOLDERS = {
+    "2f" + "1" * 40: {"id": "2f" + "1" * 40, "name": "pve", "pool_id": "0a" + "1" * 40,
+                      "pool_name": "default", "fqn": "/default/pve"},
+    "2f" + "2" * 40: {"id": "2f" + "2" * 40, "name": "pve", "pool_id": "0a" + "2" * 40,
+                      "pool_name": "pool2", "fqn": "/pool2/pve"},
+    "2f" + "3" * 40: {"id": "2f" + "3" * 40, "name": "other", "pool_id": "0a" + "2" * 40,
+                      "pool_name": "pool2", "fqn": "/pool2/other"},
+}
+PERF_POLICIES = {
+    "03" + "1" * 40: {"id": "03" + "1" * 40, "name": "default", "block_size": 4096},
+    "03" + "2" * 40: {"id": "03" + "2" * 40, "name": "VMware ESX 5", "block_size": 4096},
+}
+CLOCK = [1700000000]
+
+
+def tick():
+    # Strictly increasing creation times, so two objects made in one second
+    # still have an order (the plugin's latest-snapshot rule reads it).
+    with LOCK:
+        CLOCK[0] += 1
+        return CLOCK[0]
+
+
 FC_INTERFACES = [
     {"id": "12" + "5" * 40, "name": "fc1a", "wwpn": "56:c9:ce:90:00:00:00:01",
      "online": True, "array_name_or_serial": "fake-a"},
@@ -230,7 +265,10 @@ def acrs_of(vol_id):
 
 def vol_row(v):
     row = dict(v)
-    row["num_connections"] = connections(v)
+    if CONF["hide_num_connections"]:
+        row.pop("num_connections", None)
+    else:
+        row["num_connections"] = connections(v)
     snaps = [s for s in SNAPS.values() if s["vol_id"] == v["id"]]
     row["num_snaps"] = len(snaps)
     row["online_snaps"] = [{"id": s["id"], "name": s["name"]} for s in snaps
@@ -279,6 +317,10 @@ def collection_rows(coll):
         return [dict(a) for a in ACRS.values()]
     if coll == "pools":
         return [dict(p) for p in POOLS.values()]
+    if coll == "folders":
+        return [dict(f) for f in FOLDERS.values()]
+    if coll == "performance_policies":
+        return [dict(p) for p in PERF_POLICIES.values()]
     if coll == "groups":
         return [dict(GROUP)]
     if coll == "network_configs":
@@ -317,7 +359,22 @@ def op_volume_create(d):
     scope = d.get("iscsi_target_scope", GROUP["default_iscsi_target_scope"])
     if scope not in ("group", "volume"):
         raise Refused(400, "SM_invalid_arg_value", "invalid iscsi_target_scope")
-    return make_volume(name, size, pool_id, d.get("description", ""), scope)
+    extra = {}
+    if "folder_id" in d:
+        folder = FOLDERS.get(d["folder_id"])
+        if not folder:
+            raise Refused(404, "SM_enoent", "No such folder")
+        # FAKE_: the documentation does not say what the array answers for a
+        # folder of another pool; that it is refused is the safe reading.
+        if folder["pool_id"] != pool_id:
+            raise Refused(400, "FAKE_folder_not_in_pool",
+                          "The folder is not in the volume's pool")
+        extra["folder_id"] = folder["id"]
+    if "perfpolicy_id" in d:
+        if d["perfpolicy_id"] not in PERF_POLICIES:
+            raise Refused(404, "SM_enoent", "No such performance policy")
+        extra["perfpolicy_id"] = d["perfpolicy_id"]
+    return make_volume(name, size, pool_id, d.get("description", ""), scope, **extra)
 
 
 def make_volume(name, size, pool_id, desc, scope, **extra):
@@ -334,7 +391,8 @@ def make_volume(name, size, pool_id, desc, scope, **extra):
          "target_name": GROUP["group_target_name"] if scope == "group"
                         else f"iqn.2007-11.com.nimblestorage:{name}-v{vid[:8]}",
          "vol_usage_mapped_bytes": 0, "total_usage_bytes": 0,
-         "offline_reason": ""}
+         "offline_reason": "", "creation_time": tick(),
+         "base_snap_name": "", "parent_vol_name": ""}
     v.update(extra)
     VOLUMES[vid] = v
     return vol_row(v)
@@ -362,7 +420,8 @@ def op_volume_clone(d):
     row = make_volume(name, parent["size"], parent["pool_id"],
                       d.get("description", ""), parent["iscsi_target_scope"],
                       clone=True, parent_vol_id=parent["id"],
-                      base_snap_id=snap["id"])
+                      parent_vol_name=parent["name"],
+                      base_snap_id=snap["id"], base_snap_name=snap["name"])
     if d.get("inherit_acl") is not False:
         for a in acrs_of(parent["id"]):
             make_acr(row["id"], a["initiator_group_id"], a["apply_to"])
@@ -473,7 +532,7 @@ def op_snapshot_create(d):
          "expiry_after": d.get("expiry_after", 24), "is_unmanaged": True,
          "is_manually_managed": False, "size": vol["size"] * MIB,
          "serial_number": secrets.token_hex(16),
-         "description": d.get("description", "")}
+         "description": d.get("description", ""), "creation_time": tick()}
     SNAPS[sid] = s
     return snap_row(s)
 
@@ -759,6 +818,13 @@ class H(BaseHTTPRequestHandler):
                 TOKENS.clear()
             elif k == "reset_log":
                 LOG.clear()
+            elif k == "group":
+                # Group settings a test needs to change: GST, unique names,
+                # autoclean. Only fields the group already has.
+                for f, val in (v or {}).items():
+                    if f not in GROUP:
+                        raise Refused(400, "FAKE_bad_request", f"unknown group field '{f}'")
+                    GROUP[f] = val
             elif k in CONF:
                 CONF[k] = v
             else:

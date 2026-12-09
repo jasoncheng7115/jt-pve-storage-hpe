@@ -33,11 +33,16 @@ use warnings;
 # WWID record into the node's own /var/lib/pve-storage-hpe (0.5.0).
 # t/11-imports.t checks that every test file carries this.
 BEGIN {
-    unless ($ENV{PVE_HPE_STATE_DIR}) {
+    # Each one on its own: `make unit` sets the first two and not the third.
+    # PVE_HPE_PRIV_DIR stands in for /etc/pve/priv/storage, the CLUSTER file
+    # system: a test of 0.8.0 wrote a host file there before this existed.
+    my $d;
+    for my $var (qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR PVE_HPE_PRIV_DIR)) {
+        next if $ENV{$var};
         require File::Temp;
-        my $d = File::Temp::tempdir(CLEANUP => 1);
-        @ENV{qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR)} = ("$d/lib", "$d/run");
-        mkdir $_ for @ENV{qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR)};
+        $d //= File::Temp::tempdir(CLEANUP => 1);
+        $ENV{$var} = "$d/$var";
+        mkdir $ENV{$var};
     }
 }
 
@@ -65,12 +70,35 @@ my %ours = map { $_ => 1 } keys %{ $SCHEMA->common_properties() };
 ok(scalar(keys %ours) >= 10, 'our shared options were found')
     or diag('found ' . scalar(keys %ours));
 
-my @foreign = grep { !/^(?:hpe|msa)-[a-z0-9-]+\z/ } sort keys %ours;
-is_deeply(\@foreign, [], 'every option we declare is hpe-* or msa-*');
+# Each family's own options, when the plugins can be loaded (they subclass
+# PVE::Storage::Plugin). Without Proxmox VE only the shared ones are checked.
+my %FAMILY_PREFIX = (
+    'PVE::Storage::Custom::HPEMSAPlugin'    => 'msa',
+    'PVE::Storage::Custom::HPENimblePlugin' => 'nimble',
+);
+my $have_pve = eval { require PVE::Storage::Plugin; 1 } ? 1 : 0;
+SKIP: {
+    skip 'Proxmox VE is not installed; the family options are not loaded', 4
+        unless $have_pve;
+
+    for my $class (sort keys %FAMILY_PREFIX) {
+        (my $file = "$class.pm") =~ s{::}{/}g;
+        require $file;
+        my @names = keys %{ $class->family_properties() };
+        my $p = $FAMILY_PREFIX{$class};
+        ok(scalar(@names) >= 1, "$class declares family options");
+        is_deeply([ grep { !/^\Q$p\E-[a-z0-9-]+\z/ } sort @names ], [],
+            "every $class family option is $p-*");
+        $ours{$_} = 1 for @names;
+    }
+}
+
+my @foreign = grep { !/^(?:hpe|msa|nimble)-[a-z0-9-]+\z/ } sort keys %ours;
+is_deeply(\@foreign, [], 'every option we declare is hpe-*, msa-* or nimble-*');
 
 # The options list may also name PVE's own (nodes, disable, content, shared);
 # those are not declared by us and do not collide.
-my @opt_foreign = grep { !/^(?:hpe|msa)-/ && !/^(?:nodes|disable|content|shared)\z/ }
+my @opt_foreign = grep { !/^(?:hpe|msa|nimble)-/ && !/^(?:nodes|disable|content|shared)\z/ }
     sort keys %{ $SCHEMA->common_options() };
 is_deeply(\@opt_foreign, [], 'the options list names nothing else of a third party');
 
@@ -89,7 +117,9 @@ is_deeply(\@opt_foreign, [], 'the options list names nothing else of a third par
     like($bb, qr/MULTIPATH_CONF_MARKER\s*=>\s*'hpe-multipath-config-version: '/,
         'the multipath drop-in marker is our own, so neither package rewrites'
       . " the other's drop-in");
-    like($bb, qr{'/etc/pve/priv/storage/hpe-'}, 'cluster-wide host files carry our prefix');
+    like($bb, qr{_priv_storage_dir \. '/hpe-'}, 'cluster-wide host files carry our prefix');
+    like($bb, qr{\$ENV\{PVE_HPE_PRIV_DIR\} \|\| '/etc/pve/priv/storage'},
+        '... in /etc/pve/priv/storage unless the test suite points it elsewhere');
     unlike($bb, qr{^[^#\n]*dellemc}m, 'no executable BlockBase line names dellemc');
 
     my $health = slurp('lib/PVE/Storage/Custom/HPE/Common/Health.pm');

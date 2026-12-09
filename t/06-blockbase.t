@@ -17,11 +17,16 @@ use warnings;
 # WWID record into the node's own /var/lib/pve-storage-hpe (0.5.0).
 # t/11-imports.t checks that every test file carries this.
 BEGIN {
-    unless ($ENV{PVE_HPE_STATE_DIR}) {
+    # Each one on its own: `make unit` sets the first two and not the third.
+    # PVE_HPE_PRIV_DIR stands in for /etc/pve/priv/storage, the CLUSTER file
+    # system: a test of 0.8.0 wrote a host file there before this existed.
+    my $d;
+    for my $var (qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR PVE_HPE_PRIV_DIR)) {
+        next if $ENV{$var};
         require File::Temp;
-        my $d = File::Temp::tempdir(CLEANUP => 1);
-        @ENV{qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR)} = ("$d/lib", "$d/run");
-        mkdir $_ for @ENV{qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR)};
+        $d //= File::Temp::tempdir(CLEANUP => 1);
+        $ENV{$var} = "$d/$var";
+        mkdir $ENV{$var};
     }
 }
 
@@ -2414,6 +2419,21 @@ SKIP: {
     my $dev = Test::Plugin->path({ 'hpe-portal' => '10.0.0.1' }, 'vm-100-disk-0', 't1');
     is($dev, '/dev/mapper/3600hot', 'an existing map is returned directly');
     is_deeply(\@claimed, [], '... with no claim, because path() runs often');
+}
+
+# The cluster file system. Both writers into /etc/pve/priv/storage follow
+# PVE_HPE_PRIV_DIR, which every test file sets; without that, a test that
+# reaches either one writes into the real cluster (0.8.0).
+{
+    my $BB = 'PVE::Storage::Custom::HPE::Common::BlockBase';
+    my $priv = $ENV{PVE_HPE_PRIV_DIR};
+    ok($priv && $priv ne '/etc/pve/priv/storage', 'the suite has its own stand-in for the cluster directory');
+    like($BB->_password_file('s1'), qr{\A\Q$priv\E/s1\.pw\z}, 'the password file follows it');
+    like($BB->_published_host_file('s1', 'n1'), qr{\A\Q$priv\E/hpe-}, 'the published host file follows it');
+    {
+        local $ENV{PVE_HPE_PRIV_DIR};
+        is($BB->_priv_storage_dir, '/etc/pve/priv/storage', 'unset, it is the real cluster directory');
+    }
 }
 
 done_testing();

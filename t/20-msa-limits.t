@@ -35,11 +35,16 @@ BEGIN {
            require LWP::Protocol::https; 1 }
         or plan skip_all => 'libwww-perl with https, libjson-perl or liburi-perl is missing';
 
-    unless ($ENV{PVE_HPE_STATE_DIR}) {
-        my $d = File::Temp::tempdir(CLEANUP => 1);
-        $ENV{PVE_HPE_STATE_DIR} = "$d/lib";
-        $ENV{PVE_HPE_RUN_DIR}   = "$d/run";
-        mkdir $_ for @ENV{qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR)};
+    # Each one on its own: `make unit` sets the first two and not the third.
+    # PVE_HPE_PRIV_DIR stands in for /etc/pve/priv/storage, the CLUSTER file
+    # system: a test of 0.8.0 wrote a host file there before this existed.
+    my $d;
+    for my $var (qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR PVE_HPE_PRIV_DIR)) {
+        next if $ENV{$var};
+        require File::Temp;
+        $d //= File::Temp::tempdir(CLEANUP => 1);
+        $ENV{$var} = "$d/$var";
+        mkdir $ENV{$var};
     }
 }
 

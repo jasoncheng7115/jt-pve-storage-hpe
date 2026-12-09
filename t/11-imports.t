@@ -22,11 +22,16 @@ use warnings;
 # WWID record into the node's own /var/lib/pve-storage-hpe (0.5.0).
 # t/11-imports.t checks that every test file carries this.
 BEGIN {
-    unless ($ENV{PVE_HPE_STATE_DIR}) {
+    # Each one on its own: `make unit` sets the first two and not the third.
+    # PVE_HPE_PRIV_DIR stands in for /etc/pve/priv/storage, the CLUSTER file
+    # system: a test of 0.8.0 wrote a host file there before this existed.
+    my $d;
+    for my $var (qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR PVE_HPE_PRIV_DIR)) {
+        next if $ENV{$var};
         require File::Temp;
-        my $d = File::Temp::tempdir(CLEANUP => 1);
-        @ENV{qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR)} = ("$d/lib", "$d/run");
-        mkdir $_ for @ENV{qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR)};
+        $d //= File::Temp::tempdir(CLEANUP => 1);
+        $ENV{$var} = "$d/$var";
+        mkdir $ENV{$var};
     }
 }
 
@@ -340,7 +345,7 @@ for my $file (sort @files) {
 
     # The plugin files this check must cover, named rather than globbed alone:
     # a glob that matches nothing passes silently.
-    my @expected = ('HPEMSAPlugin.pm');
+    my @expected = ('HPEMSAPlugin.pm', 'HPENimblePlugin.pm');
     my @found = sort glob('lib/PVE/Storage/Custom/*Plugin.pm');
     is_deeply(\@found, [ map { "lib/PVE/Storage/Custom/$_" } @expected ],
         'the family plugins checked here are exactly the ones expected');
@@ -731,7 +736,10 @@ for my $file (sort @files) {
         my $src = do { local $/; <$fh> };
         close($fh);
         # The fallback, in a BEGIN block, above the first project module.
-        my $fallback = $src =~ /^BEGIN\s*\{.*?^\s*unless\s*\(\s*\$ENV\{PVE_HPE_STATE_DIR\}\s*\)/ms
+        # All three directories, each on its own: PVE_HPE_PRIV_DIR is the
+        # cluster file system's stand-in (0.8.0: a test wrote a host file
+        # into a real /etc/pve/priv/storage before it existed).
+        my $fallback = $src =~ /^BEGIN\s*\{.*?^\s*for my \$var \(qw\(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR PVE_HPE_PRIV_DIR\)\)\s*\{\s*next if \$ENV\{\$var\};/ms
             ? $-[0] : undef;
         my ($first_use) = $src =~ /^use PVE::Storage::Custom::/m ? ($-[0]) : (length $src);
         push @bare, $t unless defined $fallback && $fallback < $first_use;
@@ -739,6 +747,40 @@ for my $file (sort @files) {
     is_deeply(\@bare, [],
         'every test file falls back to a temporary state directory before loading the plugin')
         or diag('add the BEGIN block that t/06-blockbase.t carries');
+}
+
+# ---------------------------------------------------------------------------
+# The cluster file system is reached through one function
+#
+# /etc/pve/priv/storage is replicated to every node of the cluster. The suite
+# redirects it with PVE_HPE_PRIV_DIR, which only works if every path into it
+# is built by BlockBase::_priv_storage_dir. A literal path elsewhere is a
+# write the redirection does not cover: in 0.8.0 a test wrote a host file
+# into a real cluster through exactly such a literal. Prose in a message
+# (a line that continues a string) may name the directory.
+# ---------------------------------------------------------------------------
+
+{
+    my @literal;
+    my $scanned = 0;
+    my @files;
+    require File::Find;
+    File::Find::find(sub { push @files, $File::Find::name if /\.pm\z/ }, 'lib');
+    for my $f (sort @files) {
+        open(my $fh, '<', $f) or die "$f: $!";
+        $scanned++;
+        while (my $line = <$fh>) {
+            next unless $line =~ m{/etc/pve/priv};
+            next if $line =~ /^\s*#/;
+            next if $line =~ /^\s*(?:\.\s*)?"[^"]*\/etc\/pve\/priv/;   # message prose
+            next if $line =~ /^sub _priv_storage_dir \{ return \$ENV\{PVE_HPE_PRIV_DIR\} \|\| '\/etc\/pve\/priv\/storage' \}$/;
+            push @literal, "$f:$.";
+        }
+        close($fh);
+    }
+    cmp_ok($scanned, '>', 10, 'scanned the modules for cluster-file paths');
+    is_deeply(\@literal, [], 'no module builds a /etc/pve/priv path except through _priv_storage_dir')
+        or diag("  $_") for @literal;
 }
 
 done_testing();

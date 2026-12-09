@@ -7,7 +7,9 @@
 > HPE's MSA 2070/2072 CLI Reference Guide and is **NOT VERIFIED** until it
 > has run on real hardware. See [TESTING.md](TESTING.md) for the list.
 
-The storage type is `hpemsa`. Its options carry two prefixes:
+The storage type for an HPE MSA is `hpemsa`; HPE Nimble / Alletra 5000/6000
+is `hpenimble`, described in its own section below. The MSA's options carry
+two prefixes:
 
 - `hpe-` for the options every family of this project's shared layer uses
   (management address, account, data path, host objects, timeouts);
@@ -62,6 +64,67 @@ their first 6 characters.
 | `msa-tier-affinity` | `no-affinity` \| `archive` \| `performance` | no | `no-affinity` | Tier affinity for new volumes, on an array with tiered storage. What an array without tiers does with `archive` or `performance` is NOT VERIFIED |
 | `msa-snapshot-retention` | `never-delete` \| `high` \| `medium` \| `low` | no | `never-delete` | Retention priority given to the snapshots of each new volume. See *Snapshots* below for why the default is `never-delete` |
 | `msa-lun-id-base` | 1–200 | no | `1` | Lowest LUN id the plugin assigns when it maps a volume. The array requires a LUN whenever a host is named, so the plugin takes the lowest free one from this number up to 255. Raise it if LUN ids below it are reserved for something else on the same hosts |
+
+## HPE Nimble / Alletra 5000/6000 (`hpenimble`, `nimble-`)
+
+> **Never run on a NimbleOS array.** Written from HPE's NimbleOS REST API
+> Reference, HPE's SDKs and the OpenStack Cinder driver (development
+> specification, chapter 13). Everything array-facing is **NOT VERIFIED**.
+
+The second storage type, `hpenimble`, is for HPE Nimble Storage and HPE
+Alletra 5000/6000 groups. It takes the shared `hpe-` options above, with
+`hpe-portal` set to the group's **one floating management address** (port
+5392 is the default), and these of its own:
+
+| Option | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `nimble-pool` | string | **yes, fixed** | — | Pool new volumes are created in. Required although every group has one called `default`: a storage that silently used `default` would report and fill a pool nobody chose. `pvesm status` reports this pool's capacity |
+| `nimble-folder` | string | no, fixed | — | Create every volume in this folder. It must already exist **in `nimble-pool`**; it is never created or changed |
+| `nimble-perfpolicy` | string | no | the array's default | Performance policy for new volumes, by name. It sets the block size, which cannot be changed afterwards |
+| `nimble-subnet` | string | no | every iSCSI data subnet | iSCSI only: log in only to the data addresses of the subnet with this label |
+
+```bash
+pvesm add hpenimble nimble1 \
+    --hpe-portal 192.0.2.50 \
+    --hpe-username pveplugin --hpe-password '<password>' \
+    --hpe-protocol iscsi \
+    --nimble-pool default \
+    --content images,rootdir
+```
+
+What the plugin requires of the group, and refuses without (it never changes
+a group setting):
+
+- **iSCSI through the Group Scoped Target only.** `group_target_enabled` must
+  be on and the group must report a `group_target_name`. New volumes are
+  created with `iscsi_target_scope group`, and a volume exported under a
+  volume-scoped target is never mapped. Fibre Channel has no such condition.
+- **`unique_name_enabled` off.** With it on the group rewrites new volume
+  names, and the plugin finds every volume by the name it chose.
+
+What it does differently from the MSA, because NimbleOS requires it:
+
+- **Initiator groups.** Each node is an initiator group named
+  `pve-<cluster>-<node>` (or one `pve-<cluster>-shared` with
+  `hpe-host-mode shared`), with the protocol of `hpe-protocol`. An initiator
+  group the plugin did not create is never changed. If this node's
+  initiators are already in one, it is used only in `per-node` mode, only
+  when it holds exactly this node's initiators and nothing else, and only for
+  the same protocol; anything else is refused with the group named.
+- **Delete and rollback** take the volume offline, which NimbleOS requires
+  and refuses while an initiator is connected. The plugin removes every
+  mapping, waits up to 30 seconds for the array's `num_connections` to read
+  0, then sets it offline **without `force`**. A count the array does not
+  report refuses the operation. If the delete or the restore is refused, the
+  volume is set back online, and the message says which state it is in.
+- **A volume with snapshots the plugin did not make is not deleted.**
+  NimbleOS would delete them with it.
+- **Clones** come only from snapshots (the template marker for a linked
+  clone). A NimbleOS clone inherits its parent's mappings; the plugin asks
+  for it without them and removes any it has before the clone is used.
+- **Snapshots** are created with `expiry_after 0` (never expire), so a group
+  with `autoclean_unmanaged_snapshots_enabled` does not delete PVE's
+  snapshots. A firmware that refuses the field logs a warning once.
 
 ## Standard PVE options
 

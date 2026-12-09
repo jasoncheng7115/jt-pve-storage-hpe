@@ -27,11 +27,16 @@ use utf8;
 # WWID record into the node's own /var/lib/pve-storage-hpe (0.5.0).
 # t/11-imports.t checks that every test file carries this.
 BEGIN {
-    unless ($ENV{PVE_HPE_STATE_DIR}) {
+    # Each one on its own: `make unit` sets the first two and not the third.
+    # PVE_HPE_PRIV_DIR stands in for /etc/pve/priv/storage, the CLUSTER file
+    # system: a test of 0.8.0 wrote a host file there before this existed.
+    my $d;
+    for my $var (qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR PVE_HPE_PRIV_DIR)) {
+        next if $ENV{$var};
         require File::Temp;
-        my $d = File::Temp::tempdir(CLEANUP => 1);
-        @ENV{qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR)} = ("$d/lib", "$d/run");
-        mkdir $_ for @ENV{qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR)};
+        $d //= File::Temp::tempdir(CLEANUP => 1);
+        $ENV{$var} = "$d/$var";
+        mkdir $ENV{$var};
     }
 }
 
@@ -43,10 +48,14 @@ BEGIN {
 }
 
 use PVE::Storage::Custom::HPEMSAPlugin;
+use PVE::Storage::Custom::HPENimblePlugin;
 use PVE::Storage::Custom::HPE::Common::Schema;
 
-my @PLUGINS = qw(PVE::Storage::Custom::HPEMSAPlugin);
-my $OPTION_RE = qr/^(?:hpe|msa)-/;
+my @PLUGINS = qw(
+    PVE::Storage::Custom::HPEMSAPlugin
+    PVE::Storage::Custom::HPENimblePlugin
+);
+my $OPTION_RE = qr/^(?:hpe|msa|nimble)-/;
 
 my $DOCS = 'docs';
 
@@ -86,7 +95,7 @@ for my $language ('', '_zh-TW') {
     # And nothing documented that does not exist. An operator who copies one
     # of these into storage.cfg gets the whole storage refused.
     my %mentioned;
-    while ($text =~ /^\|\s*`((?:hpe|msa)-[a-z0-9-]+)`/gm) {
+    while ($text =~ /^\|\s*`((?:hpe|msa|nimble)-[a-z0-9-]+)`/gm) {
         $mentioned{$1} = 1;
     }
 
@@ -146,10 +155,12 @@ my @ALL_DOCS;
 # ---------------------------------------------------------------------------
 
 {
-    is(PVE::Storage::Custom::HPEMSAPlugin->supports_config_backup(), 0,
-        'the MSA plugin does not offer the config backup volume');
-    ok(!exists PVE::Storage::Custom::HPEMSAPlugin->properties()->{'hpe-config-backup'},
-        '... and does not declare its option');
+    for my $plugin (@PLUGINS) {
+        is($plugin->supports_config_backup(), 0,
+            "$plugin does not offer the config backup volume");
+        ok(!exists $plugin->properties()->{'hpe-config-backup'},
+            '... and does not declare its option');
+    }
 
     my @offenders;
     for my $file ('README.md', 'README_zh-TW.md', "$DOCS/index.html",
@@ -257,6 +268,65 @@ my @ALL_DOCS;
         or diag("missing from docs/TESTING_zh-TW.md: @undocumented_zh");
 }
 
+# The same for HPE Nimble / Alletra 5000/6000. NimbleOS fields are
+# snake_case, which is also how this code names its own hash keys, so the
+# MSA scan's "perl_style keys are ours" rule would skip every one of them.
+# Instead every key the two sources read is taken, and this code's OWN keys
+# are named below: a new array field is undocumented until it is in the
+# table, and a new key of our own has to be added here on purpose.
+{
+    my $testing    = slurp("$DOCS/TESTING.md") // '';
+    my $testing_zh = slurp("$DOCS/TESTING_zh-TW.md") // '';
+
+    my @sources = (
+        'lib/PVE/Storage/Custom/HPE/Nimble/API.pm',
+        'lib/PVE/Storage/Custom/HPENimblePlugin.pm',
+    );
+
+    my %ours = map { $_ => 1 } qw(
+        absent api at codes created everyone expiry_after_refused host
+        http inherit_acl_refused is_base job_timeout login members names
+        parent pid row settings snapshot target volume wwid version
+        description password username
+    );
+
+    my (%seen, $files);
+    for my $file (@sources) {
+        my $text = slurp($file) // '';
+        next unless length $text;
+        $files++;
+
+        my @fields;
+        while ($text =~ /->\{'?([a-zA-Z][a-zA-Z0-9_.-]{2,})'?\}/g) {
+            push @fields, $1;
+        }
+        # A field read through a list: for my $field (qw(a_b c_d)). The
+        # parenthesis before qw is what tells it from an import list.
+        while ($text =~ /\(\s*qw\(\s*([a-z_\s]+?)\s*\)\s*\)/gs) {
+            push @fields, grep { /_/ } split /\s+/, $1;
+        }
+
+        for my $field (@fields) {
+            next if $ours{$field};
+            next if $field =~ $OPTION_RE;
+            next if $field =~ /^_/;
+            $seen{$field}++;
+        }
+    }
+
+    is($files, scalar(@sources), 'both Nimble sources were read (a scan of none passes)');
+    cmp_ok(scalar(keys %seen), '>', 30, 'the scan found the fields the Nimble client reads');
+
+    my @undocumented = grep { $testing !~ /`\Q$_\E`/ } sort keys %seen;
+    is_deeply(\@undocumented, [],
+        'every NimbleOS field the client reads appears in docs/TESTING.md')
+        or diag("missing from docs/TESTING.md: @undocumented");
+
+    my @undocumented_zh = grep { $testing_zh !~ /`\Q$_\E`/ } sort keys %seen;
+    is_deeply(\@undocumented_zh, [], '... and in docs/TESTING_zh-TW.md')
+        or diag("missing from docs/TESTING_zh-TW.md: @undocumented_zh");
+}
+
 # ---------------------------------------------------------------------------
 # The one type has a working example in both READMEs and the quick start
 # ---------------------------------------------------------------------------
@@ -274,7 +344,7 @@ my @ALL_DOCS;
         my @phantom;
         while ($text =~ /pvesm add .*?(?=\n\n|```)/gs) {
             my $cmd = $&;
-            push @phantom, grep { !$declared{$_} } $cmd =~ /--((?:hpe|msa)-[a-z0-9-]+)/g;
+            push @phantom, grep { !$declared{$_} } $cmd =~ /--((?:hpe|msa|nimble)-[a-z0-9-]+)/g;
         }
         is_deeply(\@phantom, [], "$file: every option in an example exists")
             or diag("not declared: @phantom");

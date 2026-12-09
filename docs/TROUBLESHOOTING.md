@@ -592,16 +592,21 @@ array's own instant clone.
 
 ## PVE 9.3: the SAN views list this plugin's volumes as unused
 
-Proxmox VE 9.3 added two views that can destroy a LUN:
+Two operations destroy a LUN, and Proxmox VE 9.3 offers this plugin's LUNs to
+both:
 
-- **Datacenter → SAN**, whose **Add Shared LVM** wizard wipes the LUN it is
-  given and builds a volume group on it;
-- **Node → Disks → SAN**, which lists every SAN LUN the node sees and can
-  **wipe** one or **create a volume group** on it.
+- **wiping it**: the **Wipe** button of Node → Disks → SAN;
+- **creating an LVM volume group on it**, by any route: Datacenter → SAN →
+  **Add Shared LVM** (the guided Shared LVM on iSCSI setup), `pvesm add lvm
+  --base <lun>` from a shell, Node → Disks → **LVM** or **LVM-Thin**, and
+  creating a **Ceph OSD**. The check is inside PVE's
+  `lvm_create_volume_group` itself, so every one of these routes asks the
+  same question and gets the same wrong answer; it is not a property of one
+  wizard.
 
-Do not do any of these to a volume of this plugin; each destroys the guest
-disk on the array. These views decide "in use" from PVE's own storages and
-cannot ask a third-party plugin, so a volume of this plugin counts as in use
+Do not do either to a volume of this plugin; each destroys the guest disk on
+the array. PVE decides "in use" from its own storages and cannot ask a
+third-party plugin, so a volume of this plugin counts as in use
 only while a process on the same node has it open for writing. Volumes stay
 mapped to every node so guests can migrate, so on every node but the one
 running it, even a running guest's disk is listed as `unused`; a stopped

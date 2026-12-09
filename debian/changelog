@@ -1,3 +1,14 @@
+jt-pve-storage-hpe (0.8.0~beta1-1) unstable; urgency=medium
+
+  * BETA RELEASE. Not for production use. Never run on an HPE MSA or Nimble.
+  * New storage type hpenimble: HPE Nimble Storage and Alletra 5000/6000,
+    iSCSI (Group Scoped Target only) or FC.
+  * Delete and rollback take the volume offline only after the array's own
+    connection count reads 0, never with force.
+  * The test suite can no longer write to /etc/pve/priv/storage.
+
+ -- Jason Cheng (Jason Tools) <jason@jason.tools>  Wed, 09 Dec 2026 23:10:00 +0800
+
 jt-pve-storage-hpe (0.7.0~beta1-1) unstable; urgency=medium
 
   * BETA RELEASE. Not for production use. Never run on an HPE MSA or Nimble.

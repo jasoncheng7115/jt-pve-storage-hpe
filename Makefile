@@ -5,7 +5,7 @@ SHELL := /bin/bash
 # the minor number moves — 0.7.0, 0.7.1, ... 0.7.99, then 0.8.0. Keep this in
 # step with debian/changelog; the release workflow refuses to publish when
 # the git tag and debian/changelog disagree.
-VERSION = 0.7.0~beta1
+VERSION = 0.8.0~beta1
 
 DESTDIR =
 PREFIX   = /usr
@@ -47,6 +47,7 @@ uninstall:
 	@# away: a copied `rm -rf .../Custom/DellEMC/` here would delete it.
 	@# t/00-packaging.t fails on any Dell path in this target.
 	rm -f  $(PERL5DIR)/PVE/Storage/Custom/HPEMSAPlugin.pm
+	rm -f  $(PERL5DIR)/PVE/Storage/Custom/HPENimblePlugin.pm
 	rm -rf $(PERL5DIR)/PVE/Storage/Custom/HPE/
 	@for f in $(BIN_SCRIPTS); do rm -f $(BINDIR)/$$(basename $$f); done
 
@@ -233,6 +234,13 @@ release-check: check-multipath-flush syntax unit unit-nopve
 	if [ -f lib/PVE/Storage/Custom/HPEMSAPlugin.pm ] && \
 	   [ "$(VERSION)" != "$$plugin_version" ]; then \
 		echo "  ERROR: Makefile and HPEMSAPlugin.pm disagree"; fail=1; \
+	fi; \
+	nimble_version=$$(sed -n "s/^our \$$VERSION = '\(.*\)';/\1/p" \
+		lib/PVE/Storage/Custom/HPENimblePlugin.pm 2>/dev/null); \
+	echo "  Nimble module:    $${nimble_version:-(no Nimble plugin module)}"; \
+	if [ -f lib/PVE/Storage/Custom/HPENimblePlugin.pm ] && \
+	   [ "$(VERSION)" != "$$nimble_version" ]; then \
+		echo "  ERROR: Makefile and HPENimblePlugin.pm disagree"; fail=1; \
 	fi; \
 	for f in CHANGELOG.md CHANGELOG_zh-TW.md; do \
 		if ! grep -q "\[$(VERSION)\]" $$f; then \

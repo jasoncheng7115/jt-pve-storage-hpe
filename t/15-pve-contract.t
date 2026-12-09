@@ -19,11 +19,16 @@ use warnings;
 # WWID record into the node's own /var/lib/pve-storage-hpe (0.5.0).
 # t/11-imports.t checks that every test file carries this.
 BEGIN {
-    unless ($ENV{PVE_HPE_STATE_DIR}) {
+    # Each one on its own: `make unit` sets the first two and not the third.
+    # PVE_HPE_PRIV_DIR stands in for /etc/pve/priv/storage, the CLUSTER file
+    # system: a test of 0.8.0 wrote a host file there before this existed.
+    my $d;
+    for my $var (qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR PVE_HPE_PRIV_DIR)) {
+        next if $ENV{$var};
         require File::Temp;
-        my $d = File::Temp::tempdir(CLEANUP => 1);
-        @ENV{qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR)} = ("$d/lib", "$d/run");
-        mkdir $_ for @ENV{qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR)};
+        $d //= File::Temp::tempdir(CLEANUP => 1);
+        $ENV{$var} = "$d/$var";
+        mkdir $ENV{$var};
     }
 }
 
@@ -35,10 +40,15 @@ BEGIN {
 }
 
 use PVE::Storage::Custom::HPEMSAPlugin;
+use PVE::Storage::Custom::HPENimblePlugin;
 
+# Both of this package's plugins, in one process, beside every third-party
+# plugin installed on the node: that is how PVE loads them.
 my @PLUGINS = qw(
     PVE::Storage::Custom::HPEMSAPlugin
+    PVE::Storage::Custom::HPENimblePlugin
 );
+my %OURS = map { $_->type() => 1 } @PLUGINS;
 
 # PVE::Storage registers every plugin INSTALLED under
 # /usr/share/perl5/PVE/Storage/Custom when it loads — on this node that
@@ -233,7 +243,7 @@ for my $method (sort keys %ONLY_FOR_CONTENT) {
     # duplicate property name while building the schema for EVERY type, so a
     # collision with another installed plugin — jt-pve-storage-dellemc on
     # this node — takes every storage on the node down, not only ours.
-    my @others = sort grep { $_ ne 'hpemsa' }
+    my @others = sort grep { !$OURS{$_} }
                  grep { ($registered->{$_} // '') =~ /::Custom::/ } keys %$registered;
     diag('other third-party storage types in this process: '
         . (@others ? join(', ', @others) : 'none'));
@@ -253,12 +263,28 @@ hpemsa: msa1
 	msa-pool A
 	msa-snapshot-retention never-delete
 	content images
+
+hpenimble: nimble1
+	hpe-portal 10.0.0.9
+	hpe-username admin
+	hpe-protocol iscsi
+	hpe-host-mode per-node
+	nimble-pool default
+	nimble-folder pve
+	nimble-subnet data1
+	content images
 CFG
     my $ids = $cfg->{ids} // {};
     is($ids->{msa1}{type}, 'hpemsa', 'an hpemsa section parses');
     is($ids->{msa1}{'msa-pool'}, 'A', '... with its family option');
     is($ids->{msa1}{shared}, 1,
         '... and PVE marks it shared, which live migration needs');
+    is($ids->{nimble1}{type}, 'hpenimble', 'an hpenimble section parses beside it');
+    is($ids->{nimble1}{'nimble-pool'}, 'default', '... with its family options');
+    is($ids->{nimble1}{'nimble-folder'}, 'pve', '... all of them');
+    is($ids->{nimble1}{'hpe-host-mode'}, 'per-node',
+        '... and a shared option, declared by whichever plugin PVE asked first');
+    is($ids->{nimble1}{shared}, 1, '... and PVE marks it shared too');
 
     # Shared storage: PVE forces `shared 1` for these types in parse_config,
     # which is what makes live migration possible.
@@ -484,28 +510,36 @@ SKIP: {
 
 # Two storage ids that fold to one prefix must be refused at creation. Volume
 # names are built from the prefix, so on one array the two storages would list
-# each other's disks and either could delete the other's.
+# each other's disks and either could delete the other's. Each family folds
+# with its own naming, so each is asked with a storage of its own type.
 {
     no warnings 'redefine', 'once';
 
-    local *PVE::Storage::config = sub {
-        return { ids => {
-            'msa-1' => { type => 'hpemsa' },
-            'other'  => { type => 'dir', path => '/tmp' },
-        } };
-    };
+    my %existing = (
+        'PVE::Storage::Custom::HPEMSAPlugin'    => [ 'msa-1', 'hpemsa',    'msa_1', 'msa2' ],
+        'PVE::Storage::Custom::HPENimblePlugin' => [ 'nim-1', 'hpenimble', 'nim_1', 'nim2' ],
+    );
 
     for my $plugin (@PLUGINS) {
-        ok(!eval { $plugin->_check_prefix_collision('msa_1', {}); 1 },
+        my ($have, $type, $folds, $differs) = @{ $existing{$plugin} };
+
+        local *PVE::Storage::config = sub {
+            return { ids => {
+                $have   => { type => $type },
+                'other' => { type => 'dir', path => '/tmp' },
+            } };
+        };
+
+        ok(!eval { $plugin->_check_prefix_collision($folds, {}); 1 },
             "$plugin refuses a storage id that folds onto an existing prefix");
         like($@ // '', qr/same volume-name prefix/, '... saying why');
-        like($@ // '', qr/msa-1/, '... and naming the storage it collides with');
+        like($@ // '', qr/\Q$have\E/, '... and naming the storage it collides with');
 
-        ok(eval { $plugin->_check_prefix_collision('msa2', {}); 1 },
+        ok(eval { $plugin->_check_prefix_collision($differs, {}); 1 },
             "$plugin allows one that does not collide");
 
         # Re-adding the same id is an update, not a collision with itself.
-        ok(eval { $plugin->_check_prefix_collision('msa-1', {}); 1 },
+        ok(eval { $plugin->_check_prefix_collision($have, {}); 1 },
             "$plugin does not collide a storage with itself");
     }
 }
@@ -707,6 +741,75 @@ my %BASE_DEFAULT_IS_RIGHT = (
 
     is_deeply($MSA->_initiator_ids({ 'hpe-protocol' => 'fc' }), ['2100000e1e1d2b3c'],
         'the MSA plugin sends the run-together WWPN');
+
+    # NimbleOS documents the colon-separated form for an FC initiator
+    # (spec 13.2.2); the plugin hands over what the node reports and
+    # Nimble::API formats it, so the conversion lives in one place.
+    my $NIMBLE = 'PVE::Storage::Custom::HPENimblePlugin';
+    local *{"${NIMBLE}::get_fc_wwpns_raw"} = sub { ['2100000e1e1d2b3c'] };
+    is_deeply($NIMBLE->_initiator_ids({ 'hpe-protocol' => 'fc' }), ['2100000e1e1d2b3c'],
+        'the Nimble plugin hands the node\'s WWPN to the API unchanged');
+    is(PVE::Storage::Custom::HPE::Nimble::API->format_wwpn('2100000e1e1d2b3c'),
+        '21:00:00:0e:1e:1d:2b:3c', '... which sends it colon-separated');
+}
+
+# ---------------------------------------------------------------------------
+# The shared options are declared by exactly ONE of the two plugins, whichever
+# PVE asks first (Common::Schema's OWNER rule). PVE's order is its own: the
+# order the plugins happen to be registered in. Each order is tried in a
+# fresh child, because the owner is fixed for the life of a process.
+# ---------------------------------------------------------------------------
+
+{
+    my $common = PVE::Storage::Custom::HPE::Common::Schema->common_properties();
+    my @shared = sort keys %$common;
+    cmp_ok(scalar(@shared), '>=', 10, 'the shared options were found');
+
+    for my $order ([@PLUGINS], [reverse @PLUGINS]) {
+        my ($fh, $file) = File::Temp::tempfile(UNLINK => 1);
+        close $fh;
+
+        my $pid = fork();
+        if (!defined $pid) {
+            fail('fork failed');
+            next;
+        }
+        if ($pid == 0) {
+            PVE::Storage::Custom::HPE::Common::Schema->_reset_owner();
+            my @lines;
+            for my $plugin (@$order) {
+                my $props = $plugin->properties();
+                my $n = grep { exists $props->{$_} } @shared;
+                push @lines, "$plugin $n";
+            }
+            # And twice: PVE asks again on every init().
+            for my $plugin (@$order) {
+                my $props = $plugin->properties();
+                my $n = grep { exists $props->{$_} } @shared;
+                push @lines, "$plugin $n";
+            }
+            if (open(my $out, '>', $file)) {
+                print {$out} join("\n", @lines), "\n";
+                close $out;
+            }
+            POSIX::_exit(0);
+        }
+        waitpid($pid, 0);
+
+        open(my $in, '<', $file) or die $!;
+        my @got = map { chomp; [ split / / ] } <$in>;
+        close $in;
+
+        my $first = $order->[0];
+        my $label = join(' then ', map { $_->type() } @$order);
+        is(scalar(@got), 2 * @PLUGINS, "$label: every plugin answered");
+        for my $row (@got) {
+            my ($plugin, $n) = @$row;
+            is($n, ($plugin eq $first ? scalar(@shared) : 0),
+                "$label: $plugin declares "
+              . ($plugin eq $first ? 'every shared option' : 'none of them'));
+        }
+    }
 }
 
 # ---------------------------------------------------------------------------
@@ -839,7 +942,8 @@ my %BASE_DEFAULT_IS_RIGHT = (
         my %props = (%$common, %{ $plugin->family_properties() });
 
         my $name = $pd->{meta}{'display-name'};
-        like($name // '', qr/^HPE MSA/, "$plugin names itself in the dialog")
+        like($name // '', ($plugin->type() eq 'hpemsa' ? qr/^HPE MSA/ : qr/^HPE Alletra .*Nimble/),
+            "$plugin names itself in the dialog")
             or diag("got: " . ($name // 'undef'));
 
         my @unknown = grep { !$options->{$_} }
@@ -849,7 +953,8 @@ my %BASE_DEFAULT_IS_RIGHT = (
 
         ok(!$pd->{'advanced-properties'}{'hpe-portal'}
             && !$pd->{'advanced-properties'}{'hpe-password'}
-            && !$pd->{'advanced-properties'}{'msa-pool'},
+            && !$pd->{'advanced-properties'}{'msa-pool'}
+            && !$pd->{'advanced-properties'}{'nimble-pool'},
             "$plugin keeps the address, password and pool on the first page");
 
         ok(!exists $pd->{'hidden-properties'},

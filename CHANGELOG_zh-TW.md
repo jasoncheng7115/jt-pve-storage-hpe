@@ -5,6 +5,27 @@ English version: [CHANGELOG.md](CHANGELOG.md)
 
 版本規則：小版號逐次遞增，到 .99 才進位到次版號：0.1.0、0.1.1、……、0.1.99，然後 0.2.0。所有 0.x 版本都屬於預先發行版；1.0.0 的門檻是實機測試通過。
 
+## [0.8.0~beta1] - 2026-12-09
+
+### 新增
+- **`hpenimble`：HPE Nimble Storage 與 HPE Alletra 5000／6000 的 storage type**（NimbleOS REST API），
+  走 iSCSI 或 Fibre Channel。從未在 Nimble 上跑過。iSCSI 需要群組啟用 Group Scoped Target；沒有啟用時外掛拒絕啟用，
+  也絕不修改群組設定。
+  - 刪除與倒回：NimbleOS 只能對離線的磁碟區操作。外掛會移除所有對應、等儲存伺服器自己的連線數變成 0
+    （讀不到就拒絕），再不帶 force 設為離線。刪除或還原被拒絕時，會設回上線並說明目前狀態。
+  - 複製時不帶上來源的對應，建立後再檢查；仍有對應的複製會被刪掉，不會交出去。
+  - 快照建立時設為永不過期，所以會自動刪除未受管快照的群組，不會刪掉 PVE 的快照。
+  - 選項 `nimble-pool`、`nimble-folder`、`nimble-perfpolicy`、`nimble-subnet`；見 docs/CONFIGURATION_zh-TW.md。
+
+### 變更
+- 共用的 `hpe-*` 選項說明，對兩個系列都正確。
+- postinst 的殘留裝置報告認得 Nimble 的 map，也不再把其他廠商故障的路徑算進上方的 HPE map。
+
+### 修正
+- 測試套件可能寫入叢集檔案系統 `/etc/pve/priv/storage`：路徑是寫死的，這一版的一個測試在被發現並移除之前，
+  曾在那裡寫入一個主機檔。現在所有進入那個目錄的路徑都經過同一個函式，由測試套件重新導向；每個測試檔都設定這個導向，
+  `t/11` 遇到寫死的路徑或沒有設定的測試就會失敗。
+
 ## [0.7.0~beta1] - 2026-12-09
 
 第二個系列的基礎工作：HPE Nimble Storage 與 HPE Alletra 5000／6000（NimbleOS REST API）。

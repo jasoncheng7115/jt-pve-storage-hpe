@@ -72,7 +72,7 @@ make unit-nopve      # the suite as CI runs it, on a machine without Proxmox VE
 make release-check   # all of the above, plus version consistency
 ```
 
-`make unit` runs about 6,700 tests on a Proxmox VE node (6,745 at 0.7.0; the
+`make unit` runs about 7,200 tests on a Proxmox VE node (7,208 at 0.8.0; the
 run prints the exact figure, and `make release-check`
 compares the documentation site's figure against it). None of them needs an
 array or a device. Tests that load `PVE::Storage::Plugin` skip themselves on
@@ -314,6 +314,79 @@ grep every basetype for a field name, not only the first one found.
 not called by the plugin.
 
 ---
+
+## Field names the code reads: HPE Nimble / Alletra 5000/6000
+
+The `hpenimble` plugin (`HPE/Nimble/API.pm`, `HPENimblePlugin.pm`) reads
+NimbleOS REST v1 objects. **Every row is NOT VERIFIED on an array.**
+"Documented" means the field is in HPE's NimbleOS REST API Reference, as the
+Python SDK's object documentation reproduces it (spec chapter 13); "SDK
+test" means HPE's own SDK tests use it. Nothing here has been read off an
+array. `t/16-docs.t` fails when the code reads a field this table does not
+name.
+
+### Every request: the envelope
+
+| Field | Object | Read for | State |
+|---|---|---|---|
+| `data` | every answer | the object, or the rows of a `/detail` listing | documented |
+| `totalRows` | a listing | paging: rows are read until this many arrived; a listing that stops short, or whose total changes while it is read, is refused | documented |
+| `startRow` | (sent) | the next page's first row | documented |
+| `messages` | an error answer | the list of `{code, text, arguments}`; the **code** decides, never the text (rule 30) | documented |
+| `code` | `messages[]` | `SM_eexist`, `SM_enoent`, `SM_ealready`, `SM_vol_has_connections` and the rest, matched as codes | documented; the full list is not |
+| `text`, `arguments` | `messages[]` | shown to the operator only | documented |
+| `session_token` | `tokens` (login) | the `X-Auth-Token` of every later request | documented |
+| `job` (202 answer), `object_id`, `state`, `result`, `response` | `jobs` | an asynchronous request: polled until `state` is `done`, and only `result` `succeeded` counts; `object_id` names what was created | documented |
+
+### Group, pools, folders, performance policies
+
+| Field | Object | Read for | State |
+|---|---|---|---|
+| `group_target_enabled`, `group_target_name` | `groups` | iSCSI needs the Group Scoped Target; `activate_storage` refuses without it, and never changes it | documented |
+| `default_iscsi_target_scope` | `groups` | logged with the group settings | documented |
+| `iscsi_enabled`, `fc_enabled` | `groups` | refuse a protocol the group reports as disabled | documented |
+| `unique_name_enabled` | `groups` | true is refused: the group would transform new volume names | documented |
+| `autoclean_unmanaged_snapshots_enabled`, `group_snapshot_ttl` | `groups` | named in the warning when `expiry_after` is refused | documented |
+| `version_current` | `groups` | logged once per storage, never branched on | documented |
+| `name` | every object | lookup by name, compared exactly on every row (the `?name=` filter is not trusted alone) | documented |
+| `capacity`, `usage`, `free_space` | `pools` | `pvesm status`: total, used, free, from one pool row | documented |
+| `usage_valid` | `pools` | false: the figures are not reported, and that poll fails rather than show wrong ones | documented |
+| `pool_id` | `folders` | `nimble-folder` must be a folder of `nimble-pool`; folder names are unique per pool only | documented |
+
+### Volumes, snapshots, clones
+
+| Field | Object | Read for | State |
+|---|---|---|---|
+| `size` | `volumes` | the volume's size, in MiB | documented |
+| `vol_usage_mapped_bytes`, `total_usage_bytes` | `volumes` | space in use, the first one present | documented |
+| `serial_number` | `volumes` | the multipath WWID: `2` + the serial (13.6.1) | documented; the `2` prefix is NOT VERIFIED |
+| `online` | `volumes` | whether to take it offline before a delete or a restore | documented |
+| `num_connections` | `volumes` | must read 0 before offline; absent means "cannot tell" and refuses | documented |
+| `num_snaps` | `volumes` | an empty snapshot listing is checked against it; 0 skips the volume when listing template markers | documented |
+| `iscsi_target_scope` | `volumes` | `group` is required before mapping on iSCSI; sent as `group` on create | documented |
+| `access_control_records` | `volumes` | checked when the ACR listing is empty | documented |
+| `creation_time` | `volumes`, `snapshots` | the snapshot order for the latest-only rollback rule | documented |
+| `volcoll_id`, `volcoll_name` | `volumes` | a volume in a volume collection is not rolled back | documented |
+| `online_snaps` | `volumes` | a volume with an online snapshot is not rolled back | documented |
+| `base_snap_name`, `parent_vol_name` | `volumes` | a clone of this storage's template marker is listed as a linked clone | documented |
+| `perfpolicy_id`, `folder_id` | (sent) | on create, from `nimble-perfpolicy` and `nimble-folder` | documented |
+| `vol_id`, `vol_name` | `snapshots` | the snapshot listing is filtered by volume, and every row is checked to belong to it | documented; the listing needing a volume is SDK test |
+
+### Initiator groups, access control records, data path
+
+| Field | Object | Read for | State |
+|---|---|---|---|
+| `access_protocol` | `initiator_groups` | must match `hpe-protocol` | documented |
+| `iscsi_initiators`, `fc_initiators` | `initiator_groups` | the members, compared with this node's | documented |
+| `iqn` | `iscsi_initiators[]` | an iSCSI member, compared without case | documented |
+| `wwpn` | `fc_initiators[]` | an FC member, compared without separators or case | documented |
+| `initiator_group_id`, `initiator_group_name` | `access_control_records` | which igroup a record grants; a record with neither grants every initiator | documented |
+| `lun` | `access_control_records` | reported, never sent | documented |
+| `apply_to` | `access_control_records` | sent as `volume`; read back for the report | documented |
+| `snap_id` | `access_control_records` | a record for a snapshot is not a volume mapping | documented |
+| `role` | `network_configs` | only the `active` configuration is read | documented |
+| `subnet_list`, `label`, `type`, `allow_iscsi` | `network_configs` | which subnets carry iSCSI; `nimble-subnet` names a `label` | documented |
+| `array_list`, `nic_list`, `data_ip`, `subnet_label` | `network_configs` | the iSCSI portals | documented |
 
 ## How a first tester can help
 

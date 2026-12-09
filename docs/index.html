@@ -12,7 +12,7 @@
 <meta property="og:description" content="HPE MSA storage plugin for Proxmox VE. Snapshots, linked clones, multipath. Beta, never run on an HPE MSA. Open source, MIT License.">
 <meta property="og:url" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/">
 <meta property="og:site_name" content="jt-pve-storage-hpe">
-<meta property="og:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.7.0">
+<meta property="og:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.8.0">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="jt-pve-storage-hpe — HPE MSA Storage Plugin for Proxmox VE">
@@ -21,7 +21,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="jt-pve-storage-hpe">
 <meta name="twitter:description" content="HPE MSA storage plugin for Proxmox VE. Beta. Open source, MIT License.">
-<meta name="twitter:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.7.0">
+<meta name="twitter:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.8.0">
 
 <link rel="stylesheet" href="style.css">
 </head>
@@ -194,7 +194,7 @@
     <div class="hero__glow"></div>
     <div class="hero__glow-left"></div>
     <div class="hero__content">
-        <div class="hero__badge">v0.7.0~beta1 <span class="hero__badge-sep"></span> MIT License</div>
+        <div class="hero__badge">v0.8.0~beta1 <span class="hero__badge-sep"></span> MIT License</div>
         <h1 class="hero__title">jt-pve-storage-hpe</h1>
         <p class="hero__project-desc">
             <span class="lang-en">HPE MSA Storage Plugin for Proxmox VE</span>
@@ -227,8 +227,8 @@
     </h2>
     <div class="alert alert--danger">
         <strong>
-            <span class="lang-en">BETA SOFTWARE, NEVER RUN ON AN HPE MSA. No MSA has run any of this, and there is no simulator to run it on: everything that talks to the array is written from HPE's published CLI Reference Guide, tested against a fake MSA that refuses what the guide says the array refuses, and marked NOT VERIFIED until a real MSA has run it. Since 0.4.0, installing the package registers the <code>hpemsa</code> storage type. Use at your own risk.</span>
-            <span class="lang-zh">BETA 版軟體，從未在 HPE MSA 上跑過。沒有任何一台 MSA 跑過這裡的任何東西，也沒有模擬器可以跑：所有面向儲存伺服器的部分，都依照 HPE 公開的 CLI Reference Guide 撰寫，拿一個會拒絕「手冊上說儲存伺服器會拒絕的請求」的假 MSA 測試，在實機上跑過之前一律標為 NOT VERIFIED。從 0.4.0 起，安裝套件就會註冊 <code>hpemsa</code> storage type。使用風險自負。</span>
+            <span class="lang-en">BETA SOFTWARE, NEVER RUN ON AN HPE MSA. No MSA has run any of this, and there is no simulator to run it on: everything that talks to the array is written from HPE's published CLI Reference Guide, tested against a fake MSA that refuses what the guide says the array refuses, and marked NOT VERIFIED until a real MSA has run it. Since 0.4.0, installing the package registers the <code>hpemsa</code> storage type, and since 0.8.0 also <code>hpenimble</code> for HPE Nimble Storage and Alletra 5000/6000, which has never run on a Nimble either: it is written from HPE's NimbleOS REST API Reference and tested against a fake Nimble in the same way. Use at your own risk.</span>
+            <span class="lang-zh">BETA 版軟體，從未在 HPE MSA 上跑過。沒有任何一台 MSA 跑過這裡的任何東西，也沒有模擬器可以跑：所有面向儲存伺服器的部分，都依照 HPE 公開的 CLI Reference Guide 撰寫，拿一個會拒絕「手冊上說儲存伺服器會拒絕的請求」的假 MSA 測試，在實機上跑過之前一律標為 NOT VERIFIED。從 0.4.0 起，安裝套件就會註冊 <code>hpemsa</code> storage type；0.8.0 起還會註冊對應 HPE Nimble Storage 與 Alletra 5000／6000 的 <code>hpenimble</code>，它同樣從未在 Nimble 上跑過：依 HPE 的 NimbleOS REST API Reference 撰寫，並以同樣方式拿假 Nimble 測試。使用風險自負。</span>
         </strong>
         <ul>
             <li>
@@ -270,8 +270,8 @@
         <span class="lang-zh">支援機型</span>
     </h2>
     <p class="section-subtitle">
-        <span class="lang-en">The name covers HPE; the plugin covers HPE MSA only. One storage type, <code>hpemsa</code>, covers every model below that is in scope.</span>
-        <span class="lang-zh">名稱寫的是 HPE，外掛涵蓋的只有 HPE MSA。範圍內的機型都由同一個 storage type：<code>hpemsa</code> 涵蓋。</span>
+        <span class="lang-en">The name covers HPE; the package covers two HPE product lines, each with its own storage type: <code>hpemsa</code> for the MSA, and since 0.8.0 <code>hpenimble</code> for Nimble Storage and Alletra 5000/6000. This page describes the MSA in detail; the Nimble family's documentation is <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/CONFIGURATION.md">CONFIGURATION</a> and <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TESTING.md">TESTING</a> for now.</span>
+        <span class="lang-zh">名稱寫的是 HPE，套件涵蓋兩條 HPE 產品線，各有自己的 storage type：MSA 用 <code>hpemsa</code>；0.8.0 起，Nimble Storage 與 Alletra 5000／6000 用 <code>hpenimble</code>。本頁詳細說明的是 MSA；Nimble 系列的說明目前在 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/CONFIGURATION.md">CONFIGURATION</a> 與 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TESTING.md">TESTING</a>。</span>
     </p>
     <div class="table-wrap">
         <table>
@@ -309,11 +309,20 @@
                     <td><span class="lang-en">Not supported</span><span class="lang-zh">不支援</span></td>
                 </tr>
                 <tr>
-                    <td>HPE Alletra, Nimble, 3PAR, Primera</td>
+                    <td><strong>Nimble Storage, Alletra 5000 / 6000</strong></td>
+                    <td>NimbleOS</td>
+                    <td><code>hpenimble</code></td>
+                    <td>iSCSI / FC (dm-multipath)</td>
+                    <td><span class="status-badge status-badge--partial">
+                        <span class="lang-en">Since 0.8.0, not yet run on one</span><span class="lang-zh">0.8.0 起，尚未在實機上跑過</span>
+                    </span></td>
+                </tr>
+                <tr>
+                    <td>3PAR, Primera, Alletra 9000, Alletra MP</td>
                     <td>—</td>
                     <td>—</td>
                     <td>—</td>
-                    <td><span class="lang-en">Out of scope (a different API entirely)</span><span class="lang-zh">不列入範圍（完全不同的 API）</span></td>
+                    <td><span class="lang-en">Not scheduled (a different API)</span><span class="lang-zh">未排入（不同的 API）</span></td>
                 </tr>
             </tbody>
         </table>
@@ -710,8 +719,8 @@
             </p>
             <pre><span class="cmd">sha256sum</span> -c SHA256SUMS --ignore-missing <span class="comment"># must say OK before installing</span></pre>
             <p>
-                <span class="lang-en">Check the sum before installing: this package writes to <code>/etc/multipath/conf.d</code> and talks to your array. The file name spells the version with a dot (<code>..._0.7.0.beta1-1_all.deb</code>) because GitHub will not serve an asset name containing <code>~</code>; the version inside the package is unchanged.</span>
-                <span class="lang-zh">安裝前先核對雜湊值：這個套件會寫入 <code>/etc/multipath/conf.d</code>，也會與你的儲存伺服器通訊。檔名裡的版本用點分隔（<code>..._0.7.0.beta1-1_all.deb</code>），因為 GitHub 不會提供檔名含 <code>~</code> 的附件；套件內部的版本不變。</span>
+                <span class="lang-en">Check the sum before installing: this package writes to <code>/etc/multipath/conf.d</code> and talks to your array. The file name spells the version with a dot (<code>..._0.8.0.beta1-1_all.deb</code>) because GitHub will not serve an asset name containing <code>~</code>; the version inside the package is unchanged.</span>
+                <span class="lang-zh">安裝前先核對雜湊值：這個套件會寫入 <code>/etc/multipath/conf.d</code>，也會與你的儲存伺服器通訊。檔名裡的版本用點分隔（<code>..._0.8.0.beta1-1_all.deb</code>），因為 GitHub 不會提供檔名含 <code>~</code> 的附件；套件內部的版本不變。</span>
             </p>
         </div>
     </div>
@@ -812,8 +821,8 @@
     </h2>
 
     <div class="alert alert--danger">
-        <span class="lang-en"><strong>PVE 9.3: never wipe or build LVM on these LUNs from a SAN page.</strong> Datacenter &rarr; SAN (Add Shared LVM) and Node &rarr; Disks &rarr; SAN cannot tell that a LUN belongs to this plugin, and list a stopped guest&rsquo;s disk, or a running guest&rsquo;s disk on every other node, as unused. Wiping one destroys the disk on the array. See <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TROUBLESHOOTING.md#pve-93-the-san-views-list-this-plugins-volumes-as-unused">TROUBLESHOOTING</a>.</span>
-        <span class="lang-zh"><strong>PVE 9.3：絕不要在 SAN 頁面對這些 LUN 抹除或建立 LVM。</strong>「資料中心 &rarr; SAN」（新增共用 LVM）和「節點 &rarr; 磁碟 &rarr; SAN」認不出 LUN 屬於本外掛，會把停機中客體的磁碟，以及執行中客體在其他每個節點上的磁碟，都列為未使用。抹除就會毀掉儲存伺服器上的磁碟。詳見 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TROUBLESHOOTING_zh-TW.md">TROUBLESHOOTING</a>。</span>
+        <span class="lang-en"><strong>PVE 9.3: never wipe these LUNs or create an LVM volume group on them</strong>, by any route: the SAN views, Add Shared LVM, <code>pvesm add lvm --base</code>, Disks &rarr; LVM or LVM-Thin, or a Ceph OSD. PVE cannot tell that a LUN belongs to this plugin, and lists a stopped guest&rsquo;s disk, or a running guest&rsquo;s disk on every other node, as unused. Wiping one destroys the disk on the array. See <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TROUBLESHOOTING.md#pve-93-the-san-views-list-this-plugins-volumes-as-unused">TROUBLESHOOTING</a>.</span>
+        <span class="lang-zh"><strong>PVE 9.3：絕不要抹除這些 LUN，或在上面建立 LVM volume group</strong>，不論從哪裡：SAN 頁面、新增共用 LVM、<code>pvesm add lvm --base</code>、磁碟 &rarr; LVM 或 LVM-Thin，或是 Ceph OSD。PVE 認不出 LUN 屬於本外掛，會把停機中客體的磁碟，以及執行中客體在其他每個節點上的磁碟，都列為未使用。抹除就會毀掉儲存伺服器上的磁碟。詳見 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TROUBLESHOOTING_zh-TW.md">TROUBLESHOOTING</a>。</span>
     </div>
 
     <h3 class="subsection-title">
@@ -1342,8 +1351,8 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
         <span class="lang-zh">驗證狀態</span>
     </h2>
     <p class="section-subtitle">
-        <span class="lang-en">6,745 unit tests run without an array or a device. What they cannot tell you is whether the field names are right or whether a device ever appears; only an MSA can, and none has yet.</span>
-        <span class="lang-zh">6,745 個單元測試在沒有儲存伺服器、也沒有裝置的情況下執行。它們無法告訴你欄位名稱對不對、裝置會不會出現；只有 MSA 能回答，而目前還沒有任何一台跑過。</span>
+        <span class="lang-en">7,208 unit tests run without an array or a device. What they cannot tell you is whether the field names are right or whether a device ever appears; only an MSA can, and none has yet.</span>
+        <span class="lang-zh">7,208 個單元測試在沒有儲存伺服器、也沒有裝置的情況下執行。它們無法告訴你欄位名稱對不對、裝置會不會出現；只有 MSA 能回答，而目前還沒有任何一台跑過。</span>
     </p>
 
     <h3 class="subsection-title">
@@ -1596,6 +1605,15 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
         <span class="lang-en">Changelog</span>
         <span class="lang-zh">變更紀錄</span>
     </h2>
+
+    <div class="changelog-entry">
+        <div class="changelog-version">v0.8.0~beta1</div>
+        <div class="changelog-date">2026-12-09</div>
+        <div class="changelog-summary">
+            <span class="lang-en">A second storage type, <code>hpenimble</code>, for HPE Nimble Storage and HPE Alletra 5000/6000, over iSCSI (Group Scoped Target only) or Fibre Channel. NimbleOS deletes and restores only an offline volume, so the plugin removes every mapping first, waits for the array's own connection count to read 0, and takes the volume offline without ever forcing it; a count it cannot read refuses. A clone is created without its parent's mappings and checked for any. The test suite can no longer write to the cluster file system: a test of this release did, once, before the path was made redirectable and guarded. Never run on an HPE MSA or a Nimble.</span>
+            <span class="lang-zh">第二個 storage type：<code>hpenimble</code>，對應 HPE Nimble Storage 與 HPE Alletra 5000／6000，走 iSCSI（只支援 Group Scoped Target）或 Fibre Channel。NimbleOS 只能刪除與還原離線的磁碟區，所以外掛會先移除所有對應、等儲存伺服器自己的連線數變成 0，再設為離線，絕不強制；讀不到連線數就拒絕。複製時不帶上來源的對應，建立後再檢查。測試套件不會再寫入叢集檔案系統：這一版的一個測試曾經寫入過一次，之後路徑改為可重新導向，並加上防護。從未在 HPE MSA 或 Nimble 上跑過。</span>
+        </div>
+    </div>
 
     <div class="changelog-entry">
         <div class="changelog-version">v0.7.0~beta1</div>

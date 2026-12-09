@@ -1,4 +1,4 @@
-# HPE MSA storage plugin for Proxmox VE - shared storage.cfg schema
+# HPE storage plugins for Proxmox VE - shared storage.cfg schema
 # Copyright (c) 2026 Jason Cheng (Jason Tools)
 # Common layer ported from jt-pve-storage-dellemc; keep it close to the
 # original so fixes can be carried between the two (ADR-001).
@@ -18,13 +18,15 @@ use warnings;
 # the node stops working.
 #
 # So exactly one registered class may declare the shared options. Whichever
-# family PVE asks first takes the job; the rest declare only their own. Only
-# one family (hpemsa) exists today; the rule is kept so that another HPE
-# product line can be added the way jt-pve-storage-dellemc adds families.
+# family PVE asks first takes the job; the rest declare only their own. Two
+# families exist: hpemsa (HPE MSA) and hpenimble (HPE Nimble / Alletra
+# 5000/6000). PVE asks them in its own order, and the descriptions below are
+# therefore shown for BOTH types whichever declared them: each one has to be
+# true of both families (spec 13.10.2).
 #
 # The names must never collide with jt-pve-storage-dellemc's, which is likely
-# installed on the same node: its options are hpe-* and pvault-*, these are
-# hpe-* and msa-* (ADR-002).
+# installed on the same node: its options are dell-* and pvault-*, these are
+# hpe-*, msa-* and nimble-* (ADR-002).
 
 my $OWNER;
 
@@ -32,12 +34,14 @@ sub common_properties {
     return {
         'hpe-portal' => {
             title => "Management Address",
-            description => "Management address(es) of the array. Several may"
-                . " be given comma-separated. An HPE MSA has no floating"
-                . " management address - each controller has its own - so list"
-                . " both controllers, and management survives a controller"
-                . " failover. The data path"
-                . " needs nothing: dm-multipath handles that on its own.",
+            description => "Management address(es) of the array,"
+                . " comma-separated. An HPE MSA has no floating management"
+                . " address - each controller has its own - so list both"
+                . " controllers, and management survives a controller"
+                . " failover. An HPE Nimble / Alletra 5000/6000 group has one"
+                . " floating group management address: give that one. The"
+                . " data path needs nothing here: dm-multipath handles it on"
+                . " its own.",
             type => 'string',
         },
         'hpe-username' => {
@@ -59,20 +63,21 @@ sub common_properties {
         'hpe-protocol' => {
             title => "Protocol",
             description => "Data path: 'iscsi' or 'fc'. SAS is not"
-                . " implemented.",
+                . " implemented. On an HPE Nimble / Alletra 5000/6000, iSCSI"
+                . " needs the group-scoped target (GST) enabled on the group.",
             type => 'string',
             enum => ['iscsi', 'fc'],
             default => 'iscsi',
         },
         'hpe-name-prefix' => {
             title => "Name Prefix",
-            description => "Leading component of every object this storage"
-                . " creates on the array, so 'pve-<storage>-<vmid>-d0'"
-                . " becomes '<prefix>-<storage>-<vmid>-d0'. Defaults to"
+            description => "Leading component of every volume name this"
+                . " storage creates on the array, so 'pve-<storage>-<vmid>-...'"
+                . " becomes '<prefix>-<storage>-<vmid>-...'. Defaults to"
                 . " 'pve' and normally needs no thought. It exists for two"
                 . " Proxmox CLUSTERS attached to one array: the namespace is"
                 . " otherwise the storage id, so two clusters that both call"
-                . " a storage 'msa1' share every volume name. Set at 'pvesm"
+                . " a storage 'san1' share every volume name. Set at 'pvesm"
                 . " add' time only - changing it later would make this plugin"
                 . " stop recognising the volumes it has already created, so an"
                 . " update that changes it is refused.",
@@ -83,26 +88,26 @@ sub common_properties {
         },
         'hpe-host-mode' => {
             title => "Host Mode",
-            description => "How host objects are created on the array."
-                . " 'per-node' registers one host per PVE node, which is what"
-                . " lets the array report per-node connectivity. 'shared'"
-                . " registers a SINGLE HOST OBJECT for the whole cluster, with"
-                . " every node's initiators in it; it is not an array host"
-                . " group. A host that is already a member of some other group"
-                . " is left there and mapped through that group: a host"
-                . " belongs to at most one host group and is mapped through"
-                . " it, so moving it would take away whatever that group maps."
-                . " Whatever the mode, a host group that already exists is"
-                . " always mapped through, because a host in a group cannot be"
-                . " mapped any other way.",
+            description => "How this node is registered on the array: as a"
+                . " host object on an HPE MSA, as an initiator group on an HPE"
+                . " Nimble / Alletra 5000/6000. 'per-node' registers one per"
+                . " PVE node, which is what lets the array report per-node"
+                . " connectivity. 'shared' registers a SINGLE one for the whole"
+                . " cluster, with every node's initiators in it. On an MSA it"
+                . " is not an array host group, and a host that is already a"
+                . " member of a host group is left there and mapped through"
+                . " that group, because a host in a group cannot be mapped any"
+                . " other way. On a Nimble, an initiator group this plugin did"
+                . " not create is never changed.",
             type => 'string',
             enum => ['per-node', 'shared'],
             default => 'per-node',
         },
         'hpe-cluster-name' => {
             title => "Cluster Name",
-            description => "Cluster name used when naming host objects on the"
-                . " array. Distinguishes several PVE clusters sharing one array.",
+            description => "Cluster name used when naming host objects or"
+                . " initiator groups on the array. Distinguishes several PVE"
+                . " clusters sharing one array.",
             type => 'string',
             default => 'pve',
             optional => 1,

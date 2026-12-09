@@ -37,11 +37,16 @@ BEGIN {
     # State goes to a test directory, never the node's own (CLAUDE.md). The
     # storeids below are realistic ones, and the reaper section writes
     # temporary-clone records that the real reaper would act on.
-    unless ($ENV{PVE_HPE_STATE_DIR}) {
-        my $d = File::Temp::tempdir(CLEANUP => 1);
-        $ENV{PVE_HPE_STATE_DIR} = "$d/lib";
-        $ENV{PVE_HPE_RUN_DIR}   = "$d/run";
-        mkdir $_ for @ENV{qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR)};
+    # Each one on its own: `make unit` sets the first two and not the third.
+    # PVE_HPE_PRIV_DIR stands in for /etc/pve/priv/storage, the CLUSTER file
+    # system: a test of 0.8.0 wrote a host file there before this existed.
+    my $d;
+    for my $var (qw(PVE_HPE_STATE_DIR PVE_HPE_RUN_DIR PVE_HPE_PRIV_DIR)) {
+        next if $ENV{$var};
+        require File::Temp;
+        $d //= File::Temp::tempdir(CLEANUP => 1);
+        $ENV{$var} = "$d/$var";
+        mkdir $ENV{$var};
     }
 }
 
@@ -1211,6 +1216,177 @@ SKIP: {
     for (1 .. 20) { last if waitpid($pid, POSIX::WNOHANG()) == $pid; select(undef, undef, undef, 0.1) }
     kill('KILL', $pid);
     waitpid($pid, POSIX::WNOHANG());
+}
+
+
+# ===========================================================================
+# HPE Nimble / Alletra 5000/6000 (hpenimble)
+#
+# The same three questions for the second family: what an operator's storage
+# id becomes on the array, what the ownership gate lets through, and what a
+# corrupt state file or a hostile row from the array can make the plugin do.
+# Nimble names are exact (no truncation, so no digest form) and carry their
+# volume; the hostile part is that a name is only half of the proof, and the
+# array's vol_id / listing is the other half.
+# ===========================================================================
+
+use PVE::Storage::Custom::HPENimblePlugin;
+use PVE::Storage::Custom::HPE::Nimble::Naming;
+
+my $NP = 'PVE::Storage::Custom::HPENimblePlugin';
+my $NN = 'PVE::Storage::Custom::HPE::Nimble::Naming';
+
+# Hostile storage ids and cluster names.
+{
+    my @ids = ('a', 'x' x 200, 'has.dots', 'has_under', '../../etc/passwd',
+               "tab\there", 'quote"\'q', 'semi;colon', 'dollar$sign', '${brace}',
+               'star*?', "new\nline", "\x{4e2d}\x{6587}");
+    my $max = $NN->max_volume_name_length;
+
+    for my $id (@ids) {
+        (my $shown = $id) =~ s/\s+/ /g;
+        $shown = substr($shown, 0, 30);
+        $shown = 'non-ASCII' if $shown =~ /[^\x00-\x7f]/;
+
+        my $prefix = eval { $NN->volume_prefix($id) };
+        if (defined $prefix) {
+            like($prefix, qr/\Apve-[A-Za-z0-9][A-Za-z0-9.:-]*-\z/,
+                "[nimble] the prefix for '$shown' holds only characters NimbleOS allows");
+            my $vol = eval { $NN->encode_volume_name($id, 100, 0) };
+            ok(!defined $vol || length($vol) <= $max,
+                "[nimble] ... and a volume name built on it fits $max");
+        } else {
+            pass("[nimble] '$shown' is refused rather than turned into a name");
+            pass('[nimble] (nothing to fit)');
+        }
+
+        my $host = eval { $NN->encode_host_name($id, $id) };
+        ok(!defined $host || $host =~ /\A[A-Za-z0-9][A-Za-z0-9.:-]{0,63}\z/,
+            "[nimble] an initiator group name from cluster and node '$shown' is safe and fits 64");
+    }
+}
+
+# The ownership gate (rule 17).
+{
+    my $mine  = $NN->encode_volume_name('nim1', 100, 0);
+    my $other = $NN->encode_volume_name('nim2', 100, 0);
+    my $snap  = $NN->encode_snapshot_name($mine, 'before');
+
+    ok($NN->is_pve_managed_volume($mine, 'nim1'), '[nimble] own volume: managed');
+    ok(!$NN->is_pve_managed_volume($other, 'nim1'), "[nimble] another storage's volume: not");
+    ok(!$NN->is_pve_managed_volume("${mine}x", 'nim1'), '[nimble] a name that only STARTS like one: not');
+    ok(!$NN->is_pve_managed_volume('pve-nim1-anything', 'nim1'), '[nimble] the prefix alone: not');
+    ok(!$NN->is_pve_managed_volume('pve-nim10-100-disk0', 'nim1'),
+        "[nimble] a storage whose id merely extends this one's: not");
+    ok($NN->is_pve_managed_volume($snap, 'nim1'), '[nimble] own snapshot: managed');
+    ok(!$NN->is_pve_managed_volume($NN->encode_snapshot_name($other, 'before'), 'nim1'),
+        "[nimble] a snapshot of another storage's volume: not");
+}
+
+# The plugin's destructive entry points, against names and rows that should
+# not pass. Nothing here reaches an array: each refusal happens first.
+{
+    no warnings 'redefine', 'once';
+    my @sent;
+    local *PVE::Storage::Custom::HPENimblePlugin::_api = sub {
+        return bless {}, 'Test::NimbleDeadAPI';
+    };
+    {
+        package Test::NimbleDeadAPI;
+        our $AUTOLOAD;
+        sub AUTOLOAD { push @sent, $AUTOLOAD; die "no array here\n" }
+        sub DESTROY {}
+    }
+    use warnings 'redefine';
+
+    my $mine   = $NN->encode_volume_name('nim1', 100, 0);
+    my $other  = $NN->encode_volume_name('nim2', 100, 0);
+    my $scfg   = { 'nimble-pool' => 'default', 'hpe-protocol' => 'iscsi' };
+
+    ok(!eval { $NP->_array_snapshot_delete($scfg, 'nim1', 'operator-snapshot'); 1 },
+        '[nimble] a snapshot name this plugin does not generate is never deleted');
+    ok(!eval { $NP->_array_snapshot_delete($scfg, 'nim1',
+        $NN->encode_snapshot_name($other, 'x')); 1 },
+        "[nimble] nor a snapshot of another storage's volume");
+    ok(!eval { $NP->_array_clone($scfg, 'nim1', $other, $mine); 1 },
+        '[nimble] a clone source that is not one of our snapshots is refused');
+    ok(!eval { $NP->_array_clone($scfg, 'nim1', $NN->encode_snapshot_name($mine, 'x'),
+        'operator-volume'); 1 }, '[nimble] a clone TARGET this storage does not name is refused');
+    ok(!eval { $NP->_array_map_to_host($scfg, 'operator-volume', 'g', storeid => 'nim1'); 1 },
+        "[nimble] a volume this storage did not name is never mapped");
+    ok(!eval { $NP->_array_snapshot_create($scfg, 'nim1', $mine,
+        $NN->encode_snapshot_name($other, 'x')); 1 },
+        "[nimble] a snapshot is never created under a name that decodes to another volume");
+    ok(!eval { $NP->_array_snapshot_rollback($scfg, 'nim1', $mine,
+        $NN->encode_snapshot_name($other, 'x')); 1 },
+        "[nimble] nor restored from one");
+    is_deeply(\@sent, [], '[nimble] ... and not one of those refusals reached the array');
+
+    # A snapshot row the array lists under volume A whose name says volume B
+    # is not one of A's snapshots, whatever the name looks like.
+    my $row = $NP->_snapshot_row({ name => $NN->encode_snapshot_name($other, 'x') }, $mine);
+    ok(!$NP->_decode_snapshot_row($row),
+        '[nimble] a row listed under one volume and named for another is not decoded');
+    ok(!$NP->_snapshot_row({ name => $NN->encode_snapshot_name($mine, 'x'),
+        vol_name => $other }, $mine), "[nimble] a row whose vol_name is another volume's is dropped");
+    ok(!$NP->_snapshot_row({ name => { evil => 1 } }, $mine), '[nimble] a name that is not a string is dropped');
+
+    # A clone that names a marker of ANOTHER storage is not this storage's
+    # linked clone.
+    my $parents = $NP->_array_clone_parents($scfg, 'nim1', [
+        { name => $mine, base_snap_name => $NN->encode_base_snapshot_name($other) },
+        { name => $mine, base_snap_name => { x => 1 } },
+        { name => $mine, base_snap_name => $NN->encode_base_snapshot_name(
+              $NN->encode_volume_name('nim1', 200, 0)), parent_vol_name => $other },
+    ]);
+    is_deeply($parents, {}, '[nimble] no clone parent from a foreign, malformed or contradictory row');
+}
+
+# Hostile values for the counts the destructive paths decide on: anything
+# that is not a plain non-negative integer is "cannot tell", never 0.
+{
+    my $api = bless {}, 'PVE::Storage::Custom::HPE::Nimble::API';
+    for my $v (undef, '', 'zero', '-1', '1e3', [], {}, '0 ') {
+        my $shown = defined $v ? (ref $v ? ref($v) : "'$v'") : 'undef';
+        ok(!defined $api->volume_num_connections({ num_connections => $v }),
+            "[nimble] num_connections $shown reads as unknown");
+    }
+    is($api->volume_num_connections({ num_connections => 0 }), 0, '[nimble] 0 reads as 0');
+}
+
+# A corrupt temporary-clone record must not delete a real disk. Nimble's
+# temp clones are '<volume>-tmpsnap-<token>': a record naming a real disk,
+# a snapshot or a template marker must not reach a delete.
+{
+    {
+        package Test::NimbleReap;
+        use base 'PVE::Storage::Custom::HPENimblePlugin';
+        our (%ON_ARRAY, @RELEASED);
+        sub _array_get_volume { my ($c, $s, $n) = @_; return $ON_ARRAY{$n} ? { name => $n, size => 1 } : undef }
+        sub _array_get_wwid { return undef }
+        sub _release_volume { my ($c, $s, $st, $n) = @_; push @RELEASED, $n; delete $ON_ARRAY{$n}; 1 }
+    }
+
+    my $disk  = $NN->encode_volume_name('nim1', 100, 0);
+    my $ci    = $NN->encode_cloudinit_name('nim1', 100);
+    my $temp  = $NN->encode_temp_clone_name($disk, 'abc');
+    my @real  = ($disk, $ci, $NN->encode_snapshot_name($disk, 'x'),
+                 $NN->encode_base_snapshot_name($disk),
+                 $NN->encode_volume_name('nim2', 100, 0) . '-tmpsnap-abc');
+
+    %Test::NimbleReap::ON_ARRAY = map { $_ => 1 } ($temp, @real);
+    @Test::NimbleReap::RELEASED = ();
+    open(my $fh, '>', $W->temp_clone_file('nim1')) or die $!;
+    print $fh encode_json({ map { $_ => { created => 1 } } ($temp, @real) });
+    close($fh);
+    {
+        local $SIG{__WARN__} = sub {};
+        Test::NimbleReap->_reap_temp_clones('nim1', { 'nimble-pool' => 'default' });
+    }
+    my %released = map { $_ => 1 } @Test::NimbleReap::RELEASED;
+    ok($released{$temp}, '[nimble] the reaper removes the real temporary clone');
+    ok(!$released{$_}, "[nimble] a record naming '$_' does not delete it") for @real;
+    unlink($W->temp_clone_file('nim1'));
 }
 
 done_testing();

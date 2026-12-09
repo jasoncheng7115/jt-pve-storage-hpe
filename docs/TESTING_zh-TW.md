@@ -53,7 +53,7 @@ make unit-nopve      # 在沒有 Proxmox VE 的機器上，照 CI 的方式跑
 make release-check   # 以上全部，再加上版本一致性檢查
 ```
 
-在 Proxmox VE 節點上，`make unit` 大約執行 6,700 個測試（0.7.0 是 6,745 個；執行結果會印出確切數字，`make release-check` 會拿文件網站上的數字和它比對）。沒有一個需要儲存伺服器或裝置。會載入 `PVE::Storage::Plugin` 的測試，在沒有 Proxmox VE 的機器上會自行跳過；`make unit-nopve` 就是照這種方式跑，和 CI 相同。
+在 Proxmox VE 節點上，`make unit` 大約執行 7,200 個測試（0.8.0 是 7,208 個；執行結果會印出確切數字，`make release-check` 會拿文件網站上的數字和它比對）。沒有一個需要儲存伺服器或裝置。會載入 `PVE::Storage::Plugin` 的測試，在沒有 Proxmox VE 的機器上會自行跳過；`make unit-nopve` 就是照這種方式跑，和 CI 相同。
 
 | 檔案 | 保護的是什麼 |
 |---|---|
@@ -254,6 +254,73 @@ make release-check   # 以上全部，再加上版本一致性檢查
 `show initiators`（`initiator` 底下的資料列）在用戶端中有實作，但外掛沒有呼叫它。
 
 ---
+
+## 程式讀取的欄位名稱：HPE Nimble／Alletra 5000/6000
+
+`hpenimble` 外掛（`HPE/Nimble/API.pm`、`HPENimblePlugin.pm`）讀取的是 NimbleOS REST v1 物件。**每一列都沒有在儲存伺服器上驗證過（NOT VERIFIED）。**「有文件」指這個欄位出現在 HPE 的 NimbleOS REST API Reference 中，也就是 Python SDK 物件文件所轉載的內容（規格第 13 章）；「SDK 測試」指 HPE 自己的 SDK 測試有用到它。這裡沒有任何一個欄位是從儲存伺服器讀出來的。程式讀了某個欄位而這張表沒有列出時，`t/16-docs.t` 會失敗。
+
+### 每個請求：外層結構
+
+| 欄位 | 物件 | 用途 | 狀態 |
+|---|---|---|---|
+| `data` | 每個回應 | 物件本身，或 `/detail` 清單的各列 | 有文件 |
+| `totalRows` | 清單 | 分頁：讀到這麼多列為止；中途停止、或讀取期間總數改變的清單一律拒絕使用 | 有文件 |
+| `startRow` | （送出） | 下一頁的第一列 | 有文件 |
+| `messages` | 錯誤回應 | `{code, text, arguments}` 的清單；判斷依據是 **code**，絕不看文字（規則 30） | 有文件 |
+| `code` | `messages[]` | `SM_eexist`、`SM_enoent`、`SM_ealready`、`SM_vol_has_connections` 等，以代碼比對 | 有文件；完整清單沒有 |
+| `text`、`arguments` | `messages[]` | 只顯示給管理者看 | 有文件 |
+| `session_token` | `tokens`（登入） | 之後每個請求的 `X-Auth-Token` | 有文件 |
+| `job`（202 回應）、`object_id`、`state`、`result`、`response` | `jobs` | 非同步請求：輪詢到 `state` 為 `done`，只有 `result` 為 `succeeded` 才算成功；`object_id` 指出建立的物件 | 有文件 |
+
+### 群組、pool、資料夾、效能原則
+
+| 欄位 | 物件 | 用途 | 狀態 |
+|---|---|---|---|
+| `group_target_enabled`、`group_target_name` | `groups` | iSCSI 需要 Group Scoped Target；沒有時 `activate_storage` 拒絕，而且絕不修改這個設定 | 有文件 |
+| `default_iscsi_target_scope` | `groups` | 與群組設定一起記錄 | 有文件 |
+| `iscsi_enabled`、`fc_enabled` | `groups` | 群組回報為停用的通訊協定會被拒絕 | 有文件 |
+| `unique_name_enabled` | `groups` | 為 true 時拒絕：群組會改寫新磁碟區的名稱 | 有文件 |
+| `autoclean_unmanaged_snapshots_enabled`、`group_snapshot_ttl` | `groups` | `expiry_after` 被拒絕時，寫在警告中 | 有文件 |
+| `version_current` | `groups` | 每個儲存區記錄一次，從不依此分支 | 有文件 |
+| `name` | 每個物件 | 依名稱查詢，每一列都精確比對（不單獨信任 `?name=` 篩選） | 有文件 |
+| `capacity`、`usage`、`free_space` | `pools` | `pvesm status` 的總量、已用、可用，取自同一列 pool | 有文件 |
+| `usage_valid` | `pools` | 為 false 時不回報容量數字，該次輪詢失敗，而不是顯示錯的數字 | 有文件 |
+| `pool_id` | `folders` | `nimble-folder` 必須是 `nimble-pool` 裡的資料夾；資料夾名稱只在同一個 pool 內唯一 | 有文件 |
+
+### 磁碟區、快照、複製
+
+| 欄位 | 物件 | 用途 | 狀態 |
+|---|---|---|---|
+| `size` | `volumes` | 磁碟區大小，單位 MiB | 有文件 |
+| `vol_usage_mapped_bytes`、`total_usage_bytes` | `volumes` | 已用空間，取第一個存在的 | 有文件 |
+| `serial_number` | `volumes` | multipath 的 WWID：`2` 加序號（13.6.1） | 有文件；`2` 開頭未驗證 |
+| `online` | `volumes` | 刪除或還原前是否要先離線 | 有文件 |
+| `num_connections` | `volumes` | 離線前必須為 0；沒有這個欄位代表「無法判斷」，一律拒絕 | 有文件 |
+| `num_snaps` | `volumes` | 快照清單為空時拿來核對；列出範本標記時，為 0 的磁碟區略過 | 有文件 |
+| `iscsi_target_scope` | `volumes` | iSCSI 對應前必須是 `group`；建立時送出 `group` | 有文件 |
+| `access_control_records` | `volumes` | ACR 清單為空時拿來核對 | 有文件 |
+| `creation_time` | `volumes`、`snapshots` | 「只能倒回最新快照」規則的先後順序 | 有文件 |
+| `volcoll_id`、`volcoll_name` | `volumes` | 屬於 volume collection 的磁碟區不倒回 | 有文件 |
+| `online_snaps` | `volumes` | 有線上快照的磁碟區不倒回 | 有文件 |
+| `base_snap_name`、`parent_vol_name` | `volumes` | 由本儲存區範本標記建立的複製，列為連結複製 | 有文件 |
+| `perfpolicy_id`、`folder_id` | （送出） | 建立時依 `nimble-perfpolicy`、`nimble-folder` 送出 | 有文件 |
+| `vol_id`、`vol_name` | `snapshots` | 快照清單依磁碟區篩選，並逐列確認屬於該磁碟區 | 有文件；清單必須指定磁碟區出自 SDK 測試 |
+
+### Initiator group、存取控制紀錄、資料路徑
+
+| 欄位 | 物件 | 用途 | 狀態 |
+|---|---|---|---|
+| `access_protocol` | `initiator_groups` | 必須與 `hpe-protocol` 相符 | 有文件 |
+| `iscsi_initiators`、`fc_initiators` | `initiator_groups` | 成員，與本節點的比對 | 有文件 |
+| `iqn` | `iscsi_initiators[]` | iSCSI 成員，不分大小寫比對 | 有文件 |
+| `wwpn` | `fc_initiators[]` | FC 成員，忽略分隔符號與大小寫比對 | 有文件 |
+| `initiator_group_id`、`initiator_group_name` | `access_control_records` | 這筆紀錄授權給哪個 igroup；兩者皆無的紀錄授權給所有 initiator | 有文件 |
+| `lun` | `access_control_records` | 讀取回報，從不送出 | 有文件 |
+| `apply_to` | `access_control_records` | 送出 `volume`；讀回用於回報 | 有文件 |
+| `snap_id` | `access_control_records` | 快照的紀錄不算磁碟區對應 | 有文件 |
+| `role` | `network_configs` | 只讀 `active` 的設定 | 有文件 |
+| `subnet_list`、`label`、`type`、`allow_iscsi` | `network_configs` | 哪些子網路承載 iSCSI；`nimble-subnet` 指定的是 `label` | 有文件 |
+| `array_list`、`nic_list`、`data_ip`、`subnet_label` | `network_configs` | iSCSI portal | 有文件 |
 
 ## 第一位測試者可以怎麼幫忙
 

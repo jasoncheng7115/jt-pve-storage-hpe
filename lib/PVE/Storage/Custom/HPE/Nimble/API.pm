@@ -58,7 +58,8 @@ use Time::HiRes ();
 #   * New: group_settings, volume_num_connections, volume_is_online,
 #     volume_remove_mappings, acr_list, acr_delete, fc_target_wwpns,
 #     serial_to_wwid (the MSA's wwn_to_wwid), wait_for_job, job_get,
-#     last_error_codes.
+#     last_error_codes, folder_get, perfpolicy_get_by_name (N3: for
+#     nimble-folder and nimble-perfpolicy).
 #
 # EXPECTED REFUSALS are recognised by the array's message CODES, collected
 # from every message into a set (rules 25, 30, 34), never by the text. The
@@ -793,6 +794,36 @@ sub pool_list {
 sub pool_get_by_name {
     my ($self, $name, %opts) = @_;
     return $self->_find_by_name('pools', $name, %opts);
+}
+
+# The folder named $name IN the pool $pool_id (nimble-folder), or undef when
+# that pool positively has none. Folder names are unique per pool, not per
+# group (folders.md: fqn is "in the pool", full_name "in the group"), so a
+# name alone can name several folders and the pool decides. The whole
+# listing is read and matched here: no filter stands between the answer and
+# "absent" (rule 26), and a folder of another pool is never taken for this
+# one. Asked on the create path only.
+sub folder_get {
+    my ($self, $name, $pool_id, %opts) = @_;
+
+    die $self->_msg("looking up a folder needs a name") . "\n" unless _plain($name);
+    die $self->_msg("looking up a folder needs a pool id") . "\n" unless _id_ok($pool_id);
+
+    my @hit = grep {
+        ref($_) eq 'HASH' && _plain($_->{name}) && $_->{name} eq $name
+        && _plain($_->{pool_id}) && $_->{pool_id} eq $pool_id
+    } @{ $self->_list('folders', {}, %opts) };
+
+    die $self->_msg("the array lists " . scalar(@hit) . " folders named"
+        . " '$name' in one pool; cannot tell which is meant") . "\n" if @hit > 1;
+
+    return $hit[0];
+}
+
+# The performance policy named $name (nimble-perfpolicy), or undef.
+sub perfpolicy_get_by_name {
+    my ($self, $name, %opts) = @_;
+    return $self->_find_by_name('performance_policies', $name, %opts);
 }
 
 # ($total, $used, $available) in bytes for one pool (pools.md: capacity,

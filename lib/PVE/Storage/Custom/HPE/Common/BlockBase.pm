@@ -228,15 +228,22 @@ sub advanced_family_properties { return () }
 # readable by the www-data group and travels to every node.
 # ---------------------------------------------------------------------------
 
+# /etc/pve/priv/storage, the cluster file system: whatever is written here
+# reaches every node. PVE_HPE_PRIV_DIR replaces it for the test suite, which
+# sets it in every test file (t/11-imports.t checks): a test of the Nimble
+# plugin wrote a host file into a real cluster before it existed (0.8.0).
+# Nothing in PVE sets it.
+sub _priv_storage_dir { return $ENV{PVE_HPE_PRIV_DIR} || '/etc/pve/priv/storage' }
+
 sub _password_file {
     my ($class, $storeid) = @_;
-    return "/etc/pve/priv/storage/${storeid}.pw";
+    return $class->_priv_storage_dir . "/${storeid}.pw";
 }
 
 sub _set_password {
     my ($class, $storeid, $password) = @_;
 
-    mkdir '/etc/pve/priv/storage';
+    mkdir $class->_priv_storage_dir;
     PVE::Tools::file_set_contents($class->_password_file($storeid),
         "$password\n", 0600, 1);
 
@@ -594,7 +601,7 @@ sub _published_host_file {
     $node //= eval { PVE::INotify::nodename() } // 'unknown';
     $node =~ s/[^A-Za-z0-9._-]/_/g;
 
-    return '/etc/pve/priv/storage/hpe-'
+    return $class->_priv_storage_dir . '/hpe-'
          . $WWID_STATE->safe_storeid($storeid) . "-host-$node";
 }
 
@@ -614,7 +621,7 @@ sub _publish_resolved_host {
         return 1 if $current eq $name;
     }
 
-    eval { File::Path::make_path('/etc/pve/priv/storage') };
+    eval { File::Path::make_path($class->_priv_storage_dir) };
     eval { PVE::Tools::file_set_contents($file, "$name\n") };
 
     return $@ ? 0 : 1;
@@ -626,7 +633,7 @@ sub _published_hosts {
 
     return [] unless defined $storeid && length $storeid;
 
-    my $pattern = '/etc/pve/priv/storage/hpe-'
+    my $pattern = $class->_priv_storage_dir . '/hpe-'
                 . $WWID_STATE->safe_storeid($storeid) . '-host-*';
 
     my @names;

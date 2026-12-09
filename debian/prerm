@@ -3,7 +3,7 @@ set -e
 
 case "$1" in
     remove|deconfigure)
-        echo "Removing HPE MSA Storage Plugin..."
+        echo "Removing the HPE storage plugins (HPE MSA, HPE Nimble / Alletra 5000/6000)..."
 
         # Read storage.cfg directly rather than asking pvesm. pvesm has to
         # reach every storage to answer, and a package removal that hangs
@@ -11,7 +11,9 @@ case "$1" in
         # This is a file read; it cannot block.
         configured=""
         if [ -r /etc/pve/storage.cfg ]; then
-            configured=$(sed -n 's/^hpemsa: *\([^ ]*\)/  \1 (hpemsa)/p' \
+            configured=$(sed -n \
+                -e 's/^hpemsa: *\([^ ]*\)/  \1 (hpemsa)/p' \
+                -e 's/^hpenimble: *\([^ ]*\)/  \1 (hpenimble)/p' \
                 /etc/pve/storage.cfg 2>/dev/null || true)
         fi
 
