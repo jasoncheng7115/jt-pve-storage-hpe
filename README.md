@@ -7,7 +7,7 @@ Proxmox VE storage plugin for HPE MSA and for HPE Nimble Storage / Alletra
 
 > ## ⚠️ BETA — NEVER RUN ON AN HPE MSA OR NIMBLE
 >
-> **This is 0.9.1~beta1.** Installing it registers two storage types on the
+> **This is 0.9.2~beta1.** Installing it registers two storage types on the
 > node: `hpemsa` (HPE MSA, since 0.4.0) and `hpenimble` (HPE Nimble Storage
 > and HPE Alletra 5000/6000, since 0.8.0). Nothing in it has run against
 > either array, and there is no simulator to run it against: everything
@@ -75,6 +75,13 @@ neither package's removal touches the other's files.
 | N4 | 0.9.0 | Nimble documentation and documentation site | **done** |
 | — | 0.x | Real NimbleOS answers replace the fake Nimble's assumptions | needs a read-only Nimble account |
 | — | 1.0.0 | Full run on a real Nimble or Alletra 5000/6000 | needs hardware |
+
+**What this project needs most is an array's answers**, and a read-only
+account is enough. `pve-hpe-api-probe`, installed with the package, captures
+what an MSA or a Nimble answers, what the plugin makes of it and what the
+node sees, without changing anything on the array; see
+[FIRST_RUN step 0](docs/FIRST_RUN.md#step-0-capture-the-arrays-own-answers-read-only).
+Its archive is the most useful thing a tester can send.
 
 ## Trying it
 

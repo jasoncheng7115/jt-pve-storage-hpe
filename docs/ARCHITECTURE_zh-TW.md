@@ -48,6 +48,14 @@ HPE::Common::BlockBase           所有與儲存伺服器無關的邏輯：啟�
         +-- Common::Schema       共用的 hpe-* 選項
         +-- Common::WwidState    WWID 追蹤、orphan 寬限期
         +-- Common::Health       斷線與容量訊息
+
+bin/pve-hpe-api-probe            給第一位測試者的唯讀擷取工具
+        |
+        v
+HPE::Probe                       擷取、外掛的檢視、節點的檢視、移除機密
+        |
+        +-- HPE::Probe::MSA      改寫過的 MSA 與 Nimble 用戶端：讀取、登入
+        +-- HPE::Probe::Nimble   與登出自己的工作階段以外，一律不送出就拒絕
 ```
 
 ### BlockBase 要求實作的方法
@@ -260,3 +268,4 @@ NimbleOS 也沒有模擬器。`t/fake/nimble.py` 是用同樣方式做的假群�
 | `t/24-nimble-parsing.t` | 缺少、改名或型別錯誤的欄位都以安全的方式失敗 |
 | `t/25-nimble-plugin.t` | 外掛在刪除、倒回、複製與主機處理時的呼叫**順序**，對象是 stub 的用戶端 |
 | `t/26-nimble-lifecycle.t` | 以真正的外掛、用戶端與傳輸層，對假群組走完一台 VM 的完整生命週期 |
+| `t/27-probe.t` | `pve-hpe-api-probe`：兩個系列的每一個寫入方法都在送出前被拒絕、移除機密、以假的 `/sys` 測試節點檢視 |

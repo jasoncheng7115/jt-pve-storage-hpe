@@ -28,7 +28,41 @@ English: [FIRST_RUN.md](FIRST_RUN.md)
 
 這一步不會改變儲存伺服器上的任何東西，也不需要安裝外掛。它是第一位測試者能提供的最有價值的資料，即使不再往下做也值得做：它回答的是欄位名稱的問題，而那些問題讀再多手冊也回答不了。
 
-在任何一台連得到管理位址的 Linux 機器上（只需要 `curl` 與 `python3`）：
+### 使用探測工具
+
+本套件會安裝 `pve-hpe-api-probe`，一個指令就能做完這一步的所有擷取。安裝套件不會新增任何儲存，在加入儲存之前什麼都不會改變（步驟 1 檢查的正是這一點）。如果暫時不想在節點上安裝，也可以在任何一台裝有 `libwww-perl`、`libjson-perl` 與 `liburi-perl` 的 Linux 機器上，從原始碼直接執行：`perl -Ilib bin/pve-hpe-api-probe ...`。
+
+```bash
+pve-hpe-api-probe --family msa --portal 192.0.2.10,192.0.2.11 --username monitor-user
+```
+
+它會詢問密碼，或讀取 `--password-file FILE` 的第一行；它絕不從命令列接受密碼，因為 `ps` 與 shell 歷史紀錄都會留下它。它會做完下面「手動擷取」列出的每一項，交還工作階段，再寫出 `hpe-msa-probe-<UTC 時間>/` 目錄與同內容的 `.tar.gz`。先看 `summary.txt`，再把壓縮檔傳回來。除了 curl 能擷取的之外，它還多記錄兩樣東西：
+
+- `plugin-view.json`：外掛自己的用戶端怎麼解讀這些回答。它用和外掛相同的登入方式與相同的剖析程式，列出 pool、容量、pool 是否為 MSA-DP+、快照授權、每個磁碟區的 WWID、iSCSI 入口與 target 名稱、FC 連接埠，以及用戶端記錄下的每一則警告。欄位名稱寫錯的地方，會在這裡顯示為失敗的檢查或空的結果。
+- `host-view.json`：這台節點看到什麼（節點已連上儲存伺服器時）。對每一個廠商字串為 HP、HPE 或 Nimble 的 SCSI 裝置，記錄廠商與型號字串、外掛的裝置閘門是否接受它、WWID、multipath 對應，以及這個 WWID 屬於儲存伺服器上的哪個磁碟區。對儲存伺服器回報的每一個 target 名稱，記錄這台節點上是否有 iSCSI 工作階段的名稱與它一字不差（[TESTING_zh-TW.md](TESTING_zh-TW.md) MSA 第 22 項）。加上 `--no-host` 就不寫這個檔案。
+
+**它無法改變儲存伺服器上的任何東西。**它用的是外掛自己的用戶端，但改寫成在送出之前就拒絕一切請求，只放行 `show` 指令、登入，以及登出它自己的工作階段。`t/27-probe.t` 會對著模擬的儲存伺服器呼叫它的每一個寫入方法來證明這點。在節點上，它只寫入自己的輸出目錄；這個目錄由它建立，絕不重複使用。
+
+每個檔案裡的工作階段金鑰、密碼與登入雜湊值都會換成 `REDACTED`，`show_sessions` 裡的用戶端位址換成 `REDACTED-ADDRESS`。WWN、序號、IQN 與 WWPN 刻意保留：拿它們和節點看到的東西比對，正是擷取的目的。
+
+結束狀態：0 完成；3 無法開啟工作階段（檔案裡寫了原因，一樣值得傳回來）；2 用法錯誤；1 其他錯誤。
+
+| 選項 | 意義 |
+|---|---|
+| `--family msa\|nimble` | 哪一種儲存伺服器：MSA 2060/2062/2070/2072 用 `msa`，Nimble 與 Alletra 5000/6000 用 `nimble` |
+| `--portal ADDR[,ADDR]` | 管理位址；兩個 MSA 控制器都列出時，第一個沒有回應就改試第二個 |
+| `--port PORT` | MSA 預設 443，Nimble 預設 5392 |
+| `--username USER` | 唯讀角色的帳號就夠了 |
+| `--password-file FILE` | 從檔案第一行讀取密碼，而不是詢問 |
+| `--output DIR` | 要建立的目錄，預設 `./hpe-<family>-probe-<UTC 時間>`；已存在的目錄會被拒絕 |
+| `--volume NAME` | 只用於 Nimble：一個有快照的磁碟區，供快照清單與名稱篩選的檢查使用（預設為清單中的第一個磁碟區） |
+| `--no-host` | 不寫 `host-view.json` |
+| `--verify-ssl` | 驗證儲存伺服器的 TLS 憑證；預設關閉，和 `hpe-ssl-verify` 相同 |
+| `--timeout SECONDS` | 每個請求的逾時，1 到 300 秒，預設 15 |
+
+### 手動擷取
+
+完全無法安裝任何東西時，用下面的指令可以做完同樣擷取中屬於儲存伺服器的那一半。在任何一台連得到管理位址的 Linux 機器上（只需要 `curl` 與 `python3`）：
 
 ```bash
 MSA=192.0.2.10                       # 其中一個控制器的管理位址
@@ -314,7 +348,7 @@ journalctl -t pvestatd -f | grep -i hpe
 
 ## 要回傳什麼
 
-- 步驟 0 的擷取結果，已移除機密；
+- 探測工具產生的壓縮檔，或已移除機密的步驟 0 擷取結果；
 - 上面每一個步驟是否符合**預期**，不符合時附上輸出；
 - 韌體版本（`show versions`）與型號；
 - `pveversion -v | head -5` 與 `dpkg -l jt-pve-storage-hpe`；
@@ -366,9 +400,18 @@ MSA 部分的步驟 1 與 2 照樣適用。以下步驟依開發規格（13.9）
 
 ### N0. 擷取群組自己的回答（唯讀）
 
-這一步不會改變群組上的任何東西，也不需要安裝外掛。和 MSA 一樣，這是第一位測試者能提供的最有價值的資料。
+這一步不會改變群組上的任何東西。和 MSA 一樣，這是第一位測試者能提供的最有價值的資料。
 
-在任何一台連得到管理位址的 Linux 機器上（需要 `curl` 與 `python3`）：
+**使用探測工具**（步驟 0 有說明，那裡說的全部適用）：
+
+```bash
+pve-hpe-api-probe --family nimble --portal 192.0.2.20 --username <user> \
+    --volume <一個有快照的磁碟區>
+```
+
+它會做完下面的每一項擷取（包括 `versions`）；在已連上群組的節點上，`host-view.json` 會在同一次執行中回答第 3、11 題與 target 名稱的問題（[TESTING_zh-TW.md](TESTING_zh-TW.md) N29）。
+
+**手動擷取**：在任何一台連得到管理位址的 Linux 機器上（需要 `curl` 與 `python3`）：
 
 ```bash
 NIM=192.0.2.20                      # 群組的管理位址
@@ -741,7 +784,7 @@ iSCSI 的話，每隔一小時看一次 `iscsiadm -m session -P 1` 與 `journalc
 
 ### 要回傳什麼
 
-- 步驟 N0 的擷取結果，已移除工作階段 token；
+- 探測工具產生的壓縮檔，或已移除工作階段 token 的步驟 N0 擷取結果；
 - 上面每一個步驟是否符合**預期**，不符合時附上輸出；
 - 型號，以及 `groups.json` 中的 `version_current`；
 - `pveversion -v | head -5` 與 `dpkg -l jt-pve-storage-hpe`；

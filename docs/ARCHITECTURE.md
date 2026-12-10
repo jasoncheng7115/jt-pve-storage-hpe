@@ -86,6 +86,15 @@ HPE::Common::BlockBase           everything array-independent: activation,
         +-- Common::Schema       the shared hpe-* options
         +-- Common::WwidState    WWID tracking, orphan grace periods
         +-- Common::Health       outage and capacity messages
+
+bin/pve-hpe-api-probe            read-only capture for a first tester
+        |
+        v
+HPE::Probe                       captures, the plugin's view, the node's
+        |                        view, redaction
+        +-- HPE::Probe::MSA      the MSA and Nimble clients, subclassed so
+        +-- HPE::Probe::Nimble   that every request but a read, the login
+                                 and its own logout is refused unsent
 ```
 
 ### The BlockBase contract
@@ -551,3 +560,4 @@ refuses `inherit_acl` or `expiry_after`.
 | `t/24-nimble-parsing.t` | missing, renamed and wrongly typed fields fail safe |
 | `t/25-nimble-plugin.t` | the plugin's call ORDER for delete, rollback, clone and host handling, against a stubbed client |
 | `t/26-nimble-lifecycle.t` | a whole VM's life with the real plugin, client and transport against the fake |
+| `t/27-probe.t` | `pve-hpe-api-probe`: every write method refused unsent on both families, redaction, the node view against a fake `/sys` |

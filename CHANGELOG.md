@@ -7,6 +7,30 @@ Versioning: the patch number increments per release and runs to .99 before
 the minor number moves — 0.1.0, 0.1.1, … 0.1.99, then 0.2.0. Every 0.x
 release is a prerelease; 1.0.0 is the on-hardware test pass.
 
+## [0.9.2~beta1] - 2026-12-10
+
+### Added
+- `pve-hpe-api-probe`, a read-only capture for a first tester, on both
+  families: `pve-hpe-api-probe --family msa|nimble --portal ADDR --username
+  USER`. It makes the captures of FIRST_RUN step 0 / N0 in one command and
+  adds what curl cannot: what the plugin's own client makes of the answers
+  (`plugin-view.json`), and what the node sees (`host-view.json`): the SCSI
+  vendor and model strings of HP, HPE and Nimble devices and whether the
+  device gate accepts them, their WWIDs matched against the array's volumes,
+  and whether an iSCSI session carries exactly the target name the array
+  reports.
+  - It cannot change anything on the array: its client is the plugin's own,
+    subclassed so that every request but a read, the login and its own
+    logout is refused before it is sent. `t/27-probe.t` calls every write
+    method on it to prove that.
+  - The password is read from the terminal or `--password-file`, never the
+    command line. Session keys, tokens, the password and the MSA login hash
+    are replaced in every file, and a final scan deletes any file still
+    holding one. Output goes to a new directory and a `.tar.gz`.
+- `t/16` checks that every option the probe accepts is in its `--help` and
+  in FIRST_RUN in both languages; `t/17` that every command in `bin/` carries
+  this project's name and is not another package's file.
+
 ## [0.9.1~beta1] - 2026-12-10
 
 ### Added

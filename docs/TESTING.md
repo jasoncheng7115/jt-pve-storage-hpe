@@ -38,6 +38,15 @@ family. If you have an MSA, even with a read-only account, the section
 thing you can do for this project. On a Nimble or an Alletra 5000/6000, it is
 step N0 of [FIRST_RUN.md](FIRST_RUN.md#hpe-nimble--alletra-50006000).
 
+Either way, `pve-hpe-api-probe` (installed with the package; see
+[FIRST_RUN.md step 0](FIRST_RUN.md#step-0-capture-the-arrays-own-answers-read-only))
+makes that capture in one command, without changing anything on the array.
+It adds what the plugin's own client makes of the answers and what the node
+sees: the SCSI vendor and model strings, the WWIDs, and whether an iSCSI
+session carries exactly the target name the array reports. That one run
+answers many of the rows below. It has run only against the fake arrays so
+far, so no row has been changed by it yet.
+
 ---
 
 ## Where the expectations come from
@@ -103,7 +112,7 @@ make unit-nopve      # the suite as CI runs it, on a machine without Proxmox VE
 make release-check   # all of the above, plus version consistency
 ```
 
-`make unit` runs about 7,200 tests on a Proxmox VE node (7,238 at 0.9.1; the
+`make unit` runs about 7,400 tests on a Proxmox VE node (7,407 at 0.9.2; the
 run prints the exact figure, and `make release-check`
 compares the documentation site's figure against it). None of them needs an
 array or a device. Tests that load `PVE::Storage::Plugin` skip themselves on
@@ -136,6 +145,7 @@ CI does.
 | `t/24-nimble-parsing.t` | missing, renamed and wrongly typed fields in every Nimble row: an unknown size is undef, not 0; an unreadable `online` is "not known"; a WWID only from a real serial number; a job with a junk result is not a success |
 | `t/25-nimble-plugin.t` | the plugin against a stub client, by the ORDER of its calls: unmap everywhere, a connection count of 0, offline without force, act, back online on a refusal; clone mapping removal; initiator group adoption and refusal; activation refusals |
 | `t/26-nimble-lifecycle.t` | a whole VM's life against the fake Nimble, over HTTPS: create, map, snapshot, rollback, template, linked clone, resize, delete. The fake records what must never happen (`force`, an access control record without an initiator group, an inherited mapping left on a clone), and the test asserts none did |
+| `t/27-probe.t` | `pve-hpe-api-probe` against both fakes. Every write method of both clients, called on the probe's client with a real object to act on, dies with nothing sent (the fake Nimble's request log and the fake MSA's volumes, hosts and maps prove it); the captures; the session given back; no password, session key or login hash in any file, including when an answer echoes them; the final leak scan on its own; the node view against a fake `/sys`; every command-line option passed |
 
 What these tests cannot tell you: whether the MSA or the NimbleOS group
 accepts the requests as written, whether the field names are the ones it
@@ -528,6 +538,12 @@ name.
 | `array_list`, `nic_list`, `data_ip`, `subnet_label` | `network_configs` | the iSCSI portals | documented |
 
 ## How a first tester can help
+
+**The shortest way, on either family:** `pve-hpe-api-probe`, described in
+step 0 of [FIRST_RUN.md](FIRST_RUN.md#step-0-capture-the-arrays-own-answers-read-only).
+One command, read-only, with the redaction done for you; send the archive it
+writes. The commands below are the same capture by hand, for when nothing can
+be installed.
 
 **On a Nimble Storage or Alletra 5000/6000 group:** step N0 of
 [FIRST_RUN.md](FIRST_RUN.md#hpe-nimble--alletra-50006000) is the read-only

@@ -21,6 +21,8 @@ HPE Nimble Storage 與 HPE Alletra 5000/6000（`hpenimble`，0.8.0 起）：
 
 這份文件就是「尚未驗證事項」的登記簿，每個系列一份。如果您手上有 MSA，即使只有唯讀帳號，照下面「第一位測試者可以怎麼幫忙」一節去做，就是對本專案最有幫助的事。如果是 Nimble 或 Alletra 5000/6000，那就是 [FIRST_RUN_zh-TW.md](FIRST_RUN_zh-TW.md) 中 Nimble 部分的步驟 N0。
 
+不論哪一種，`pve-hpe-api-probe`（隨套件安裝，見 [FIRST_RUN_zh-TW.md](FIRST_RUN_zh-TW.md) 步驟 0）都能用一個指令做完這份擷取，而且不會改變儲存伺服器上的任何東西。它還會附上外掛自己的用戶端怎麼解讀這些回答，以及節點看到什麼：SCSI 廠商與型號字串、WWID，以及是否有 iSCSI 工作階段的名稱與儲存伺服器回報的 target 名稱一字不差。跑一次就能回答下面許多項。它目前只對模擬的儲存伺服器跑過，所以還沒有任何一項因它而改變。
+
 ---
 
 ## 這些預期從哪裡來
@@ -71,7 +73,7 @@ make unit-nopve      # 在沒有 Proxmox VE 的機器上，照 CI 的方式跑
 make release-check   # 以上全部，再加上版本一致性檢查
 ```
 
-在 Proxmox VE 節點上，`make unit` 大約執行 7,200 個測試（0.9.1 是 7,238 個；執行結果會印出確切數字，`make release-check` 會拿文件網站上的數字和它比對）。沒有一個需要儲存伺服器或裝置。會載入 `PVE::Storage::Plugin` 的測試，在沒有 Proxmox VE 的機器上會自行跳過；`make unit-nopve` 就是照這種方式跑，和 CI 相同。
+在 Proxmox VE 節點上，`make unit` 大約執行 7,400 個測試（0.9.2 是 7,407 個；執行結果會印出確切數字，`make release-check` 會拿文件網站上的數字和它比對）。沒有一個需要儲存伺服器或裝置。會載入 `PVE::Storage::Plugin` 的測試，在沒有 Proxmox VE 的機器上會自行跳過；`make unit-nopve` 就是照這種方式跑，和 CI 相同。
 
 | 檔案 | 保護的是什麼 |
 |---|---|
@@ -99,6 +101,7 @@ make release-check   # 以上全部，再加上版本一致性檢查
 | `t/24-nimble-parsing.t` | 每一種 Nimble 資料列遇到缺少、改名、型別錯誤的欄位：不明的大小是 undef 而不是 0；讀不到的 `online` 是「不知道」；只從真正的序號產生 WWID；結果是亂碼的 job 不算成功 |
 | `t/25-nimble-plugin.t` | 外掛對一個替身用戶端執行，檢查的是呼叫的**順序**：到處解除對應、連線數為 0、不帶 force 離線、執行、被拒絕時設回上線；複製的對應移除；沿用或拒絕 initiator group；啟用時的拒絕 |
 | `t/26-nimble-lifecycle.t` | 一台 VM 的完整生命週期，透過 HTTPS 對假 Nimble 執行：建立、對應、快照、倒回、範本、連結複製、擴充、刪除。假 Nimble 記下絕不能發生的事（`force`、不帶 initiator group 的存取控制紀錄、留在複製上的繼承對應），測試確認一件都沒有發生 |
+| `t/27-probe.t` | `pve-hpe-api-probe` 對兩個假儲存伺服器執行。對探測工具的用戶端呼叫兩個用戶端的每一個寫入方法（並且有真實的物件可以作用），全部在送出前失敗（假 Nimble 的請求紀錄與假 MSA 的磁碟區、主機、對應可以證明）；各項擷取；交還工作階段；任何檔案裡都沒有密碼、工作階段金鑰或登入雜湊值，連回答裡夾帶它們時也一樣；最後的洩漏掃描單獨生效；以假的 `/sys` 測試節點檢視；每一個命令列選項都實際傳入 |
 
 這些測試無法告訴您的是：MSA 或 NimbleOS 群組是否接受照寫的請求、欄位名稱是不是它實際送出的那些、裝置是否真的會出現在節點上。只有儲存伺服器能回答，而目前還沒有任何一台回答過。
 
@@ -422,6 +425,8 @@ make release-check   # 以上全部，再加上版本一致性檢查
 | `array_list`、`nic_list`、`data_ip`、`subnet_label` | `network_configs` | iSCSI portal | 有文件 |
 
 ## 第一位測試者可以怎麼幫忙
+
+**兩個系列都適用的最短路徑：**`pve-hpe-api-probe`，說明在 [FIRST_RUN_zh-TW.md](FIRST_RUN_zh-TW.md) 的步驟 0。一個指令、唯讀、機密也替您移除了；把它寫出的壓縮檔傳回來即可。下面的指令是同一份擷取的手動做法，供無法安裝任何東西時使用。
 
 **在 Nimble Storage 或 Alletra 5000/6000 群組上：**[FIRST_RUN_zh-TW.md](FIRST_RUN_zh-TW.md) Nimble 部分的步驟 N0 就是唯讀擷取，走的是外掛使用的同一個 REST 介面。不必安裝任何東西，它就能回答登記簿第 N1（從既有紀錄）、N3、N11、N14、N15、N18、N24、N28 項，以及 N7、N16 的一部分。本節其餘內容是關於 MSA 的。
 

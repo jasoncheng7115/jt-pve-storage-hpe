@@ -15,7 +15,7 @@ use PVE::Storage::Custom::HPE::MSA::Naming;
 use PVE::Storage::Custom::HPE::Common::FC qw(get_fc_wwpns_raw);
 use PVE::Storage::Custom::HPE::Common::ISCSI qw(get_initiator_name);
 
-our $VERSION = '0.9.1~beta1';
+our $VERSION = '0.9.2~beta1';
 
 # HPE MSA 2070/2072 (Gen7), and 2060/2062/1060 (Gen6) expected to work. The
 # host-side work is BlockBase's; this module translates between PVE's names

@@ -137,6 +137,24 @@ ok(!$SCHEMA->common_properties()->{target},
     like($rest->log_prefix, qr/^\[hpe\]/, 'an untyped client calls itself hpe');
 }
 
+{
+    # /usr/bin is shared by every package on the node, and dpkg refuses to
+    # install a file another package owns. Our commands carry our name; on
+    # this node, none is a name another package's file already has.
+    opendir(my $dh, 'bin') or BAIL_OUT('cannot read bin/');
+    my @bins = sort grep { !/\A\./ && -f "bin/$_" } readdir($dh);
+    closedir($dh);
+    ok(scalar(@bins) >= 1, 'our commands were found in bin/');
+    for my $b (@bins) {
+        like($b, qr/\Apve-hpe-[a-z0-9-]+\z/, "bin/$b carries this project's name");
+        my $owner = ($b =~ /\A[a-z0-9-]+\z/ && -e "/usr/bin/$b")
+            ? (`dpkg -S /usr/bin/$b 2>/dev/null` =~ /\A([^:\s]+):/ ? $1 : 'an unknown owner')
+            : undef;
+        ok(!defined $owner || $owner eq 'jt-pve-storage-hpe',
+            "/usr/bin/$b is not another package's file") or diag("owned by $owner");
+    }
+}
+
 # --- 2. against an installed dellemc ----------------------------------------
 
 my $dell_root;

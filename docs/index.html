@@ -12,7 +12,7 @@
 <meta property="og:description" content="HPE MSA and HPE Nimble / Alletra 5000/6000 storage plugin for Proxmox VE. Snapshots, linked clones, multipath. Beta, never run on an HPE MSA or a Nimble. Open source, MIT License.">
 <meta property="og:url" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/">
 <meta property="og:site_name" content="jt-pve-storage-hpe">
-<meta property="og:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.9.1">
+<meta property="og:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.9.2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="jt-pve-storage-hpe — HPE MSA Storage Plugin for Proxmox VE">
@@ -21,7 +21,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="jt-pve-storage-hpe">
 <meta name="twitter:description" content="HPE MSA and HPE Nimble / Alletra 5000/6000 storage plugin for Proxmox VE. Beta. Open source, MIT License.">
-<meta name="twitter:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.9.1">
+<meta name="twitter:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.9.2">
 
 <link rel="stylesheet" href="style.css">
 </head>
@@ -198,7 +198,7 @@
     <div class="hero__glow"></div>
     <div class="hero__glow-left"></div>
     <div class="hero__content">
-        <div class="hero__badge">v0.9.1~beta1 <span class="hero__badge-sep"></span> MIT License</div>
+        <div class="hero__badge">v0.9.2~beta1 <span class="hero__badge-sep"></span> MIT License</div>
         <h1 class="hero__title">jt-pve-storage-hpe</h1>
         <p class="hero__project-desc">
             <span class="lang-en">HPE MSA and HPE Nimble / Alletra 5000/6000 Storage Plugin for Proxmox VE</span>
@@ -621,6 +621,10 @@
     </p>
     <ul>
         <li>
+            <span class="lang-en"><strong>The shortest way: one command.</strong> <code>pve-hpe-api-probe --family msa|nimble --portal &lt;address&gt; --username &lt;user&gt;</code>, installed with the package, makes every capture below, adds what the plugin&rsquo;s own client makes of the answers and what the node sees, removes the credentials, and writes one archive to send. It cannot change anything on the array: every request but a read, the login and its own logout is refused before it is sent. See step 0 of <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/FIRST_RUN.md#step-0-capture-the-arrays-own-answers-read-only">docs/FIRST_RUN.md</a>.</span>
+            <span class="lang-zh"><strong>最短的路：一個指令。</strong>隨套件安裝的 <code>pve-hpe-api-probe --family msa|nimble --portal &lt;位址&gt; --username &lt;帳號&gt;</code> 會做完下面每一項擷取，附上外掛自己的用戶端怎麼解讀這些回答與節點看到什麼，移除帳密，再寫成一個壓縮檔供您傳回。它無法改變儲存伺服器上的任何東西：讀取、登入與登出自己的工作階段以外的請求，一律在送出前拒絕。請見 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/FIRST_RUN_zh-TW.md">docs/FIRST_RUN_zh-TW.md</a> 的步驟 0。</span>
+        </li>
+        <li>
             <span class="lang-en"><strong>A read-only account is enough to start.</strong> An account with the <code>monitor</code> role on any MSA 2060, 2062 or 2070 &mdash; a reseller&rsquo;s demo unit, a customer&rsquo;s array, an HPE pre-sales lab &mdash; can capture the JSON answers of a dozen <code>show</code> commands over the same HTTPS interface the plugin uses. Nothing changes on the array. The script is in <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TESTING.md#how-a-first-tester-can-help">docs/TESTING.md</a>.</span>
             <span class="lang-zh"><strong>一個唯讀帳號就能開始。</strong>任何一台 MSA 2060、2062 或 2070 上具 <code>monitor</code> 角色的帳號 &mdash; 經銷商的展示機、客戶的儲存伺服器、HPE 售前實驗室 &mdash; 都能透過外掛所用的同一個 HTTPS 介面，取得十幾個 <code>show</code> 指令的 JSON 回答。儲存伺服器上什麼都不會改變。腳本在 <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/blob/main/docs/TESTING_zh-TW.md">docs/TESTING_zh-TW.md</a>。</span>
         </li>
@@ -761,8 +765,8 @@
             </p>
             <pre><span class="cmd">sha256sum</span> -c SHA256SUMS --ignore-missing <span class="comment"># must say OK before installing</span></pre>
             <p>
-                <span class="lang-en">Check the sum before installing: this package writes to <code>/etc/multipath/conf.d</code> and talks to your array. The file name spells the version with a dot (<code>..._0.9.1.beta1-1_all.deb</code>) because GitHub will not serve an asset name containing <code>~</code>; the version inside the package is unchanged.</span>
-                <span class="lang-zh">安裝前先核對雜湊值：這個套件會寫入 <code>/etc/multipath/conf.d</code>，也會與你的儲存伺服器通訊。檔名裡的版本用點分隔（<code>..._0.9.1.beta1-1_all.deb</code>），因為 GitHub 不會提供檔名含 <code>~</code> 的附件；套件內部的版本不變。</span>
+                <span class="lang-en">Check the sum before installing: this package writes to <code>/etc/multipath/conf.d</code> and talks to your array. The file name spells the version with a dot (<code>..._0.9.2.beta1-1_all.deb</code>) because GitHub will not serve an asset name containing <code>~</code>; the version inside the package is unchanged.</span>
+                <span class="lang-zh">安裝前先核對雜湊值：這個套件會寫入 <code>/etc/multipath/conf.d</code>，也會與你的儲存伺服器通訊。檔名裡的版本用點分隔（<code>..._0.9.2.beta1-1_all.deb</code>），因為 GitHub 不會提供檔名含 <code>~</code> 的附件；套件內部的版本不變。</span>
             </p>
         </div>
     </div>
@@ -1570,8 +1574,8 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
         <span class="lang-zh">驗證狀態</span>
     </h2>
     <p class="section-subtitle">
-        <span class="lang-en">7,238 unit tests run without an array or a device. What they cannot tell you is whether the field names are right or whether a device ever appears; only an MSA or a Nimble can, and neither has yet.</span>
-        <span class="lang-zh">7,238 個單元測試在沒有儲存伺服器、也沒有裝置的情況下執行。它們無法告訴你欄位名稱對不對、裝置會不會出現；只有 MSA 或 Nimble 能回答，而目前兩者都還沒有任何一台跑過。</span>
+        <span class="lang-en">7,407 unit tests run without an array or a device. What they cannot tell you is whether the field names are right or whether a device ever appears; only an MSA or a Nimble can, and neither has yet.</span>
+        <span class="lang-zh">7,407 個單元測試在沒有儲存伺服器、也沒有裝置的情況下執行。它們無法告訴你欄位名稱對不對、裝置會不會出現；只有 MSA 或 Nimble 能回答，而目前兩者都還沒有任何一台跑過。</span>
     </p>
 
     <h3 class="subsection-title">
@@ -1926,6 +1930,15 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
         <span class="lang-en">Changelog</span>
         <span class="lang-zh">變更紀錄</span>
     </h2>
+
+    <div class="changelog-entry">
+        <div class="changelog-version">v0.9.2~beta1</div>
+        <div class="changelog-date">2026-12-10</div>
+        <div class="changelog-summary">
+            <span class="lang-en">A new command, <code>pve-hpe-api-probe</code>: a read-only capture for a first tester, on an MSA or a Nimble. One command makes the captures of FIRST_RUN step 0, and adds what the plugin&rsquo;s own client makes of the answers and what the node sees: the SCSI vendor and model strings, the WWIDs matched against the array&rsquo;s volumes, and whether an iSCSI session carries exactly the target name the array reports. Its client refuses every request but a read, the login and its own logout before sending it. Credentials are removed from every file it writes. Never run on an HPE MSA or a Nimble.</span>
+            <span class="lang-zh">新指令 <code>pve-hpe-api-probe</code>：給第一位測試者在 MSA 或 Nimble 上使用的唯讀擷取工具。一個指令做完 FIRST_RUN 步驟 0 的擷取，並附上外掛自己的用戶端怎麼解讀這些回答，以及節點看到什麼：SCSI 廠商與型號字串、對應到儲存伺服器磁碟區的 WWID，以及是否有 iSCSI 工作階段的名稱與儲存伺服器回報的 target 名稱一字不差。它的用戶端在送出前就拒絕讀取、登入與登出自己的工作階段以外的一切請求。它寫出的每個檔案都已移除帳密。從未在 HPE MSA 或 Nimble 上跑過。</span>
+        </div>
+    </div>
 
     <div class="changelog-entry">
         <div class="changelog-version">v0.9.1~beta1</div>

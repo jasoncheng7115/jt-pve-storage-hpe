@@ -48,7 +48,71 @@ the most valuable thing a first tester can send, and it is worth doing even if
 you go no further: it answers the field-name questions that no amount of
 reading the guide can.
 
-On any Linux machine that reaches the management address (`curl` and
+### With the probe
+
+`pve-hpe-api-probe`, which this package installs, makes every capture of this
+step in one command. Installing the package adds no storage and changes
+nothing until one is added (step 1 checks exactly that). Where you would
+rather not install it yet, run it from a copy of the source on any Linux
+machine with `libwww-perl`, `libjson-perl` and `liburi-perl`:
+`perl -Ilib bin/pve-hpe-api-probe ...`.
+
+```bash
+pve-hpe-api-probe --family msa --portal 192.0.2.10,192.0.2.11 --username monitor-user
+```
+
+It asks for the password, or reads the first line of `--password-file FILE`;
+it never takes one on the command line, where `ps` and the shell history
+would keep it. It makes the captures listed under *By hand* below, gives the
+session back, and writes `hpe-msa-probe-<UTC time>/` and the same as a
+`.tar.gz`. Read `summary.txt`, then send the archive. Beyond what curl can
+capture, it records two things:
+
+- `plugin-view.json`: what the plugin's own client makes of the answers. It
+  uses the same login and the same parsers as the plugin, and reports the
+  pools, the capacity, whether a pool is MSA-DP+, the snapshot licence, each
+  volume's WWID, the iSCSI portals and target name, the FC ports, and every
+  warning the client logged. A field name that is wrong shows up here as a
+  failed check or an empty result.
+- `host-view.json`: what this node sees, when it is connected to the array.
+  For every SCSI device whose vendor is HP, HPE or Nimble, it records the
+  vendor and model strings, whether the plugin's device gate accepts them,
+  the WWID, the multipath map, and the array volume the WWID belongs to. For
+  each target name the array reported, it records whether an iSCSI session
+  on this node carries exactly that name ([TESTING.md](TESTING.md), MSA
+  row 22). `--no-host` leaves this file out.
+
+**It cannot change anything on the array.** Its client is the plugin's own,
+subclassed so that every request other than a `show` command, the login and
+the logout of its own session is refused before it is sent. `t/27-probe.t`
+calls every write method on it against the fake array to prove it. On the
+node it writes only its output directory, which it creates and never reuses.
+
+Session keys, the password and the login hash are replaced with `REDACTED`
+in every file, and the client addresses in `show_sessions` with
+`REDACTED-ADDRESS`. WWNs, serial numbers, IQNs and WWPNs are kept on purpose:
+matching them against what the node sees is the point.
+
+Exit status: 0 done; 3 no session could be opened (the files say why, and
+are worth sending too); 2 a usage error; 1 anything else.
+
+| Option | Meaning |
+|---|---|
+| `--family msa\|nimble` | which array: `msa` for the MSA 2060/2062/2070/2072, `nimble` for Nimble and Alletra 5000/6000 |
+| `--portal ADDR[,ADDR]` | management address; with both MSA controllers listed, the second is tried when the first does not answer |
+| `--port PORT` | default 443 on the MSA, 5392 on a Nimble |
+| `--username USER` | an account with a read-only role is enough |
+| `--password-file FILE` | read the password from the file's first line instead of asking |
+| `--output DIR` | the directory to create, default `./hpe-<family>-probe-<UTC time>`; an existing one is refused |
+| `--volume NAME` | Nimble only: a volume that has snapshots, for the snapshot listing and the name-filter checks (default: the first volume listed) |
+| `--no-host` | do not write `host-view.json` |
+| `--verify-ssl` | verify the array's TLS certificate; off by default, as `hpe-ssl-verify` is |
+| `--timeout SECONDS` | per request, 1 to 300, default 15 |
+
+### By hand
+
+When nothing can be installed anywhere, these commands make the array half
+of the same captures. On any Linux machine that reaches the management address (`curl` and
 `python3` are all it needs):
 
 ```bash
@@ -415,7 +479,7 @@ a growing count is a defect to report, with the output of
 
 ## What to send back
 
-- the step 0 capture, secrets removed;
+- the probe's archive, or the step 0 capture with secrets removed;
 - for each step above, whether it matched **Expected**, and the output where
   it did not;
 - the firmware version (`show versions`) and the model;
@@ -493,11 +557,22 @@ anything you can tell about them is welcome.
 
 ### N0. Capture the group's own answers (read-only)
 
-This changes nothing on the group and needs no plugin installed. As on the
-MSA, it is the most valuable thing a first tester can send.
+This changes nothing on the group. As on the MSA, it is the most valuable
+thing a first tester can send.
 
-On any Linux machine that reaches the management address (`curl` and
-`python3`):
+**With the probe** (step 0 describes it; everything said there applies):
+
+```bash
+pve-hpe-api-probe --family nimble --portal 192.0.2.20 --username <user> \
+    --volume <a volume that has snapshots>
+```
+
+It makes every capture below, `versions` included, and on a node that is
+connected to the group, `host-view.json` answers questions 3 and 11 and the
+target-name question ([TESTING.md](TESTING.md), N29) in the same run.
+
+**By hand**, on any Linux machine that reaches the management address
+(`curl` and `python3`):
 
 ```bash
 NIM=192.0.2.20                      # the group's management address
@@ -999,7 +1074,7 @@ question 16.
 
 ### What to send back
 
-- the step N0 capture, session tokens removed;
+- the probe's archive, or the step N0 capture with session tokens removed;
 - for each step above, whether it matched **Expected**, and the output where
   it did not;
 - the model and `version_current` from `groups.json`;

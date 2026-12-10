@@ -22,7 +22,7 @@ use PVE::Storage::Custom::HPE::Common::Multipath qw(
     is_device_in_use
 );
 
-our $VERSION = '0.9.1~beta1';
+our $VERSION = '0.9.2~beta1';
 
 # HPE Nimble Storage and HPE Alletra 5000/6000 (NimbleOS), over NimbleOS REST
 # on port 5392. The host-side work is BlockBase's, exactly as for the MSA;

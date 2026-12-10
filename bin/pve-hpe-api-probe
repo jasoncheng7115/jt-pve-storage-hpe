@@ -1,0 +1,180 @@
+#!/usr/bin/perl
+# pve-hpe-api-probe - read-only capture of what an HPE MSA or Nimble /
+# Alletra 5000/6000 answers, for the first tester to send back.
+# Copyright (c) 2026 Jason Cheng (Jason Tools)
+# Licensed under the MIT License
+#
+# Nothing in jt-pve-storage-hpe has run against a real array: every field
+# name came from HPE's documentation, and docs/TESTING.md lists what is still
+# unverified. This tool is how those answers come back from a site that will
+# not hand out access to its array.
+#
+# It never writes to the array. The client it uses is the plugin's own,
+# subclassed so that every request other than a read, the login and the
+# logout of its own session is refused before it is sent (HPE/Probe/*.pm).
+# It is safe to run against an array in production. On the node it writes
+# only its output directory, which it creates and never reuses.
+#
+# The password is never taken on the command line, where `ps` and the shell
+# history would keep it: it is read from the terminal, or from a file.
+
+use strict;
+use warnings;
+
+use Getopt::Long qw(:config no_ignore_case bundling);
+use POSIX ();
+
+use PVE::Storage::Custom::HPE::Probe;
+
+my $VERSION = '0.9.2~beta1';
+
+# Set while the terminal's echo is off; END puts it back whatever exits.
+our $ECHO_OFF = 0;
+END { system('stty', 'echo') if $ECHO_OFF }
+
+sub usage {
+    my ($exit) = @_;
+
+    print <<"EOF";
+pve-hpe-api-probe $VERSION - read-only capture of an HPE MSA or Nimble array
+
+Usage:
+  pve-hpe-api-probe --family msa|nimble --portal ADDR --username USER [options]
+
+Options:
+  -f, --family FAMILY      msa (MSA 2060/2062/2070/2072) or nimble (Nimble,
+                           Alletra 5000/6000)
+  -p, --portal ADDR        management address; several comma-separated
+                           (both MSA controllers) are tried in turn
+      --port PORT          management port (default 443 MSA, 5392 Nimble)
+  -u, --username USER      array account; a read-only role is enough
+      --password-file FILE read the password from the first line of FILE
+                           instead of asking for it
+  -o, --output DIR         directory to create for the results (default
+                           ./hpe-<family>-probe-<UTC time>); never reused
+      --volume NAME        Nimble: a volume that has snapshots, for the
+                           snapshot listing and the name-filter checks
+                           (default: the first volume listed)
+      --no-host            do not record what this node sees (SCSI devices
+                           from HP, HPE or Nimble; iSCSI sessions to the
+                           array's targets)
+      --verify-ssl         verify the array's TLS certificate (default off,
+                           as for the plugin's hpe-ssl-verify)
+      --timeout SECONDS    per request, default 15
+  -h, --help               this text
+  -V, --version            print the version
+
+It writes nothing to the array, and nothing on this node outside DIR. The
+results are DIR and DIR.tar.gz. Read summary.txt first; see docs/FIRST_RUN.md.
+EOF
+    exit($exit);
+}
+
+my %o = (timeout => 15);
+GetOptions(
+    'family|f=s'      => \$o{family},
+    'portal|p=s'      => \$o{portal},
+    'port=i'          => \$o{port},
+    'username|u=s'    => \$o{username},
+    'password-file=s' => \$o{password_file},
+    'output|o=s'      => \$o{output},
+    'volume=s'        => \$o{volume},
+    'no-host'         => \$o{no_host},
+    'verify-ssl'      => \$o{verify_ssl},
+    'timeout=i'       => \$o{timeout},
+    'help|h'          => sub { usage(0) },
+    'version|V'       => sub { print "pve-hpe-api-probe $VERSION\n"; exit(0) },
+) or usage(2);
+
+usage(2) if @ARGV;
+
+for my $req (qw(family portal username)) {
+    next if defined $o{$req} && length $o{$req};
+    print STDERR "pve-hpe-api-probe: --$req is required\n";
+    usage(2);
+}
+$o{family} = lc $o{family};
+unless (grep { $_ eq $o{family} } PVE::Storage::Custom::HPE::Probe::families()) {
+    print STDERR "pve-hpe-api-probe: --family must be one of: "
+        . join(', ', PVE::Storage::Custom::HPE::Probe::families()) . "\n";
+    exit(2);
+}
+if ($o{timeout} < 1 || $o{timeout} > 300) {
+    print STDERR "pve-hpe-api-probe: --timeout must be 1 to 300 seconds\n";
+    exit(2);
+}
+
+my $password = read_password();
+
+my $r = eval {
+    PVE::Storage::Custom::HPE::Probe::run(
+        family     => $o{family},
+        portal     => $o{portal},
+        port       => $o{port},
+        username   => $o{username},
+        password   => $password,
+        output     => $o{output},
+        volume     => $o{volume},
+        host       => $o{no_host} ? 0 : 1,
+        ssl_verify => $o{verify_ssl} ? 1 : 0,
+        timeout    => $o{timeout},
+        version    => $VERSION,
+        progress   => sub { print "$_[0]\n" },
+    );
+};
+my $err = $@;
+undef $password;
+
+if ($err) {
+    print STDERR "pve-hpe-api-probe: $err";
+    exit(1);
+}
+
+print "\n", $r->{summary}, "\n";
+print "Results: $r->{dir}/\n";
+print $r->{archive} ? "Archive: $r->{archive}\n"
+                    : "No archive was made (tar failed); send the directory.\n";
+
+# A refused login still produced files worth sending, and says so in
+# summary.txt; the exit status says it too.
+exit($r->{login_error} ? 3 : 0);
+
+# ---------------------------------------------------------------------------
+
+sub read_password {
+    if (defined $o{password_file}) {
+        open(my $fh, '<', $o{password_file})
+            or die_usage("cannot read --password-file '$o{password_file}': $!");
+        my $line = <$fh>;
+        close($fh);
+        die_usage("--password-file '$o{password_file}' is empty")
+            unless defined $line;
+        $line =~ s/\r?\n\z//;
+        return $line;
+    }
+
+    die_usage("no terminal to ask for the password on; use --password-file")
+        unless POSIX::isatty(0);
+
+    # Term::ReadKey is not on a stock Proxmox VE node, so echo is turned off
+    # with stty. The restore is armed BEFORE echo goes off: a die or a Ctrl-C
+    # between the two would otherwise leave the terminal silent.
+    local $SIG{INT} = sub { print STDERR "\n"; exit(130) };
+    print STDERR "Password for $o{username}: ";
+    $ECHO_OFF = 1;
+    system('stty', '-echo');
+    my $line = readline(*STDIN);
+    system('stty', 'echo');
+    $ECHO_OFF = 0;
+    print STDERR "\n";
+
+    die_usage("no password given") unless defined $line;
+    $line =~ s/\r?\n\z//;
+    return $line;
+}
+
+sub die_usage {
+    my ($msg) = @_;
+    print STDERR "pve-hpe-api-probe: $msg\n";
+    exit(2);
+}

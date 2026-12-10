@@ -6,7 +6,7 @@ HPE MSA 與 HPE Nimble Storage／Alletra 5000/6000 儲存伺服器的 Proxmox VE
 
 > ## ⚠️ 測試版：從未在 HPE MSA 或 Nimble 上跑過
 >
-> **這是 0.9.1~beta1。** 安裝後會在節點上註冊兩個 storage type：`hpemsa`（HPE MSA，0.4.0 起）
+> **這是 0.9.2~beta1。** 安裝後會在節點上註冊兩個 storage type：`hpemsa`（HPE MSA，0.4.0 起）
 > 與 `hpenimble`（HPE Nimble Storage 與 HPE Alletra 5000／6000，0.8.0 起）。這裡沒有任何東西在這兩種
 > 儲存伺服器上跑過，也沒有模擬器可以跑：所有面向儲存伺服器的部分都依照 HPE 公開的文件（MSA 的
 > CLI Reference Guide、NimbleOS 的 REST API Reference）撰寫，拿會拒絕文件上說儲存伺服器會拒絕之請求的
@@ -63,6 +63,8 @@ HPE MSA 和 Dell PowerVault ME4／ME5 使用同源的控制器平台，本外掛
 | N4 | 0.9.0 | Nimble 的文件與文件網站 | **已完成** |
 | — | 0.x | 以真正的 NimbleOS 回答取代假 Nimble 的假設 | 需要一個 Nimble 唯讀帳號 |
 | — | 1.0.0 | 在真正的 Nimble 或 Alletra 5000/6000 上完整跑過 | 需要實機 |
+
+**本專案最需要的是儲存伺服器的回答**，而且唯讀帳號就夠了。隨套件安裝的 `pve-hpe-api-probe` 會擷取 MSA 或 Nimble 的回答、外掛怎麼解讀這些回答，以及節點看到什麼，過程中不會改變儲存伺服器上的任何東西；說明見 [FIRST_RUN_zh-TW.md](docs/FIRST_RUN_zh-TW.md) 步驟 0。它產生的壓縮檔，是測試者能提供的最有用的資料。
 
 ## 試用
 

@@ -512,4 +512,29 @@ my @ALL_DOCS;
     }
 }
 
+# ---------------------------------------------------------------------------
+# The probe's options: what GetOptions accepts, documented in both languages
+#
+# Read from the GetOptions call itself, not from --help: the usage text and
+# the option table are two places, and an option can be in one only.
+# ---------------------------------------------------------------------------
+
+{
+    my $src = slurp('bin/pve-hpe-api-probe') // '';
+    my ($spec) = $src =~ /GetOptions\((.*?)\)\s*or usage/s;
+    my @opts = grep { $_ ne 'help' && $_ ne 'version' }
+        map { (split /[|=]/, $_)[0] } ($spec // '') =~ /'([a-z][a-z-]*(?:\|[a-zA-Z])?(?:=[si])?)'/g;
+    ok(scalar(@opts) >= 8, 'the probe\'s options were read from its GetOptions call')
+        or diag('found: ' . join(', ', @opts));
+
+    for my $doc ('docs/FIRST_RUN.md', 'docs/FIRST_RUN_zh-TW.md') {
+        my $text = slurp($doc) // '';
+        my @missing = grep { $text !~ /`--\Q$_\E[ `]/ } @opts;
+        is_deeply(\@missing, [], "$doc documents every option of pve-hpe-api-probe");
+    }
+
+    my @usage_missing = grep { $src !~ /^\s+(?:-\w, )?--\Q$_\E\b/m } @opts;
+    is_deeply(\@usage_missing, [], 'the probe\'s --help names every option it accepts');
+}
+
 done_testing();

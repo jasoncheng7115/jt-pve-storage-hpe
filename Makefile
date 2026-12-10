@@ -5,7 +5,7 @@ SHELL := /bin/bash
 # the minor number moves — 0.7.0, 0.7.1, ... 0.7.99, then 0.8.0. Keep this in
 # step with debian/changelog; the release workflow refuses to publish when
 # the git tag and debian/changelog disagree.
-VERSION = 0.9.1~beta1
+VERSION = 0.9.2~beta1
 
 DESTDIR =
 PREFIX   = /usr
@@ -97,7 +97,7 @@ syntax:
 # here is worth reading before it is worth silencing.
 critic:
 	@if command -v perlcritic >/dev/null 2>&1; then \
-		perlcritic --severity 4 lib/ \
+		perlcritic --severity 4 lib/ $(BIN_SCRIPTS) \
 			&& echo "  OK: perlcritic severity 4 is clean."; \
 	else \
 		echo "  perlcritic is not installed (apt install libperl-critic-perl)"; \
@@ -241,6 +241,13 @@ release-check: check-multipath-flush syntax unit unit-nopve
 	if [ -f lib/PVE/Storage/Custom/HPENimblePlugin.pm ] && \
 	   [ "$(VERSION)" != "$$nimble_version" ]; then \
 		echo "  ERROR: Makefile and HPENimblePlugin.pm disagree"; fail=1; \
+	fi; \
+	probe_version=$$(sed -n "s/^my \$$VERSION = '\(.*\)';/\1/p" \
+		bin/pve-hpe-api-probe 2>/dev/null); \
+	echo "  probe tool:       $${probe_version:-(no probe tool)}"; \
+	if [ -f bin/pve-hpe-api-probe ] && \
+	   [ "$(VERSION)" != "$$probe_version" ]; then \
+		echo "  ERROR: Makefile and bin/pve-hpe-api-probe disagree"; fail=1; \
 	fi; \
 	for f in CHANGELOG.md CHANGELOG_zh-TW.md; do \
 		if ! grep -q "\[$(VERSION)\]" $$f; then \
