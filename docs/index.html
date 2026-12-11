@@ -763,10 +763,12 @@
                     <a href="https://github.com/jasoncheng7115/jt-pve-storage-hpe/releases" target="_blank" rel="noopener">release</a>
                     都附有預先建置的 <code>.deb</code> 與 <code>SHA256SUMS</code>。請安裝這一份 &mdash; 它就是該版本測試時所用的建置。</span>
             </p>
-            <pre><span class="cmd">sha256sum</span> -c SHA256SUMS --ignore-missing <span class="comment"># must say OK before installing</span></pre>
+            <pre><span class="cmd">curl</span> -fsSLO https://github.com/jasoncheng7115/jt-pve-storage-hpe/releases/latest/download/jt-pve-storage-hpe_all.deb
+<span class="cmd">curl</span> -fsSLO https://github.com/jasoncheng7115/jt-pve-storage-hpe/releases/latest/download/SHA256SUMS
+<span class="cmd">sha256sum</span> -c SHA256SUMS --ignore-missing <span class="comment"># must say OK before installing</span></pre>
             <p>
-                <span class="lang-en">Check the sum before installing: this package writes to <code>/etc/multipath/conf.d</code> and talks to your array. The file name spells the version with a dot (<code>..._0.9.2.beta1-1_all.deb</code>) because GitHub will not serve an asset name containing <code>~</code>; the version inside the package is unchanged.</span>
-                <span class="lang-zh">安裝前先核對雜湊值：這個套件會寫入 <code>/etc/multipath/conf.d</code>，也會與你的儲存伺服器通訊。檔名裡的版本用點分隔（<code>..._0.9.2.beta1-1_all.deb</code>），因為 GitHub 不會提供檔名含 <code>~</code> 的附件；套件內部的版本不變。</span>
+                <span class="lang-en">Check the sum before installing: this package writes to <code>/etc/multipath/conf.d</code> and talks to your array. <code>latest</code> always points at the newest release; for a particular version replace <code>latest/download</code> with <code>download/&lt;tag&gt;</code>, for example <code>download/v0.9.2-beta1</code>. <code>jt-pve-storage-hpe_all.deb</code> is the same file as the versioned one, and <code>SHA256SUMS</code> lists both. The versioned file name spells the version with a dot (<code>..._0.9.2.beta1-1_all.deb</code>) because GitHub will not serve an asset name containing <code>~</code>; the version inside the package is unchanged.</span>
+                <span class="lang-zh">安裝前先核對雜湊值：這個套件會寫入 <code>/etc/multipath/conf.d</code>，也會與你的儲存伺服器通訊。<code>latest</code> 永遠指向最新的 release；要安裝特定版本，把 <code>latest/download</code> 換成 <code>download/&lt;tag&gt;</code>，例如 <code>download/v0.9.2-beta1</code>。<code>jt-pve-storage-hpe_all.deb</code> 和帶版本的檔案是同一份，<code>SHA256SUMS</code> 兩個都有列。帶版本的檔名裡的版本用點分隔（<code>..._0.9.2.beta1-1_all.deb</code>），因為 GitHub 不會提供檔名含 <code>~</code> 的附件；套件內部的版本不變。</span>
             </p>
         </div>
     </div>
@@ -778,7 +780,7 @@
                 <span class="lang-en">Install on every node</span>
                 <span class="lang-zh">在每台節點上安裝</span>
             </div>
-            <pre><span class="cmd">apt</span> install ./jt-pve-storage-hpe_*_all.deb</pre>
+            <pre><span class="cmd">apt</span> install ./jt-pve-storage-hpe_all.deb</pre>
             <p>
                 <span class="lang-en">Use <code>apt install ./file.deb</code> rather than <code>dpkg -i</code>: dpkg does not install dependencies, and the missing binaries only surface much later as failures inside the plugin.</span>
                 <span class="lang-zh">請用 <code>apt install ./file.deb</code> 而不是 <code>dpkg -i</code>：dpkg 不會安裝相依套件，缺少的執行檔要到很後面才會以外掛內部的錯誤浮現。</span>

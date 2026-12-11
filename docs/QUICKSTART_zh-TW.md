@@ -42,14 +42,18 @@ create user roles standard interfaces wbi timeout 120 pveplugin
 
 ## 2. 在每一台節點安裝
 
-請從 [release 頁面](https://github.com/jasoncheng7115/jt-pve-storage-hpe/releases) 取得 `.deb`（那一份就是該版本測試時所用的建置），並在安裝前先驗證：
+請從 [release 頁面](https://github.com/jasoncheng7115/jt-pve-storage-hpe/releases) 取得 `.deb`（那一份就是該版本測試時所用的建置），並在安裝前先驗證。下載最新版：
 
 ```bash
+curl -fsSLO https://github.com/jasoncheng7115/jt-pve-storage-hpe/releases/latest/download/jt-pve-storage-hpe_all.deb
+curl -fsSLO https://github.com/jasoncheng7115/jt-pve-storage-hpe/releases/latest/download/SHA256SUMS
 sha256sum -c SHA256SUMS --ignore-missing      # 必須顯示 OK
-apt install ./jt-pve-storage-hpe_*_all.deb
+apt install ./jt-pve-storage-hpe_all.deb
 ```
 
-檔名中的版本是以點分隔的（`..._0.5.0.beta1-1_all.deb`），因為 GitHub 不會提供檔名含 `~` 的附件。套件內部的版本不變，而 `SHA256SUMS` 記錄的就是實際提供的檔名。
+`latest` 永遠指向最新的 release。`jt-pve-storage-hpe_all.deb` 和檔名帶版本的那一份是同一個檔案，`SHA256SUMS` 兩個都有列。要安裝特定版本，把 `latest/download` 換成 `download/<tag>`，例如 `download/v0.9.2-beta1`。
+
+帶版本的檔名以點分隔版本（`..._0.9.2.beta1-1_all.deb`），因為 GitHub 不會提供檔名含 `~` 的附件。套件內部的版本不變，而 `SHA256SUMS` 記錄的就是實際提供的檔名。
 
 請使用 `apt install ./file.deb`，不要用 `dpkg -i`：`dpkg -i` 不會安裝相依套件，缺少的執行檔要等到很後面才會以外掛內部的錯誤形式浮現。
 

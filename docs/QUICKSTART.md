@@ -74,16 +74,24 @@ person's.
 Take the `.deb` from the
 [release page](https://github.com/jasoncheng7115/jt-pve-storage-hpe/releases)
 — that is the build the release was tested with — and verify it before
-installing:
+installing. The latest release:
 
 ```bash
+curl -fsSLO https://github.com/jasoncheng7115/jt-pve-storage-hpe/releases/latest/download/jt-pve-storage-hpe_all.deb
+curl -fsSLO https://github.com/jasoncheng7115/jt-pve-storage-hpe/releases/latest/download/SHA256SUMS
 sha256sum -c SHA256SUMS --ignore-missing      # must say OK
-apt install ./jt-pve-storage-hpe_*_all.deb
+apt install ./jt-pve-storage-hpe_all.deb
 ```
 
-The file name spells the version with a dot (`..._0.5.0.beta1-1_all.deb`)
-because GitHub will not serve an asset name containing `~`. The version inside
-the package is unchanged, and `SHA256SUMS` names the file as served.
+`latest` always points at the newest release. `jt-pve-storage-hpe_all.deb`
+is the same file as the one named with its version, and `SHA256SUMS` lists
+both. For a particular version, replace `latest/download` with
+`download/<tag>`, for example `download/v0.9.2-beta1`.
+
+The versioned file name spells the version with a dot
+(`..._0.9.2.beta1-1_all.deb`) because GitHub will not serve an asset name
+containing `~`. The version inside the package is unchanged, and
+`SHA256SUMS` names the file as served.
 
 Use `apt install ./file.deb` rather than `dpkg -i`: `dpkg -i` does not install
 dependencies, and a missing binary surfaces much later as a failure inside the

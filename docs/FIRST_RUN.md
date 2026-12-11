@@ -172,8 +172,11 @@ whether the rest of this page can work.
 ### 1. Install, and check nothing else moved
 
 ```bash
+curl -fsSLO https://github.com/jasoncheng7115/jt-pve-storage-hpe/releases/latest/download/jt-pve-storage-hpe_all.deb
+curl -fsSLO https://github.com/jasoncheng7115/jt-pve-storage-hpe/releases/latest/download/SHA256SUMS
+sha256sum -c SHA256SUMS --ignore-missing
 pvesm status > /tmp/before.txt
-apt install ./jt-pve-storage-hpe_<version>_all.deb
+apt install ./jt-pve-storage-hpe_all.deb
 systemctl restart pvestatd pvedaemon pveproxy     # on EVERY node
 pvesm status > /tmp/after.txt
 diff /tmp/before.txt /tmp/after.txt

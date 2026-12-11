@@ -113,8 +113,11 @@ cat /sys/block/sdX/device/vendor /sys/block/sdX/device/model
 ### 1. 安裝，並確認其他東西沒有跟著動
 
 ```bash
+curl -fsSLO https://github.com/jasoncheng7115/jt-pve-storage-hpe/releases/latest/download/jt-pve-storage-hpe_all.deb
+curl -fsSLO https://github.com/jasoncheng7115/jt-pve-storage-hpe/releases/latest/download/SHA256SUMS
+sha256sum -c SHA256SUMS --ignore-missing
 pvesm status > /tmp/before.txt
-apt install ./jt-pve-storage-hpe_<version>_all.deb
+apt install ./jt-pve-storage-hpe_all.deb
 systemctl restart pvestatd pvedaemon pveproxy     # 每一台節點都要
 pvesm status > /tmp/after.txt
 diff /tmp/before.txt /tmp/after.txt
