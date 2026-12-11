@@ -9,7 +9,11 @@ available to the project. Everything the plugin sends to an array and
 everything it reads back was written from HPE's documentation. For the MSA
 (`hpemsa`):
 
-- *HPE MSA 2070/2072 CLI Reference Guide*, ED4, September 2026
+- *HPE MSA 2070/2072 CLI Reference Guide*, ED4, September 2026. Its revision
+  history says "Updates for IN320R001"; ED2 (July 2025) was the edition for
+  IN300R004. The project has not read ED2 or ED3, so on an array still on the
+  IN300 firmware line (IN300R007, for example) a command or field added for
+  IN320 may be missing. A step 0 capture shows which.
 - *HPE MSA 1060/2060/2062 CLI Reference Guide*, ED5, September 2023
 - *HPE MSA 2070/2072 Storage Management Guide*, ED1
 

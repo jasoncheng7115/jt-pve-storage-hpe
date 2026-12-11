@@ -4,7 +4,7 @@ English：[TESTING.md](TESTING.md)
 
 **這個外掛沒有在任何一台 HPE MSA 上執行過，也沒有在任何一台 HPE Nimble 或 Alletra 5000/6000 上執行過**。MSA 沒有模擬器（HPE 社群的官方答覆，2021 年），也沒有本專案能用的 NimbleOS 模擬器，本專案也還沒有可用的這兩種儲存伺服器。外掛送給儲存伺服器的每個指令、從回應中讀取的每個欄位，都是依照 HPE 的文件寫的。MSA（`hpemsa`）：
 
-- *HPE MSA 2070/2072 CLI Reference Guide*，ED4，2026 年 9 月
+- *HPE MSA 2070/2072 CLI Reference Guide*，ED4，2026 年 9 月。它的修訂紀錄寫的是「Updates for IN320R001」；IN300R004 對應的是 ED2（2025 年 7 月）。本專案沒有讀過 ED2 與 ED3，所以在還停留在 IN300 韌體系列（例如 IN300R007）的儲存伺服器上，為 IN320 新增的指令或欄位可能不存在。步驟 0 的擷取結果會說明是哪些。
 - *HPE MSA 1060/2060/2062 CLI Reference Guide*，ED5，2023 年 9 月
 - *HPE MSA 2070/2072 Storage Management Guide*，ED1
 
