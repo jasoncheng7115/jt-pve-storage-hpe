@@ -469,9 +469,11 @@ sub contains_re {
 # listed in allow_codes (or tolerate) is returned as undef, as _cmd does.
 our $CMD_OPTS = {};
 
+my $LAST_CODE;
 sub refuse {
     my ($line, $message, $code) = @_;
     my $o = $CMD_OPTS;
+    $LAST_CODE = $code // -1;
     die { undef => 1 } if defined $code && ref($o->{allow_codes}) eq 'ARRAY'
                        && grep { $_ == $code } @{ $o->{allow_codes} };
     die { undef => 1 } if $o->{tolerate} && $message =~ $o->{tolerate};
@@ -711,7 +713,9 @@ sub answer {
         my @ids = split /,/, $kw{initiators};
         for (@ids) {
             my $owner = host_of_initiator($_);
-            refuse($line, "The initiator '$_' is in use by host '$owner'.", -10061)
+            # Code and language as a real MSA 2070 answered, 2026-12-30.
+            refuse($line, "\x{555f}\x{52d5}\x{5668}\x{50c5}\x{80fd}\x{5c6c}\x{65bc}"
+                        . "\x{55ae}\x{4e00}\x{4e3b}\x{6a5f}\x{3002}", -10388)
                 if defined $owner;
         }
         $HOSTS{$name} = [@ids];
@@ -726,7 +730,7 @@ sub answer {
             next unless defined $owner;
             refuse($line, "The initiator '$_' is already a member of the host.", -10062)
                 if $owner eq $name;
-            refuse($line, "The initiator '$_' is in use by host '$owner'.", -10061);
+            refuse($line, "The initiator '$_' is in use by host '$owner'.", -10388);
         }
         push @{ $HOSTS{$name} }, split(/,/, $kw{initiators});
         return {};
@@ -749,6 +753,7 @@ sub answer {
     package Test::MSA;
     our @ISA = ('PVE::Storage::Custom::HPE::MSA::API');
     sub _cmd { my ($self, $tokens, %opts) = @_; return main::fake_cmd($tokens, \%opts) }
+    sub last_return_code { return $LAST_CODE }
 }
 
 my $FAKE = Test::MSA->new(portal => '192.0.2.1', username => 'manage', password => 'x',
@@ -1324,19 +1329,169 @@ block(sub {
 });
 
 block(sub {
-    # No host by this name, and this node's initiator is in another host:
-    # mapping a volume to that host is how two nodes write to one disk.
-    reset_array();
-    $HOSTS{'someone-else'} = [$IQN];
-    ok(!eval { $P->_array_ensure_host($scfg, $store); 1 },
-        "a node whose initiator is in another host does not get a host");
-    like($@, qr/already attached to a different\s+host object/, '... and is told what to do');
-
     reset_array();
     push @FAIL, [qr/^create host/, 'The command is not supported.', -10001];
     ok(!eval { $P->_array_ensure_host($scfg, $store); 1 }, 'any other refusal fails too');
     like($@, qr/Failed to create host '\Q$HOST\E' on the array/, '... naming the host');
-    unlike($@, qr/different\s+host object/, '... without guessing at a cause');
+    unlike($@, qr/another\s+host object/, '... without guessing at a cause');
+});
+
+# ---------------------------------------------------------------------------
+# The node already is a host object, under a name somebody else chose, with a
+# volume mapped to it - the state the first real MSA was in. Names and ids here
+# are made up.
+# ---------------------------------------------------------------------------
+my @WW = ('10000090fa000a01', '10000090fa000a02');
+my @OTHER = ('10000090fa000b01', '10000090fa000b02');
+my $fc = { %$scfg, 'hpe-protocol' => 'fc' };
+
+# $want: what this node logs in with. $all: every FC port it has, up or not.
+sub adopting {
+    my ($want, $all, $code) = @_;
+    reset_array();
+    $P->_forget_resolved_host($store);
+    $P->_unpublish_resolved_host($store);
+    my @warned;
+    no warnings 'redefine';
+    local *PVE::Storage::Custom::HPEMSAPlugin::_initiator_ids = sub { [@$want] };
+    local *PVE::Storage::Custom::HPEMSAPlugin::get_fc_wwpns_raw = sub { [@$all] };
+    local *PVE::Storage::Custom::HPEMSAPlugin::get_initiator_name = sub { $IQN };
+    local *PVE::Storage::Custom::HPEMSAPlugin::_warn_once =
+        sub { push @warned, "$_[2]: $_[3]"; 1 };
+    local $PVE::Storage::Custom::HPE::Common::BlockBase::CURRENT_STOREID = $store;
+    use warnings 'redefine';
+    block(sub { $code->(\@warned) });
+    $P->_forget_resolved_host($store);
+    $P->_unpublish_resolved_host($store);
+    return;
+}
+
+adopting(\@WW, \@WW, sub {
+    my ($warned) = @_;
+    $HOSTS{LAB_SRV_A} = [@OTHER];
+    $HOSTS{LAB_SRV_B} = [map { uc } @WW];
+    add_volume('existing-vol');
+    push @MAPS, map { { volume => 'existing-vol', target => "host:$_", lun => 1 } }
+                    qw(LAB_SRV_A LAB_SRV_B);
+
+    is($P->_array_ensure_host($fc, $store), 'LAB_SRV_B',
+        "the host that holds exactly this node's initiators is used");
+    ok(sent_none(qr/^(?:create|add|remove|set|delete|map|unmap) /),
+        '... and nothing on the array was changed to do it');
+    is($P->_host_name($fc, $store), 'LAB_SRV_B', '... and is where mappings now go');
+    is_deeply($P->_published_hosts($store), ['LAB_SRV_B'], '... published for the other nodes');
+    is(scalar(grep { /^host-adopted: .*LAB_SRV_B/s } @$warned), 1, '... and said once');
+
+    $P->_array_ensure_host($fc, $store);
+    is(scalar(grep { /^host-adopted:/ } @$warned), 1, '... not again on the next check');
+
+    # The other node, as it would publish itself.
+    my $file = $P->_published_host_file($store, 'other-node');
+    open(my $fh, '>', $file) or die "$file: $!";
+    print {$fh} "LAB_SRV_A\n";
+    close($fh);
+
+    add_volume('pve-msa1-100-d0');
+    my ($mapped, $failed) = $P->_map_to_all_hosts($fc, $store, 'pve-msa1-100-d0');
+    is_deeply([ sort @$mapped ], [qw(LAB_SRV_A LAB_SRV_B)],
+        'a new disk is mapped to both nodes, under the names the array has for them');
+    is_deeply($failed, [], '... with none refused');
+    my %lun = map { ("$_->{volume} $_->{target}" => $_->{lun}) } @MAPS;
+    is($lun{'pve-msa1-100-d0 host:LAB_SRV_B'}, 2, "... past the LUN the customer's volume has");
+    is(scalar(grep { $_->{volume} eq 'existing-vol' } @MAPS), 2, "... whose own mappings are untouched");
+    unlink($file);
+});
+
+adopting([$WW[0]], \@WW, sub {
+    # One port down: the host still lists it, and it is still this node's.
+    $HOSTS{LAB_SRV_B} = [@WW];
+    is($P->_array_ensure_host($fc, $store), 'LAB_SRV_B',
+        'a port that is down does not make the host somebody else\'s');
+});
+
+adopting(\@WW, \@WW, sub {
+    my ($warned) = @_;
+    $HOSTS{LAB_SRV_B} = [$WW[0]];
+    is($P->_array_ensure_host($fc, $store), 'LAB_SRV_B', 'a host with one of two ports is used');
+    is_deeply($HOSTS{LAB_SRV_B}, [$WW[0]], '... and not changed');
+    ok(scalar(grep { /^host-adopted-missing:.*\Q$WW[1]\E/s } @$warned), '... and the missing port is named');
+});
+
+adopting(\@WW, \@WW, sub {
+    $HOSTS{'ALL-NODES'} = [@WW, $OTHER[0]];
+    ok(!eval { $P->_array_ensure_host($fc, $store); 1 },
+        "a host that also holds another machine's initiator is NOT used");
+    like($@, qr/'ALL-NODES'.*\Q$OTHER[0]\E/s, '... naming the host and that initiator');
+    like($@, qr/Do not delete/, '... and warning against deleting a host in use');
+    is($P->_resolved_host_name($store), undef, '... and nothing is recorded');
+    ok(sent_none(qr/^(?:create|add|map) /), '... and nothing is sent');
+});
+
+adopting(\@WW, \@WW, sub {
+    $HOSTS{h1} = [$WW[0]];
+    $HOSTS{h2} = [$WW[1]];
+    ok(!eval { $P->_array_ensure_host($fc, $store); 1 }, 'a node spread over two hosts is refused');
+    like($@, qr/'h1' has \Q$WW[0]\E.*'h2' has \Q$WW[1]\E/s, '... saying which is where');
+});
+
+adopting(\@WW, \@WW, sub {
+    $HOSTS{LAB_SRV_B} = [@WW];
+    ok(!eval { $P->_array_ensure_host({ %$fc, 'hpe-host-mode' => 'shared' }, $store); 1 },
+        "'shared' mode does not take one node's host for the cluster's");
+    like($@, qr/per-node/, '... and names the mode that would');
+});
+
+for my $bad ('my host', "\x{4e3b}\x{6a5f}", '-x') {
+    adopting(\@WW, \@WW, sub {
+        $HOSTS{$bad} = [@WW];
+        ok(!eval { $P->_array_ensure_host($fc, $store); 1 }, 'a name unfit for a command is refused');
+        like($@, qr/Rename it/, '... with what to do');
+    });
+}
+
+adopting(\@WW, \@WW, sub {
+    # The listing leaves out a member: what else is in it is not known.
+    $HOSTS{LAB_SRV_B} = [@WW];
+    no warnings 'redefine';
+    my $real = \&host_rows;
+    local *main::host_rows = sub { my $r = $real->(); $_->{'member-count'} = 3 for @$r; $r };
+    use warnings 'redefine';
+    ok(!eval { $P->_array_ensure_host($fc, $store); 1 },
+        'a host whose member count does not match its members is not used');
+    like($@, qr/could not be read with certainty/, '... and says so');
+});
+
+adopting(\@WW, \@WW, sub {
+    # Refused for the initiator, with the holder nowhere in the listing.
+    $HOSTS{hidden} = [@WW];
+    no warnings 'redefine';
+    local *main::host_rows = sub { [] };
+    use warnings 'redefine';
+    ok(!eval { $P->_array_ensure_host($fc, $store); 1 }, 'a refusal with -10388 fails');
+    like($@, qr/already in another host object/,
+        '... and is explained by its code, though its words are Chinese');
+});
+
+adopting(\@WW, \@WW, sub {
+    # The operator renames the host to this plugin's own name afterwards.
+    $HOSTS{LAB_SRV_B} = [@WW];
+    $P->_array_ensure_host($fc, $store);
+    $HOSTS{$HOST} = delete $HOSTS{LAB_SRV_B};
+    is($P->_array_ensure_host($fc, $store), $HOST, 'a host renamed to the generated name is found');
+    is($P->_host_name($fc, $store), $HOST, '... and the old name is no longer mapped to');
+    is_deeply($P->_published_hosts($store), [], '... nor published');
+});
+
+adopting(\@WW, \@WW, sub {
+    # Somebody mapped a volume to the bare WWPN of an adopted host.
+    $HOSTS{LAB_SRV_B} = [@WW];
+    $P->_array_ensure_host($fc, $store);
+    add_volume('by-hand');
+    push @MAPS, { volume => 'by-hand', target => "initiator:$WW[0]", lun => 1 };
+    add_volume('pve-msa1-101-d0');
+    $P->_array_map_to_host($fc, 'pve-msa1-101-d0', 'LAB_SRV_B');
+    my ($m) = grep { $_->{volume} eq 'pve-msa1-101-d0' } @MAPS;
+    is($m->{lun}, 2, "a LUN taken by one of this node's bare initiators is not handed out");
 });
 
 block(sub {

@@ -4,11 +4,11 @@ HPE MSA 與 HPE Nimble Storage／Alletra 5000/6000 儲存伺服器的 Proxmox VE
 
 **[English](README.md)**
 
-> ## ⚠️ 測試版：從未在 HPE MSA 或 Nimble 上跑過
+> ## ⚠️ 測試版：還沒有在實機 MSA 或 Nimble 上建立過磁碟
 >
-> **這是 0.9.2~beta1。** 安裝後會在節點上註冊兩個 storage type：`hpemsa`（HPE MSA，0.4.0 起）
-> 與 `hpenimble`（HPE Nimble Storage 與 HPE Alletra 5000／6000，0.8.0 起）。這裡沒有任何東西在這兩種
-> 儲存伺服器上跑過，也沒有模擬器可以跑：所有面向儲存伺服器的部分都依照 HPE 公開的文件（MSA 的
+> **這是 0.9.3~beta1。** 安裝後會在節點上註冊兩個 storage type：`hpemsa`（HPE MSA，0.4.0 起）
+> 與 `hpenimble`（HPE Nimble Storage 與 HPE Alletra 5000／6000，0.8.0 起）。只有一台 MSA 2070 回答過
+> 它的登入並拒絕了一個指令；它還沒有在這兩種儲存伺服器上建立過磁碟，也沒有模擬器可以跑：所有面向儲存伺服器的部分都依照 HPE 公開的文件（MSA 的
 > CLI Reference Guide、NimbleOS 的 REST API Reference）撰寫，拿會拒絕文件上說儲存伺服器會拒絕之請求的
 > 假儲存伺服器（`t/fake/msa.py`、`t/fake/nimble.py`）測試，在實機上跑過之前一律標為 `NOT VERIFIED`。
 >

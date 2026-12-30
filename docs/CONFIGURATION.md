@@ -69,7 +69,7 @@ their first 6 characters.
 | Option | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `msa-pool` | string | **yes, fixed** | — | Pool new volumes are created in: `A` or `B` on a virtual-storage MSA. HPE's `create volume` requires a pool. Cannot be changed after the storage is created: every volume the storage has made is in this pool. `pvesm status` reports this pool's capacity |
-| `msa-volume-group` | string | no | — | Put every new volume of this storage in this volume group. The group must already exist on the array. Applies to volumes created after it is set |
+| `msa-volume-group` | string | no | — | Normally left empty. Put every new volume of this storage in this volume group: a label for a set of volumes on the MSA, **not the disk group**. `dgA01` is a disk group and does not belong here; `msa-pool` is what chooses the disks. HPE's guide says the array creates a group that does not exist. Applies to volumes created after it is set |
 | `msa-tier-affinity` | `no-affinity` \| `archive` \| `performance` | no | `no-affinity` | Tier affinity for new volumes, on an array with tiered storage. What an array without tiers does with `archive` or `performance` is NOT VERIFIED |
 | `msa-snapshot-retention` | `never-delete` \| `high` \| `medium` \| `low` | no | `never-delete` | Retention priority given to the snapshots of each new volume. See *Snapshots* below for why the default is `never-delete` |
 | `msa-lun-id-base` | 1–200 | no | `1` | Lowest LUN id the plugin assigns when it maps a volume. The array requires a LUN whenever a host is named, so the plugin takes the lowest free one from this number up to 255. Raise it if LUN ids below it are reserved for something else on the same hosts |
@@ -495,8 +495,8 @@ array host group.
 
 **A host already in a host group is left there.** A host belongs to at most
 one host group and is mapped through it, so moving it would take away every
-volume that group maps. Whatever the mode, the plugin maps through a host
-group that already exists.
+volume that group maps. The plugin maps each volume to the host, never to
+the group.
 
 Choose the mode and `hpe-cluster-name` when the storage is created. Both are
 part of the host object's name, and an initiator can belong to only one host
@@ -517,11 +517,28 @@ group is refused, because it cannot be added to the cluster's group.
 
 The array often has a host object for each node before this plugin runs,
 created by whoever set up the fabric, holding that node's initiators under a
-name of its own. The plugin does not take such a host object over. It
-creates `pve-<cluster>-<node>`, and when the array refuses that, the error
-says the initiator is most likely in another host object already. Remove the
-old host object in the MSA's web interface, or set `hpe-cluster-name` so the
-name the plugin generates is the existing one.
+name of its own, with volumes already mapped to it. An initiator can be in
+only one host, so a second one cannot be created. Since 0.9.3 the plugin uses
+the existing host object, in `per-node` mode, when it holds this node's
+initiators and nothing else: FC ports of this node that are down count as
+this node's. It is not renamed, nothing is added to it or removed from it, and
+its other mappings are left alone. The journal says so once, and every node
+tells the others which host it is, so a new disk is still mapped to all of
+them.
+
+Anything else is refused, with the names in the message:
+
+| On the array | What to do |
+|---|---|
+| the host also holds an initiator this node does not have | give each node a host object of its own; a disk mapped to that host would reach the other machine too |
+| one host holds every node of the cluster and nothing else | rename it to `pve-<cluster>-shared` and set `hpe-host-mode shared` |
+| this node's initiators are in several hosts | put them together in one |
+| the host's name has a space or a character outside letters, digits, `.`, `_`, `-` | rename it |
+
+**Do not delete a host object that is in use** to get past such a message:
+its volumes disappear from the servers using them. Renaming one (in the
+SMU under Provisioning > Hosts, or `set host name <new> <old>` in the CLI) changes
+its name only, as HPE documents it.
 
 ## The options that matter under load
 

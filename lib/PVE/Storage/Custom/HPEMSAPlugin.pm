@@ -15,7 +15,7 @@ use PVE::Storage::Custom::HPE::MSA::Naming;
 use PVE::Storage::Custom::HPE::Common::FC qw(get_fc_wwpns_raw);
 use PVE::Storage::Custom::HPE::Common::ISCSI qw(get_initiator_name);
 
-our $VERSION = '0.9.2~beta1';
+our $VERSION = '0.9.3~beta1';
 
 # HPE MSA 2070/2072 (Gen7), and 2060/2062/1060 (Gen6) expected to work. The
 # host-side work is BlockBase's; this module translates between PVE's names
@@ -117,8 +117,12 @@ sub family_properties {
         },
         'msa-volume-group' => {
             title => "Volume Group",
-            description => "Place every volume of this storage in the named"
-                . " volume group. The group must already exist on the array.",
+            description => "Put every volume of this storage in the volume"
+                . " group with this name. Normally left empty. This is a label"
+                . " for a set of volumes, NOT the disk group: 'dgA01' is a disk"
+                . " group, and belongs nowhere here - the pool is what chooses"
+                . " the disks. A group that does not exist is created by the"
+                . " array.",
             type => 'string',
             optional => 1,
         },
@@ -704,30 +708,167 @@ sub _initiator_ids {
     return [ get_initiator_name() ];
 }
 
+# Everything that is this node: its data-path initiators, the FC ports that
+# are down right now, and its IQN. An existing host object may list any of
+# them, and none of them makes it somebody else's.
+sub _own_initiators {
+    my ($class, $want) = @_;
+
+    my @ids = @$want;
+    my $ports = eval { get_fc_wwpns_raw() } // [];
+    my $iqn   = eval { get_initiator_name() };
+    push @ids, @$ports;
+    push @ids, $iqn if defined $iqn && length $iqn;
+
+    return \@ids;
+}
+
+# The hosts on the array, other than $except, that hold any of $want: a list
+# of [ name, the array's row, those of $want it holds ].
+sub _hosts_holding {
+    my ($class, $api, $want, $except, %opts) = @_;
+
+    my @holders;
+    for my $row (@{ $api->host_list(%opts) }) {
+        my $name = $api->host_name($row) // next;
+        next if lc($name) eq lc($except);
+        my @held = grep { $api->host_has_initiator($row, $_) } @$want;
+        push @holders, [ $name, $row, \@held ] if @held;
+    }
+
+    return \@holders;
+}
+
+# The host object this node already is, or undef when it is none.
+#
+# "An initiator can be a member of only one host" (HPE's Storage Management
+# Guide), and on an array that is already in use the node usually IS a host,
+# built by whoever zoned the fabric, with LUNs mapped to it. The first MSA
+# this plugin met was one, and 'create host' was refused with -10388. Taking
+# that host apart to please this plugin would take its LUNs away from a
+# running node, so it is used as it is:
+#
+#   - 'per-node' mode, ONE host, whose initiators are all this node's: a
+#     mapping to it reaches this node and nothing else. Recorded for this node
+#     and published for the others (BlockBase::_publish_resolved_host). It is
+#     never changed: no initiator is added to it, and none removed;
+#   - anything else is refused, naming the host and the way out. A host that
+#     also holds an initiator this node does not have would give every VM disk
+#     to whatever that initiator belongs to.
+sub _existing_host {
+    my ($class, $scfg, $storeid, $api, $generated, $want, %opts) = @_;
+
+    my $holders = $class->_hosts_holding($api, $want, $generated, %opts);
+    return undef unless @$holders;
+
+    my $names  = join(', ', map { "'$_->[0]'" } @$holders);
+    my $shared = $class->_host_mode($scfg) eq 'shared';
+
+    my $careful = "Do not delete a host object that is in use: its volumes"
+        . " would disappear from the servers using them.";
+
+    die "This node's initiator(s) are already in host object(s) $names on the"
+      . " array, and an initiator can be in only one. In 'hpe-host-mode"
+      . " shared' the whole cluster is one host object named '$generated'. If"
+      . " $names already holds every node of this cluster and nothing else,"
+      . " rename it to '$generated'; otherwise use 'hpe-host-mode per-node'."
+      . " $careful\n" if $shared;
+
+    die "This node's initiators are spread over several host objects on the"
+      . " array: " . join('; ', map { "'$_->[0]' has "
+                                    . join(', ', @{ $_->[2] }) } @$holders)
+      . ". A node has to be one host object: put them together on the array"
+      . " before adding this storage. $careful\n" if @$holders > 1;
+
+    my ($name, $row) = @{ $holders->[0] };
+    my $members = $api->host_initiators($row);
+
+    die "This node's initiator(s) are already in host '$name' on the array,"
+      . " and what else is in that host could not be read with certainty, so it"
+      . " is not used. Rename it to '$generated' if it holds this node's"
+      . " initiators and no others, and please report the output of 'show"
+      . " host-groups'. $careful\n" unless $members;
+
+    my %own   = map { $_ => 1 } grep { defined }
+        map { $api->normalize_initiator($_) } @{ $class->_own_initiators($want) };
+    my @extra = grep { !$own{$_} } @$members;
+
+    die "This node's initiator(s) are already in host '$name' on the array,"
+      . " which also holds " . join(', ', @extra) . ". This node does not have"
+      . " those, and a volume mapped to '$name' would be given to whatever"
+      . " does. Give each node a host object of its own on the array. If"
+      . " '$name' is meant to be this whole cluster, and holds nothing else,"
+      . " rename it to '" . $class->naming->encode_host_name($class->_cluster_name($scfg), undef)
+      . "' and use 'hpe-host-mode shared'. $careful\n" if @extra;
+
+    # The name goes into a file the other nodes read, and into commands.
+    die "This node's initiators are already in host '$name' on the array, and"
+      . " that host holds nothing else, but its name has characters this"
+      . " plugin does not use in a command. Rename it on the array to letters,"
+      . " digits, '.', '_' and '-', for example '$generated'. $careful\n"
+        unless $name =~ /\A[A-Za-z0-9][A-Za-z0-9._\-]{0,31}\z/;
+
+    my $recorded = $class->_resolved_host_name($storeid);
+    unless (defined $recorded && $recorded eq $name) {
+        # Everything that maps asks _host_name, which reads this record. Going
+        # on without it would map to a host that does not exist.
+        die "Storage '$storeid': could not record that this node is host"
+          . " '$name' on the array: $!\n"
+            unless $class->_record_resolved_host($storeid, $name);
+
+        $class->_warn_once($storeid, 'host-adopted',
+            "Storage '$storeid': this node's initiators are already in host"
+          . " '$name' on the array, which holds nothing else. Volumes are"
+          . " mapped to it instead of creating '$generated'. The host itself"
+          . " is not changed.");
+    }
+    $class->_publish_resolved_host($storeid, $name);
+
+    my %have    = map { $_ => 1 } @$members;
+    my @missing = grep { !$have{ $api->normalize_initiator($_) // '' } } @$want;
+    $class->_warn_once($storeid, 'host-adopted-missing',
+        "Storage '$storeid': host '$name' on the array does not hold this"
+      . " node's " . join(', ', @missing) . ", so there are no paths through"
+      . " it. This plugin did not create '$name' and does not change it: add"
+      . " the initiator to it on the array.") if @missing;
+
+    return $name;
+}
+
 sub _array_ensure_host {
     my ($class, $scfg, $storeid, %opts) = @_;
 
     my $api  = $class->_api($scfg, %opts);
-    my $name = $class->_host_name($scfg);
+    my $name = $class->_generated_host_name($scfg);
     my $want = $class->_initiator_ids($scfg);
 
     my $host = eval { $api->host_get_by_name($name, %opts) };
 
     unless ($host) {
+        my $existing = $class->_existing_host($scfg, $storeid, $api, $name, $want, %opts);
+        return $existing if defined $existing;
+
         my $existed = eval { $api->host_create_or_exists($name, $want, %opts) };
         my $err = $@;
         if ($err) {
-            # Matched only to choose the wording; both branches fail.
-            die "Failed to create host '$name' on the array. This node's"
-              . " initiator is most likely already attached to a different"
-              . " host object; remove that one in the MSA's web interface, or"
-              . " set 'hpe-cluster-name' so the generated host name matches"
-              . " the existing one.\n  Array error: $err"
-                if $err =~ /already|exists|in use|duplicate/i;
+            my $code = $api->last_return_code;
+            die "Failed to create host '$name' on the array: it says an"
+              . " initiator of this node is already in another host object, and"
+              . " 'show host-groups' did not show this plugin which one. Look"
+              . " for " . join(', ', @$want) . " in the MSA's web interface. If"
+              . " that host holds this node's initiators and no others, rename"
+              . " it to '$name'. Do not delete a host object that is in use:"
+              . " its volumes would disappear from the servers using them.\n"
+              . "  Array error: $err"
+                if defined $code
+                    && $code == PVE::Storage::Custom::HPE::MSA::API::RC_INITIATOR_IN_HOST();
             die "Failed to create host '$name' on the array: $err\n";
         }
 
-        return $name if $existed;
+        if ($existed) {
+            $class->_settle_own_host($storeid, $name);
+            return $name;
+        }
 
         # The array refused because it already has this host, but the lookup
         # above did not find it. Mapping a volume to a host belonging to
@@ -752,6 +893,7 @@ sub _array_ensure_host {
               . " were attached to it, so mapping will work; please report"
               . " this array's firmware version.");
 
+            $class->_settle_own_host($storeid, $name);
             return $name;
         }
     }
@@ -759,17 +901,51 @@ sub _array_ensure_host {
     # A reinstalled node, or one that gained an HBA port, has initiators the
     # host object does not know about yet.
     my @missing = grep { !$api->host_has_initiator($host, $_) } @$want;
-    return $name unless @missing;
-
-    eval { $api->host_add_initiators($name, \@missing, %opts) };
-    if ($@) {
-        my $err = $@;
-        die "Failed to attach this node's initiator(s) to host '$name': "
-          . join(', ', @missing) . ". They are most likely attached to another"
-          . " host on the array.\n  Array error: $err";
+    if (@missing) {
+        eval { $api->host_add_initiators($name, \@missing, %opts) };
+        if (my $err = $@) {
+            my $holders = eval { $class->_hosts_holding($api, \@missing, $name, %opts) } // [];
+            my $where = @$holders
+                ? "The array has them in another host: "
+                  . join('; ', map { join(', ', @{ $_->[2] }) . " in '$_->[0]'" } @$holders)
+                : "They are most likely attached to another host on the array";
+            die "Failed to attach this node's initiator(s) to host '$name': "
+              . join(', ', @missing) . ". $where.\n  Array error: $err";
+        }
     }
 
+    # A host renamed to this plugin's name by hand may hold more than this
+    # node. In per-node mode that is worth saying: every volume mapped to this
+    # node is visible to those as well.
+    if ($class->_host_mode($scfg) eq 'per-node') {
+        my %own = map { $_ => 1 } grep { defined }
+            map { $api->normalize_initiator($_) } @{ $class->_own_initiators($want) };
+        my @extra = grep { !$own{$_} } @{ $api->host_initiators($host) // [] };
+        $class->_warn_once($storeid, 'host-extra',
+            "Storage '$storeid': host '$name' on the array also holds "
+          . join(', ', @extra) . ", which this node does not have. Every volume"
+          . " mapped to this node is visible to them too. This plugin never"
+          . " removes an initiator: if they are a replaced HBA or a reinstalled"
+          . " node's old name, remove them on the array.") if @extra;
+    }
+
+    $class->_settle_own_host($storeid, $name);
     return $name;
+}
+
+# This node is the host with this plugin's own name - perhaps because the one
+# it used before was renamed to it. A record of another name would keep every
+# mapping going there.
+sub _settle_own_host {
+    my ($class, $storeid, $name) = @_;
+
+    my $recorded = $class->_resolved_host_name($storeid);
+    return 1 if !defined $recorded || $recorded eq $name;
+
+    $class->_forget_resolved_host($storeid);
+    $class->_unpublish_resolved_host($storeid);
+
+    return 1;
 }
 
 sub _array_list_hosts {
@@ -796,8 +972,13 @@ sub _array_map_to_host {
     return 1 if $api->is_mapped_to_any($name,
         $class->_mapping_identities($scfg, $host), %opts);
 
+    # This node's initiators when $host is this node, and none otherwise: see
+    # next_free_lun.
+    my (undef, @initiators) = @{ $class->_mapping_identities($scfg, $host) };
+
     return $api->volume_map($name, $host,
-        lun_base => $scfg->{'msa-lun-id-base'} // 1, %opts);
+        lun_base => $scfg->{'msa-lun-id-base'} // 1,
+        initiators => \@initiators, %opts);
 }
 
 sub _array_unmap_from_host {

@@ -5,12 +5,13 @@ Proxmox VE storage plugin for HPE MSA and for HPE Nimble Storage / Alletra
 
 **[繁體中文說明](README_zh-TW.md)**
 
-> ## ⚠️ BETA — NEVER RUN ON AN HPE MSA OR NIMBLE
+> ## ⚠️ BETA — NO DISK CREATED ON A REAL MSA OR NIMBLE YET
 >
-> **This is 0.9.2~beta1.** Installing it registers two storage types on the
+> **This is 0.9.3~beta1.** Installing it registers two storage types on the
 > node: `hpemsa` (HPE MSA, since 0.4.0) and `hpenimble` (HPE Nimble Storage
-> and HPE Alletra 5000/6000, since 0.8.0). Nothing in it has run against
-> either array, and there is no simulator to run it against: everything
+> and HPE Alletra 5000/6000, since 0.8.0). One MSA 2070 has answered its
+> login and refused one command; no disk has been created on either array,
+> and there is no simulator to run it against: everything
 > array-facing is written from HPE's published documentation (the MSA CLI
 > Reference Guide, the NimbleOS REST API Reference), tested against a fake
 > array (`t/fake/msa.py`, `t/fake/nimble.py`) that refuses what the

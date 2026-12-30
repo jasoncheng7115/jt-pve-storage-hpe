@@ -268,14 +268,29 @@ The plugin registers each node as a host named `pve-<cluster>-<node>` (with
 `hpe-host-mode shared`, one `pve-<cluster>-shared`) holding the node's IQN or
 WWPNs. An initiator belongs to one host on the MSA.
 
-**`Failed to create host 'pve-...' on the array. This node's initiator is most
-likely already attached to a different host object`.** Somebody registered this
-node before, usually when the fabric was zoned. Either remove that host in the
-MSA's web interface (SMU) after unmapping what it carries, or set
-`hpe-cluster-name` so the generated name matches the existing one.
+**`create host ... failed: ... (return code -10388)`.** An initiator of this
+node is already in another host object on the array, usually from when the
+fabric was zoned. The text in front of the code is in the language of the
+array account. From 0.9.3 on, a host that holds only this node's initiators
+is used as it is, so this should no longer appear; upgrade the package on
+every node.
 
-**`Failed to attach this node's initiator(s) to host '...'`.** The host exists
-but the initiators listed are attached to another host. Same remedy.
+**`This node's initiator(s) are already in host '...' on the array, which also
+holds ...`**, **`... are spread over several host objects`** and similar. The
+plugin found the host and does not use it, for the reason given. What to do
+in each case is in [CONFIGURATION](CONFIGURATION.md#host-objects-the-array-already-has).
+**Do not delete a host object that is in use:** its volumes disappear from
+the servers using them.
+
+**`Failed to create host '...' on the array: it says an initiator of this node
+is already in another host object, and 'show host-groups' did not show this
+plugin which one`.** Please report the `show host-groups` JSON and the
+firmware version.
+
+**`Failed to attach this node's initiator(s) to host '...'`.** The plugin's own
+host exists, but the initiators listed are in another one, which the message
+names when it can be read. Remove them from that host once nothing uses its
+volumes through them.
 
 **`The array already has a host named '...', but this plugin cannot read it
 back from 'show host-groups'`** (an error) or **`... does not report it in

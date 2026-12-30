@@ -35,6 +35,7 @@ create user roles standard interfaces wbi timeout 120 pveplugin
 
 - **`roles standard`** 可以建立磁碟區、快照、主機與對應，但不能管理使用者，而外掛也從不需要這麼做。
 - **`timeout 120`** 是最小值，範圍是 120 到 43200 秒。
+- **帳號的語言請維持預設的英文。** 儲存伺服器會用帳號設定的語言回答，而外掛目前仍靠英文字樣辨識逾時的 session。
 - **`interfaces wbi`** 讓這個帳號無法使用 CLI 與 SFTP。本外掛移植自 PowerVault ME，ME 對同一套 HTTPS API 接受的就是這種寫法；在 MSA 上**尚未驗證**（`NOT VERIFIED`）。如果外掛用這個帳號登入被拒、用您自己的帳號卻可以，請先比對兩個帳號的 interfaces。
 - **不要把密碼寫在指令列上**，CLI 會提示您輸入。MSA 的 CLI 不採用 shell 的引號規則：`password 'secret'` 會讓引號也成為密碼的一部分。密碼不可包含空白，也不可包含 `" ' , < > \` 中的任何字元。
 
@@ -51,9 +52,9 @@ sha256sum -c SHA256SUMS --ignore-missing      # 必須顯示 OK
 apt install ./jt-pve-storage-hpe_all.deb
 ```
 
-`latest` 永遠指向最新的 release。`jt-pve-storage-hpe_all.deb` 和檔名帶版本的那一份是同一個檔案，`SHA256SUMS` 兩個都有列。要安裝特定版本，把 `latest/download` 換成 `download/<tag>`，例如 `download/v0.9.2-beta1`。
+`latest` 永遠指向最新的 release。`jt-pve-storage-hpe_all.deb` 和檔名帶版本的那一份是同一個檔案，`SHA256SUMS` 兩個都有列。要安裝特定版本，把 `latest/download` 換成 `download/<tag>`，例如 `download/v0.9.3-beta1`。
 
-帶版本的檔名以點分隔版本（`..._0.9.2.beta1-1_all.deb`），因為 GitHub 不會提供檔名含 `~` 的附件。套件內部的版本不變，而 `SHA256SUMS` 記錄的就是實際提供的檔名。
+帶版本的檔名以點分隔版本（`..._0.9.3.beta1-1_all.deb`），因為 GitHub 不會提供檔名含 `~` 的附件。套件內部的版本不變，而 `SHA256SUMS` 記錄的就是實際提供的檔名。
 
 請使用 `apt install ./file.deb`，不要用 `dpkg -i`：`dpkg -i` 不會安裝相依套件，缺少的執行檔要等到很後面才會以外掛內部的錯誤形式浮現。
 
@@ -112,7 +113,7 @@ pvesm status
 journalctl -t pvestatd -n 50 | grep hpe
 ```
 
-若因為某台節點的 initiator 已經屬於儲存伺服器上另一個主機物件而無法建立主機，錯誤訊息會直接說明。外掛不會去拆那個物件；請在 MSA 的網頁介面中移除它，或參考 [CONFIGURATION_zh-TW.md](CONFIGURATION_zh-TW.md)。
+儲存伺服器上如果已經有一個主機物件，裡面恰好只含某台節點的 initiator，外掛會直接使用它（0.9.3 起），日誌裡會寫出名稱。無法使用時，錯誤訊息會說明原因；見 [CONFIGURATION_zh-TW.md](CONFIGURATION_zh-TW.md) 的「儲存伺服器上原本就有的 host 物件」。不要刪除使用中的主機物件。
 
 ## 6. 建立磁碟並確認路徑
 

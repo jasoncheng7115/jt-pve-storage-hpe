@@ -6,7 +6,7 @@ English: [FIRST_RUN.md](FIRST_RUN.md)
 
 ## HPE MSA
 
-本外掛的任何一部分都還沒有在 HPE MSA 上執行過。沒有模擬器可用：它依賴的每一個指令、欄位名稱與拒絕行為，都是從 HPE 的 MSA 2070/2072 CLI Reference Guide 讀來的，並且用依同一本手冊寫成的假 MSA 測試過。它所移植的 PowerVault ME 程式碼在 Dell ME4024 上執行過，兩者的控制器韌體出自同一條系譜；兩者之間的每一處判讀都是推論。**本頁的每一個步驟都是 NOT VERIFIED**，第一次上機的目的就是改變這件事。
+本外掛還沒有在任何 HPE MSA 上建立過磁碟。只有一台 MSA 2070 回答過它的登入與一個被拒絕的指令（2026-12-30），僅此而已。沒有模擬器可用：它依賴的每一個指令、欄位名稱與拒絕行為，都是從 HPE 的 MSA 2070/2072 CLI Reference Guide 讀來的，並且用依同一本手冊寫成的假 MSA 測試過。它所移植的 PowerVault ME 程式碼在 Dell ME4024 上執行過，兩者的控制器韌體出自同一條系譜；兩者之間的每一處判讀都是推論。**本頁的每一個步驟都是 NOT VERIFIED**，第一次上機的目的就是改變這件事。
 
 因此第一次上機不是走個形式。本頁寫的是該用什麼順序做、每一步之後要看什麼，以及要回傳什麼。請在一台測試用的儲存伺服器上、從一台節點、用一台測試 VM，由上而下走完，然後才讓其他東西使用這個儲存。
 
@@ -167,7 +167,7 @@ pvesm add hpemsa msa1 \
 |---|---|
 | `Cannot reach the array at ...` | 位址、帳密或 TLS；訊息後段是儲存伺服器自己的說法 |
 | `pool 'A' does not exist on this array. Available pools: ...` | 訊息裡有儲存伺服器上實際的 pool 名稱 |
-| `Failed to create host ... already attached to a different host object` | 先前的註冊佔用了這台節點的 initiator；見 [TROUBLESHOOTING_zh-TW.md](TROUBLESHOOTING_zh-TW.md) |
+| `This node's initiator(s) are already in host '...'` | 既有的主機物件同時含有這台節點與別人的 initiator；不要刪除它；見 [TROUBLESHOOTING_zh-TW.md](TROUBLESHOOTING_zh-TW.md) |
 | 主機出現了，但沒有這台節點的 initiator | 儲存伺服器接受的 initiator 識別字格式和手冊不同；請提供 `show initiators` 與 `show host-groups` |
 
 ### 4. `pvesm status`，以及其他一切所依賴的事

@@ -7,6 +7,40 @@ Versioning: the patch number increments per release and runs to .99 before
 the minor number moves — 0.1.0, 0.1.1, … 0.1.99, then 0.2.0. Every 0.x
 release is a prerelease; 1.0.0 is the on-hardware test pass.
 
+## [0.9.3~beta1] - 2026-12-30
+
+From the first report from a real MSA: a 2070 FC, whose hosts and one volume
+existed before this plugin. It answered the login and refused `create host`.
+No disk has been created on an MSA yet.
+
+### Fixed
+- `hpemsa`: a storage could not be added when a node's initiators were already
+  in a host object on the array (`create host ... (return code -10388)`),
+  which is the normal state of an array already in use. In `per-node` mode, a
+  host that holds this node's initiators and nothing else is now used as it
+  is: not renamed, no initiator added or removed, its other mappings left
+  alone. FC ports of this node that are down count as this node's. Each node
+  publishes the host it is, so a new disk is still mapped to every node.
+- A host that also holds other initiators, initiators spread over several
+  hosts, members that cannot be read exactly, and `shared` mode are refused,
+  naming the host and what to do. The message used to advise removing the
+  host object, which would take its volumes away from the servers using them;
+  it now warns against that.
+- The refusal is recognised by its return code. It was matched on English
+  words, and that array answered in Traditional Chinese, the language of the
+  account, so the explanation never appeared.
+- A LUN that a volume mapped to one of this node's bare initiators already
+  uses is no longer chosen for a new disk.
+- `msa-volume-group` was described as a group that must already exist. HPE's
+  guide says the array creates it. The description now also says it is not
+  the disk group (`dgA01`), which is what the first tester entered.
+
+### Documentation
+- CONFIGURATION said volumes are mapped through an existing host group. They
+  are mapped to the host.
+- Keep the plugin's array account in English: an expired session is still
+  recognised by its English text.
+
 ## [0.9.2~beta1] - 2026-12-10
 
 ### Added

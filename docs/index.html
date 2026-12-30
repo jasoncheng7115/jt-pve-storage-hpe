@@ -12,7 +12,7 @@
 <meta property="og:description" content="HPE MSA and HPE Nimble / Alletra 5000/6000 storage plugin for Proxmox VE. Snapshots, linked clones, multipath. Beta, never run on an HPE MSA or a Nimble. Open source, MIT License.">
 <meta property="og:url" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/">
 <meta property="og:site_name" content="jt-pve-storage-hpe">
-<meta property="og:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.9.2">
+<meta property="og:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.9.3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="jt-pve-storage-hpe — HPE MSA Storage Plugin for Proxmox VE">
@@ -21,7 +21,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="jt-pve-storage-hpe">
 <meta name="twitter:description" content="HPE MSA and HPE Nimble / Alletra 5000/6000 storage plugin for Proxmox VE. Beta. Open source, MIT License.">
-<meta name="twitter:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.9.2">
+<meta name="twitter:image" content="https://jasoncheng7115.github.io/jt-pve-storage-hpe/og-image.png?v=0.9.3">
 
 <link rel="stylesheet" href="style.css">
 </head>
@@ -198,7 +198,7 @@
     <div class="hero__glow"></div>
     <div class="hero__glow-left"></div>
     <div class="hero__content">
-        <div class="hero__badge">v0.9.2~beta1 <span class="hero__badge-sep"></span> MIT License</div>
+        <div class="hero__badge">v0.9.3~beta1 <span class="hero__badge-sep"></span> MIT License</div>
         <h1 class="hero__title">jt-pve-storage-hpe</h1>
         <p class="hero__project-desc">
             <span class="lang-en">HPE MSA and HPE Nimble / Alletra 5000/6000 Storage Plugin for Proxmox VE</span>
@@ -231,8 +231,8 @@
     </h2>
     <div class="alert alert--danger">
         <strong>
-            <span class="lang-en">BETA SOFTWARE, NEVER RUN ON AN HPE MSA OR A NIMBLE. No MSA has run any of this, and there is no simulator to run it on: everything that talks to the array is written from HPE's published CLI Reference Guide, tested against a fake MSA that refuses what the guide says the array refuses, and marked NOT VERIFIED until a real MSA has run it. Since 0.4.0, installing the package registers the <code>hpemsa</code> storage type, and since 0.8.0 also <code>hpenimble</code> for HPE Nimble Storage and Alletra 5000/6000, which has never run on a Nimble either: it is written from HPE's NimbleOS REST API Reference and tested against a fake Nimble in the same way. Use at your own risk.</span>
-            <span class="lang-zh">BETA 版軟體，從未在 HPE MSA 或 Nimble 上跑過。沒有任何一台 MSA 跑過這裡的任何東西，也沒有模擬器可以跑：所有面向儲存伺服器的部分，都依照 HPE 公開的 CLI Reference Guide 撰寫，拿一個會拒絕「手冊上說儲存伺服器會拒絕的請求」的假 MSA 測試，在實機上跑過之前一律標為 NOT VERIFIED。從 0.4.0 起，安裝套件就會註冊 <code>hpemsa</code> storage type；0.8.0 起還會註冊對應 HPE Nimble Storage 與 Alletra 5000／6000 的 <code>hpenimble</code>，它同樣從未在 Nimble 上跑過：依 HPE 的 NimbleOS REST API Reference 撰寫，並以同樣方式拿假 Nimble 測試。使用風險自負。</span>
+            <span class="lang-en">BETA SOFTWARE: NO DISK CREATED ON A REAL MSA OR NIMBLE YET. One MSA 2070 has answered its login and refused one command, and there is no simulator to run it on: everything that talks to the array is written from HPE's published CLI Reference Guide, tested against a fake MSA that refuses what the guide says the array refuses, and marked NOT VERIFIED until a real MSA has run it. Since 0.4.0, installing the package registers the <code>hpemsa</code> storage type, and since 0.8.0 also <code>hpenimble</code> for HPE Nimble Storage and Alletra 5000/6000, which has never run on a Nimble either: it is written from HPE's NimbleOS REST API Reference and tested against a fake Nimble in the same way. Use at your own risk.</span>
+            <span class="lang-zh">BETA 版軟體，還沒有在實機 MSA 或 Nimble 上建立過磁碟。只有一台 MSA 2070 回答過它的登入並拒絕了一個指令，也沒有模擬器可以跑：所有面向儲存伺服器的部分，都依照 HPE 公開的 CLI Reference Guide 撰寫，拿一個會拒絕「手冊上說儲存伺服器會拒絕的請求」的假 MSA 測試，在實機上跑過之前一律標為 NOT VERIFIED。從 0.4.0 起，安裝套件就會註冊 <code>hpemsa</code> storage type；0.8.0 起還會註冊對應 HPE Nimble Storage 與 Alletra 5000／6000 的 <code>hpenimble</code>，它同樣從未在 Nimble 上跑過：依 HPE 的 NimbleOS REST API Reference 撰寫，並以同樣方式拿假 Nimble 測試。使用風險自負。</span>
         </strong>
         <ul>
             <li>
@@ -767,8 +767,8 @@
 <span class="cmd">curl</span> -fsSLO https://github.com/jasoncheng7115/jt-pve-storage-hpe/releases/latest/download/SHA256SUMS
 <span class="cmd">sha256sum</span> -c SHA256SUMS --ignore-missing <span class="comment"># must say OK before installing</span></pre>
             <p>
-                <span class="lang-en">Check the sum before installing: this package writes to <code>/etc/multipath/conf.d</code> and talks to your array. <code>latest</code> always points at the newest release; for a particular version replace <code>latest/download</code> with <code>download/&lt;tag&gt;</code>, for example <code>download/v0.9.2-beta1</code>. <code>jt-pve-storage-hpe_all.deb</code> is the same file as the versioned one, and <code>SHA256SUMS</code> lists both. The versioned file name spells the version with a dot (<code>..._0.9.2.beta1-1_all.deb</code>) because GitHub will not serve an asset name containing <code>~</code>; the version inside the package is unchanged.</span>
-                <span class="lang-zh">安裝前先核對雜湊值：這個套件會寫入 <code>/etc/multipath/conf.d</code>，也會與你的儲存伺服器通訊。<code>latest</code> 永遠指向最新的 release；要安裝特定版本，把 <code>latest/download</code> 換成 <code>download/&lt;tag&gt;</code>，例如 <code>download/v0.9.2-beta1</code>。<code>jt-pve-storage-hpe_all.deb</code> 和帶版本的檔案是同一份，<code>SHA256SUMS</code> 兩個都有列。帶版本的檔名裡的版本用點分隔（<code>..._0.9.2.beta1-1_all.deb</code>），因為 GitHub 不會提供檔名含 <code>~</code> 的附件；套件內部的版本不變。</span>
+                <span class="lang-en">Check the sum before installing: this package writes to <code>/etc/multipath/conf.d</code> and talks to your array. <code>latest</code> always points at the newest release; for a particular version replace <code>latest/download</code> with <code>download/&lt;tag&gt;</code>, for example <code>download/v0.9.3-beta1</code>. <code>jt-pve-storage-hpe_all.deb</code> is the same file as the versioned one, and <code>SHA256SUMS</code> lists both. The versioned file name spells the version with a dot (<code>..._0.9.3.beta1-1_all.deb</code>) because GitHub will not serve an asset name containing <code>~</code>; the version inside the package is unchanged.</span>
+                <span class="lang-zh">安裝前先核對雜湊值：這個套件會寫入 <code>/etc/multipath/conf.d</code>，也會與你的儲存伺服器通訊。<code>latest</code> 永遠指向最新的 release；要安裝特定版本，把 <code>latest/download</code> 換成 <code>download/&lt;tag&gt;</code>，例如 <code>download/v0.9.3-beta1</code>。<code>jt-pve-storage-hpe_all.deb</code> 和帶版本的檔案是同一份，<code>SHA256SUMS</code> 兩個都有列。帶版本的檔名裡的版本用點分隔（<code>..._0.9.3.beta1-1_all.deb</code>），因為 GitHub 不會提供檔名含 <code>~</code> 的附件；套件內部的版本不變。</span>
             </p>
         </div>
     </div>
@@ -982,7 +982,7 @@
                 <tr><td><code>hpe-protocol</code></td><td><code>iscsi</code></td>
                     <td><span class="lang-en"><code>iscsi</code> or <code>fc</code>. SAS is not implemented. On a Nimble, iSCSI needs the group-scoped target enabled on the group</span><span class="lang-zh"><code>iscsi</code> 或 <code>fc</code>。SAS 沒有實作。在 Nimble 上，iSCSI 需要群組已啟用 group-scoped target</span></td></tr>
                 <tr><td><code>hpe-host-mode</code></td><td><code>per-node</code></td>
-                    <td><span class="lang-en">One host object per PVE node, or <code>shared</code>: one host object for the whole cluster. A host already in a host group is mapped through it, never moved. On a Nimble it is an initiator group, and one the plugin did not create is never changed</span><span class="lang-zh">每個 PVE 節點一個 host 物件，或 <code>shared</code>：整個叢集共用一個 host 物件。已經在 host group 裡的 host 會透過該群組對應，絕不搬動。在 Nimble 上是 initiator group，而不是外掛建立的 initiator group 絕不修改</span></td></tr>
+                    <td><span class="lang-en">One host object per PVE node, or <code>shared</code>: one host object for the whole cluster. A host that already holds exactly this node&rsquo;s initiators is used as it is; a host in a host group is never moved. On a Nimble it is an initiator group, and one the plugin did not create is never changed</span><span class="lang-zh">每個 PVE 節點一個 host 物件，或 <code>shared</code>：整個叢集共用一個 host 物件。恰好只含這台節點 initiator 的既有 host 會直接使用；已經在 host group 裡的 host 絕不搬動。在 Nimble 上是 initiator group，而不是外掛建立的 initiator group 絕不修改</span></td></tr>
                 <tr><td><code>hpe-cluster-name</code></td><td><span class="lang-en">the cluster's name</span><span class="lang-zh">叢集名稱</span></td>
                     <td><span class="lang-en">Middle part of the host object (on a Nimble, initiator group) names, <code>pve-&lt;cluster&gt;-&lt;node&gt;</code>. Left unset, <code>pvesm add</code> reads it from <code>/etc/pve/corosync.conf</code></span><span class="lang-zh">host 物件（Nimble 上是 initiator group）名稱 <code>pve-&lt;cluster&gt;-&lt;node&gt;</code> 的中間部分。未設定時，<code>pvesm add</code> 會從 <code>/etc/pve/corosync.conf</code> 讀出</span></td></tr>
                 <tr><td><code>hpe-name-prefix</code></td><td><code>pve</code></td>
@@ -1020,7 +1020,7 @@
                 <tr><td><code>msa-pool</code></td><td>—</td>
                     <td><span class="lang-en">Pool new volumes are created in: <code>A</code> or <code>B</code> on a virtual-storage MSA. Required, cannot be changed later. <code>pvesm status</code> reports this pool's capacity</span><span class="lang-zh">新磁碟區建立在哪個 pool：虛擬儲存的 MSA 上是 <code>A</code> 或 <code>B</code>。必填，且建立後不可變更。<code>pvesm status</code> 回報的是這個 pool 的容量</span></td></tr>
                 <tr><td><code>msa-volume-group</code></td><td>—</td>
-                    <td><span class="lang-en">Put every new volume in this volume group, which must already exist on the array</span><span class="lang-zh">把每一個新磁碟區放進這個磁碟區群組，群組必須已經存在於儲存伺服器上</span></td></tr>
+                    <td><span class="lang-en">Normally empty. Put every new volume in this volume group, a label for a set of volumes; <strong>not</strong> the disk group (<code>dgA01</code>)</span><span class="lang-zh">通常留空。把每一個新磁碟區放進這個磁碟區群組，它是一組磁碟區的標籤，<strong>不是</strong>磁碟群組（<code>dgA01</code>）</span></td></tr>
                 <tr><td><code>msa-tier-affinity</code></td><td><code>no-affinity</code></td>
                     <td><span class="lang-en"><code>no-affinity</code>, <code>archive</code> or <code>performance</code>, on an array with tiered storage</span><span class="lang-zh"><code>no-affinity</code>、<code>archive</code> 或 <code>performance</code>，用於有分層儲存的儲存伺服器</span></td></tr>
                 <tr><td><code>msa-snapshot-retention</code></td><td><code>never-delete</code></td>
@@ -1576,8 +1576,8 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
         <span class="lang-zh">驗證狀態</span>
     </h2>
     <p class="section-subtitle">
-        <span class="lang-en">7,407 unit tests run without an array or a device. What they cannot tell you is whether the field names are right or whether a device ever appears; only an MSA or a Nimble can, and neither has yet.</span>
-        <span class="lang-zh">7,407 個單元測試在沒有儲存伺服器、也沒有裝置的情況下執行。它們無法告訴你欄位名稱對不對、裝置會不會出現；只有 MSA 或 Nimble 能回答，而目前兩者都還沒有任何一台跑過。</span>
+        <span class="lang-en">7,456 unit tests run without an array or a device. What they cannot tell you is whether the field names are right or whether a device ever appears; only an MSA or a Nimble can, and neither has yet.</span>
+        <span class="lang-zh">7,456 個單元測試在沒有儲存伺服器、也沒有裝置的情況下執行。它們無法告訴你欄位名稱對不對、裝置會不會出現；只有 MSA 或 Nimble 能回答，而目前兩者都還沒有任何一台跑過。</span>
     </p>
 
     <h3 class="subsection-title">
@@ -1598,7 +1598,7 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
                     <td>Fibre Channel</td>
                     <td><span class="status-badge status-badge--planned">
                         <span class="lang-en">not verified</span><span class="lang-zh">未驗證</span></span></td>
-                    <td><span class="lang-en">never run against an MSA</span><span class="lang-zh">從未在任何 MSA 上執行過</span></td>
+                    <td><span class="lang-en">login answered on an MSA 2070; no disk created yet</span><span class="lang-zh">MSA 2070 回答過登入；還沒有建立過磁碟</span></td>
                 </tr>
                 <tr>
                     <td><strong>MSA 2070 / 2072</strong></td>
@@ -1657,8 +1657,8 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
                     <td><span class="lang-en">The related project saw it on real hardware of the same lineage: listings that are trees, the default-mapping placeholder row, a host addressed as <code>&lt;name&gt;.*</code></span><span class="lang-zh">相關專案在同源實機上看到：樹狀的清單、預設對應的佔位資料列、以 <code>&lt;name&gt;.*</code> 指名的 host</span></td>
                     <td><span class="status-badge status-badge--partial"><span class="lang-en">carried over by expectation</span><span class="lang-zh">依預期沿用</span></span></td></tr>
                 <tr><td><span class="lang-en">Observed on an MSA</span><span class="lang-zh">在 MSA 上觀察到</span></td>
-                    <td>—</td>
-                    <td><span class="status-badge status-badge--planned"><span class="lang-en">nothing yet</span><span class="lang-zh">目前沒有</span></span></td></tr>
+                    <td><span class="lang-en">One MSA 2070 FC, 2026-12-30: the login, and <code>create host</code> refused with <code>-10388</code> because the initiators were already in a host</span><span class="lang-zh">一台 MSA 2070 FC，2026-12-30：登入成功；<code>create host</code> 因 initiator 已屬於某個 host 而以 <code>-10388</code> 拒絕</span></td>
+                    <td><span class="status-badge status-badge--partial"><span class="lang-en">two answers, no disk yet</span><span class="lang-zh">兩個回答，還沒有磁碟</span></span></td></tr>
                 <tr><td><span class="lang-en">Read in HPE's NimbleOS sources</span><span class="lang-zh">在 HPE 的 NimbleOS 資料中讀到</span></td>
                     <td><span class="lang-en">The NimbleOS REST API Reference, HPE's SDKs and the integration tests in them, and the Cinder driver: a volume must be offline to be deleted; a clone inherits its parent's records</span><span class="lang-zh">NimbleOS REST API Reference、HPE 的 SDK 及其中的整合測試，以及 Cinder 驅動：磁碟區必須離線才能刪除；複製會繼承來源的紀錄</span></td>
                     <td><span class="status-badge status-badge--partial"><span class="lang-en">documentation and HPE's code only</span><span class="lang-zh">僅有文件與 HPE 程式碼依據</span></span></td></tr>
@@ -1932,6 +1932,15 @@ HPE::Common::BlockBase               <span class="comment"># activation, allocat
         <span class="lang-en">Changelog</span>
         <span class="lang-zh">變更紀錄</span>
     </h2>
+
+    <div class="changelog-entry">
+        <div class="changelog-version">v0.9.3~beta1</div>
+        <div class="changelog-date">2026-12-30</div>
+        <div class="changelog-summary">
+            <span class="lang-en">From the first report from a real MSA (a 2070 FC): adding the storage failed because the nodes already were host objects on the array, under names of their own, and an initiator can be in only one host. A host that holds exactly this node&rsquo;s initiators is now used as it is, without changing it. Any other is refused with its name and what to do, and a warning not to delete a host in use. The refusal is recognised by its code; the array had answered in Chinese. <code>msa-volume-group</code> is now described as what it is: not the disk group. No disk has been created on an MSA yet.</span>
+            <span class="lang-zh">來自第一份 MSA 實機回報（2070 FC）：新增儲存區失敗，因為節點在儲存伺服器上早就有各自命名的 host 物件，而一個 initiator 只能屬於一個 host。現在，恰好只含這台節點 initiator 的 host 會直接使用，不做任何修改；其他情況會拒絕，並寫出它的名稱、處理方式，以及不要刪除使用中 host 的提醒。這種拒絕改以回傳碼辨識，因為那台儲存伺服器是用中文回答的。<code>msa-volume-group</code> 的說明也改正了：它不是磁碟群組。目前還沒有在 MSA 上建立過磁碟。</span>
+        </div>
+    </div>
 
     <div class="changelog-entry">
         <div class="changelog-version">v0.9.2~beta1</div>

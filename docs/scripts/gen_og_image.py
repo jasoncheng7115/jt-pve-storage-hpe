@@ -51,7 +51,7 @@ SUBTITLE = "HPE MSA Storage Plugin for Proxmox VE"
 DESC = [
     "One VM disk is one MSA volume, so the array's own snapshots and",
     "linked clones act on the unit an operator thinks about.",
-    "Beta: written from HPE's CLI guide; it has never run on an HPE MSA.",
+    "Beta: written from HPE's CLI guide; no disk created on an HPE MSA yet.",
 ]
 FEATURES = [
     "MSA 2070 / 2072", "Fibre Channel", "iSCSI", "dm-multipath",

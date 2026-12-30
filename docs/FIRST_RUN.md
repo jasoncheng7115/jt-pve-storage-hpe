@@ -9,7 +9,8 @@ installation steps (1 and 2) and nothing else.
 
 ## HPE MSA
 
-No part of this plugin has run against an HPE MSA. There is no simulator: every
+No disk has ever been created by this plugin on an HPE MSA. One MSA 2070 has
+answered its login and one refused command (2026-12-30), and nothing more. There is no simulator: every
 command, field name and refusal it relies on was read from HPE's MSA 2070/2072
 CLI Reference Guide and exercised against a fake MSA written from the same
 guide. The PowerVault ME code it was ported from has run on a Dell ME4024,
@@ -237,7 +238,7 @@ holding this node's WWPNs or IQN.
 |---|---|
 | `Cannot reach the array at ...` | address, credentials or TLS; the array's words follow in the message |
 | `pool 'A' does not exist on this array. Available pools: ...` | the pool name as the array spells it is in the message |
-| `Failed to create host ... already attached to a different host object` | an earlier registration owns this node's initiator; see [TROUBLESHOOTING.md](TROUBLESHOOTING.md) |
+| `This node's initiator(s) are already in host '...'` | an existing host object holds this node's initiators together with others; do not delete it; see [TROUBLESHOOTING.md](TROUBLESHOOTING.md) |
 | the host appears without this node's initiators | the initiator id format the array accepts differs from the guide's; send `show initiators` and `show host-groups` |
 
 ### 4. `pvesm status`, and the things everything else depends on

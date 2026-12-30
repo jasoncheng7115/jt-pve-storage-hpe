@@ -2,10 +2,12 @@
 
 繁體中文：[TESTING_zh-TW.md](TESTING_zh-TW.md)
 
-**No HPE MSA, and no HPE Nimble or Alletra 5000/6000, has run any of this
-plugin.** There is no MSA simulator (HPE's community answer, 2021), no
-NimbleOS simulator this project can use, and neither array has been
-available to the project. Everything the plugin sends to an array and
+**No disk has ever been created by this plugin on an HPE MSA, or on an HPE
+Nimble or Alletra 5000/6000.** One MSA 2070 FC has answered its login and
+refused its `create host` (2026-12-30); the table below says what that
+showed. No Nimble has answered anything. There is no MSA simulator (HPE's community answer, 2021), no
+NimbleOS simulator this project can use, and the project has neither array
+itself. Everything the plugin sends to an array and
 everything it reads back was written from HPE's documentation. For the MSA
 (`hpemsa`):
 
@@ -71,7 +73,7 @@ same thing:
 |---|---|---|
 | Read in HPE's guide | the MSA 2070 guide documents it | `create volume` needs `pool`; `expand volume size` is additive |
 | Observed on a Dell ME4024 | the related project saw it on real hardware of the same lineage | `show host-groups` and `show maps` answer as trees; `-10389` means "host name already in use" |
-| Observed on an MSA | — | **nothing yet** |
+| Observed on an MSA | one MSA 2070 FC, reported firmware bundle IN300R007, 2026-12-30, from the error a tester sent | the login; `create host initiators <wwpn>,<wwpn> <name>` with bare hex WWPNs is understood; an initiator already in a host is refused with `-10388`; the text of a refusal is in the account's language |
 
 The ME4024 observations the code depends on, each carried over by
 expectation and NOT VERIFIED on an MSA:
@@ -116,7 +118,7 @@ make unit-nopve      # the suite as CI runs it, on a machine without Proxmox VE
 make release-check   # all of the above, plus version consistency
 ```
 
-`make unit` runs about 7,400 tests on a Proxmox VE node (7,407 at 0.9.2; the
+`make unit` runs about 7,400 tests on a Proxmox VE node (7,456 at 0.9.3; the
 run prints the exact figure, and `make release-check`
 compares the documentation site's figure against it). None of them needs an
 array or a device. Tests that load `PVE::Storage::Plugin` skip themselves on
@@ -259,18 +261,18 @@ chosen to fail safe rather than to act on a guess.
 |---|---|---|---|---|
 | 1 | The SCSI vendor and product strings an MSA 2070/2072 sends | the vendor gate and the multipath drop-in depend on them. multipath-tools 0.11 ships `product "MSA [12]0[4567]0 (SAN\|SAS\|FC\|iSCSI)"`, which does not match a 2072 or a 2062 | the gate requires vendor `HP`/`HPE` **and** a product starting `MSA 1060/2060/2062/2070/2072`; the drop-in `/etc/multipath/conf.d/hpemsa.conf` names the same models | `sg_inq /dev/sdX`; `multipathd show config` |
 | 2 | The multipath WWID is `3` + the volume's `wwn` | a wrong rule means a device that is waited for and never found | the rule from the related project's ME client; on the ME4024 the WWID matched `multipath -ll` | `/lib/udev/scsi_id -g -u /dev/sdX` against `show volumes` |
-| 3 | Return codes | expected refusals are recognised by code, never by wording | only `-10389` (host name in use) is used, from the ME4024. If the MSA's code differs, creating an existing host fails loudly; it never maps to a wrong host | the code in any refusal; the *Event Descriptions Reference Guide* |
+| 3 | Return codes | expected refusals are recognised by code, never by wording | `-10388` (an initiator is already in a host) was **observed on an MSA 2070**, 2026-12-30, with its text in Traditional Chinese. `-10389` (host name in use) is from the ME4024. If the MSA's code differs, creating an existing host fails loudly; it never maps to a wrong host | the code in any refusal; the *Event Descriptions Reference Guide* |
 | 3a | The warning range, `-1000` to `-1999` | HPE's guide gives three readings of `return-code` | a warning-range code is success only when `response-type` also says Warning, Info or Success; an Error, or no `response-type`, is a failure | any command that completes with a warning |
 | 4 | Whether snapshots count toward the 1024 volumes per system | if they do, a large cluster reaches the ceiling sooner | the pools' `volumes` fields are summed and a warning is logged at 90% | compare `show pools` with `show volumes` and `show snapshots` counts |
 | 5 | On an MSA-DP+ pool, whether a volume under 8 GiB is refused or raised | PVE's EFI disk (540672 bytes), TPM state and cloud-init disks (4 MiB) are all under it | the plugin raises the size to 8 GiB itself, and applies 8 GiB also when it cannot tell whether the pool is DP+ | create a 4 MiB volume in a DP+ pool by hand |
 | 5a | `raidtype-numeric` 2 / `raidtype` `MSA-DP+` in `show disk-groups pool <pool>` | the DP+ detection | either value is enough; a row naming another pool is dropped | `show disk-groups pool <pool>` |
 | 6 | The session limit, the answer when it is reached, and whether `/api/exit` ends a session | the related project's customer met the ME4024's limit at about 190 | the client logs out with `sessionKey` and re-logs in every 15 minutes at most | `show sessions` before and after (needs the `standard` role) |
-| 7 | The FC initiator form for `create host`: bare hex WWPNs | the ME4024 accepted bare hex | bare hex, comma-separated | `create host` on a test host |
+| 7 | The FC initiator form for `create host`: bare hex WWPNs | the ME4024 accepted bare hex, and an MSA 2070 recognised two of them as initiators it already had in a host (2026-12-30) | bare hex, comma-separated | `create host` on a test host |
 | 8 | The iSCSI address sits in `port-details` (the embedded `iscsi-port` basetype), not on the port row | without it there is no portal to log in to | both are read, the port row first; an IPv6 address is bracketed | `show ports detail` on an iSCSI MSA |
 | 9 | The licence fields `in-use-snapshots`, `max-snapshots`, `base-max-snapshots`, and whether `max-snapshots` is 0 without a licence | the snapshot-limit message | the licence is named only when the array's own numbers say the limit is reached; `base-max-snapshots` stands in for a zero `max-snapshots` | `show license`, with and without the licence |
 | 10 | The `object-name` of a `show snapshots` row | `MSA::API::snapshot_parent` ignores a row whose `object-name` is present and is not `snapshots`, so that a `show volumes` row (whose `volume-parent` is a serial) is never read as one. HPE documents `object-name` only by example, and the example shows it differing from the basetype (basetype `port`, `object-name` `ports`). If an MSA answers `snapshot`, every snapshot is ignored: snapshots do not list, and snapshot deletes are refused. This fails safe, and it would break snapshots | `snapshots` | `show snapshots` with one snapshot present |
 | 11 | `show volumes details <name>` finds a snapshot by name | the existence check before a snapshot delete, and the wait for a new linked clone to appear, use it | the 2070 guide lists `snapshot` as a volume type | `show volumes details <snapshot-name>` |
-| 12 | How a host in no host group appears in `show host-groups` | a single-node install's host is in no group | every row whose `object-name` says `host` is collected at any depth; if the host cannot be read back, its initiators are attached by name and the journal asks for the firmware version | `show host-groups` with an ungrouped host |
+| 12 | How a host in no host group appears in `show host-groups`, whether its `initiator` rows carry the WWPN in `id`, and whether `member-count` is their number | a single-node install's host is in no group; since 0.9.3 an existing host is used only when its members can be read exactly | every row whose `object-name` says `host` is collected at any depth; if the host cannot be read back, its initiators are attached by name and the journal asks for the firmware version | `show host-groups` with an ungrouped host |
 | 13 | What `show maps <volume>` answers for a volume with no mapping | the unmap path asks it. HPE: without a parameter, "volumes that are not mapped are not shown", and `not-mapped` rows appear only with `all` | an empty answer, or only the placeholder row, reads as "not mapped" | `show maps <unmapped-volume>` |
 | 14 | Capacity in 512-byte blocks in `total-size-numeric` / `total-avail-numeric` | `pvesm status` | the `-numeric` field first; the formatted string (`1996.7GB`, decimal units) only when it is missing | `show pools`, against the web interface |
 | 15 | `create volume ... snapshot-retention-priority never-delete ... usage-type virtualization` | every volume is created with both | the parameters in the guide's order | the first `pvesm alloc` |
@@ -439,6 +441,7 @@ grep every basetype for a field name, not only the first one found.
 | Field | Command / basetype | Read for | State |
 |---|---|---|---|
 | `host`, `hosts`, `host-view` | `show host-groups` | keys host rows arrive under, at any depth (the answer is a tree: `host-group` → `host` → `initiator`) | `host` documented as embedded in `host-group` |
+| `initiator`, `initiators` / `id`, `member-count` | `show host-groups`, inside a host row | who is in an existing host: it is used only when every member is this node's. A member without an `id`, or a number of members other than `member-count`, and the host is not used | `initiator`, `id` and `member-count` documented (Tables 61 and 66); `initiators` is not |
 | `object-name` | `host`, `host-group` | the row's own type decides: a group is never returned as a host | see above |
 | `name` | `host` | the host's name, compared exactly and then without case (the array's uniqueness check ignores case) | documented (Table 61) |
 | `host-name` | `host-view` | the host's name in that basetype | fallback |

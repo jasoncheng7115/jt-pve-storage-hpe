@@ -2,7 +2,7 @@
 
 English：[TESTING.md](TESTING.md)
 
-**這個外掛沒有在任何一台 HPE MSA 上執行過，也沒有在任何一台 HPE Nimble 或 Alletra 5000/6000 上執行過**。MSA 沒有模擬器（HPE 社群的官方答覆，2021 年），也沒有本專案能用的 NimbleOS 模擬器，本專案也還沒有可用的這兩種儲存伺服器。外掛送給儲存伺服器的每個指令、從回應中讀取的每個欄位，都是依照 HPE 的文件寫的。MSA（`hpemsa`）：
+**這個外掛還沒有在任何 HPE MSA、HPE Nimble 或 Alletra 5000/6000 上建立過磁碟。**有一台 MSA 2070 FC 回答過它的登入，並拒絕了它的 `create host`（2026-12-30），下表寫明那次看到了什麼；Nimble 則還沒有任何一台回答過。MSA 沒有模擬器（HPE 社群的官方答覆，2021 年），也沒有本專案能用的 NimbleOS 模擬器，本專案也還沒有可用的這兩種儲存伺服器。外掛送給儲存伺服器的每個指令、從回應中讀取的每個欄位，都是依照 HPE 的文件寫的。MSA（`hpemsa`）：
 
 - *HPE MSA 2070/2072 CLI Reference Guide*，ED4，2026 年 9 月。它的修訂紀錄寫的是「Updates for IN320R001」；IN300R004 對應的是 ED2（2025 年 7 月）。本專案沒有讀過 ED2 與 ED3，所以在還停留在 IN300 韌體系列（例如 IN300R007）的儲存伺服器上，為 IN320 新增的指令或欄位可能不存在。步驟 0 的擷取結果會說明是哪些。
 - *HPE MSA 1060/2060/2062 CLI Reference Guide*，ED5，2023 年 9 月
@@ -35,7 +35,7 @@ HPE MSA 與 Dell PowerVault ME4／ME5 使用同一系列的控制器韌體，以
 |---|---|---|
 | HPE 手冊上讀到 | MSA 2070 手冊有記載 | `create volume` 必須帶 `pool`；`expand volume size` 是增加量 |
 | 在 Dell ME4024 上觀察到 | 相關專案在同一系列的實機上看過 | `show host-groups` 與 `show maps` 的回應是樹狀結構；`-10389` 代表「主機名稱已被使用」 |
-| 在 MSA 上觀察到 | — | **目前沒有** |
+| 在 MSA 上觀察到 | 一台 MSA 2070 FC，據報韌體套件為 IN300R007，2026-12-30，來自測試者傳來的錯誤訊息 | 登入；它看得懂帶不含分隔符號 WWPN 的 `create host initiators <wwpn>,<wwpn> <name>`；已屬於某個主機的 initiator 會以 `-10388` 拒絕；拒絕的文字是帳號設定的語言 |
 
 程式依賴的 ME4024 觀察結果如下，每一項都是依預期沿用，在 MSA 上 NOT VERIFIED：
 
@@ -73,7 +73,7 @@ make unit-nopve      # 在沒有 Proxmox VE 的機器上，照 CI 的方式跑
 make release-check   # 以上全部，再加上版本一致性檢查
 ```
 
-在 Proxmox VE 節點上，`make unit` 大約執行 7,400 個測試（0.9.2 是 7,407 個；執行結果會印出確切數字，`make release-check` 會拿文件網站上的數字和它比對）。沒有一個需要儲存伺服器或裝置。會載入 `PVE::Storage::Plugin` 的測試，在沒有 Proxmox VE 的機器上會自行跳過；`make unit-nopve` 就是照這種方式跑，和 CI 相同。
+在 Proxmox VE 節點上，`make unit` 大約執行 7,400 個測試（0.9.3 是 7,456 個；執行結果會印出確切數字，`make release-check` 會拿文件網站上的數字和它比對）。沒有一個需要儲存伺服器或裝置。會載入 `PVE::Storage::Plugin` 的測試，在沒有 Proxmox VE 的機器上會自行跳過；`make unit-nopve` 就是照這種方式跑，和 CI 相同。
 
 | 檔案 | 保護的是什麼 |
 |---|---|
@@ -177,18 +177,18 @@ make release-check   # 以上全部，再加上版本一致性檢查
 |---|---|---|---|---|
 | 1 | MSA 2070／2072 送出的 SCSI vendor 與 product 字串 | 廠商閘門與 multipath drop-in 都依賴它。multipath-tools 0.11 內建的是 `product "MSA [12]0[4567]0 (SAN\|SAS\|FC\|iSCSI)"`，比對不到 2072 或 2062 | 閘門要求 vendor 是 `HP`／`HPE`，**而且** product 以 `MSA 1060/2060/2062/2070/2072` 開頭；drop-in `/etc/multipath/conf.d/hpemsa.conf` 列的是同樣的機型 | `sg_inq /dev/sdX`；`multipathd show config` |
 | 2 | multipath 的 WWID 是 `3` 加上磁碟區的 `wwn` | 規則錯了，就會等一個永遠找不到的裝置 | 沿用相關專案 ME 用戶端的規則；在 ME4024 上，WWID 與 `multipath -ll` 相符 | 拿 `/lib/udev/scsi_id -g -u /dev/sdX` 和 `show volumes` 比對 |
-| 3 | 回傳碼 | 預期中的拒絕是用回傳碼辨識，絕不讀文字 | 只用到 `-10389`（主機名稱已被使用），來自 ME4024。如果 MSA 的數字不同，建立已存在的主機會明確失敗；絕不會對應到錯誤的主機 | 任何一次拒絕的回傳碼；*Event Descriptions Reference Guide* |
+| 3 | 回傳碼 | 預期中的拒絕是用回傳碼辨識，絕不讀文字 | `-10388`（initiator 已屬於某個主機）**已在 MSA 2070 上觀察到**，2026-12-30，文字是繁體中文。`-10389`（主機名稱已被使用）來自 ME4024。如果 MSA 的數字不同，建立已存在的主機會明確失敗；絕不會對應到錯誤的主機 | 任何一次拒絕的回傳碼；*Event Descriptions Reference Guide* |
 | 3a | 警告範圍 `-1000` 到 `-1999` | HPE 手冊對 `return-code` 有三種說法 | 警告範圍的碼只有在 `response-type` 也是 Warning、Info 或 Success 時才算成功；Error 或沒有 `response-type` 一律算失敗 | 任何一個帶警告完成的指令 |
 | 4 | 快照是否算在每台 1024 個磁碟區的上限裡 | 如果算，大型叢集會更早碰到上限 | 加總各 pool 的 `volumes` 欄位，到 90% 時寫一筆警告 | 比對 `show pools` 與 `show volumes`、`show snapshots` 的數量 |
 | 5 | 在 MSA-DP+ pool 上，小於 8 GiB 的磁碟區會被拒絕還是拉高 | PVE 的 EFI 磁碟（540672 bytes）、TPM 狀態與 cloud-init 磁碟（4 MiB）都小於它 | 外掛自己先拉高到 8 GiB；無法判斷 pool 是不是 DP+ 時也套用 8 GiB | 手動在 DP+ pool 建立一個 4 MiB 的磁碟區 |
 | 5a | `show disk-groups pool <pool>` 中的 `raidtype-numeric` 2／`raidtype` `MSA-DP+` | DP+ 的判斷 | 任一個值符合就算；指名其他 pool 的資料列會被丟掉 | `show disk-groups pool <pool>` |
 | 6 | session 上限、達到上限時的回應，以及 `/api/exit` 是否真的結束 session | 相關專案的客戶在 ME4024 上約 190 個時碰到上限 | 用戶端登出時帶 `sessionKey`，並且最多每 15 分鐘重新登入一次 | 前後各執行一次 `show sessions`（需要 `standard` 角色） |
-| 7 | `create host` 的 FC initiator 格式：不帶分隔符號的 WWPN | ME4024 接受這種格式 | 不帶分隔符號，以逗號分隔 | 在測試主機上執行 `create host` |
+| 7 | `create host` 的 FC initiator 格式：不帶分隔符號的 WWPN | ME4024 接受這種格式；一台 MSA 2070 也認出其中兩個是已屬於某個主機的 initiator（2026-12-30） | 不帶分隔符號，以逗號分隔 | 在測試主機上執行 `create host` |
 | 8 | iSCSI 位址在 `port-details`（內嵌的 `iscsi-port` basetype）裡，而不是在連接埠那一列 | 沒有它，就沒有 portal 可以登入 | 兩處都讀，先讀連接埠那一列；IPv6 位址加中括號 | 在 iSCSI 的 MSA 上執行 `show ports detail` |
 | 9 | 授權欄位 `in-use-snapshots`、`max-snapshots`、`base-max-snapshots`，以及沒有授權時 `max-snapshots` 是否為 0 | 快照上限的訊息 | 只有儲存伺服器自己的數字顯示已達上限時，訊息才會提到授權；`max-snapshots` 為 0 時改用 `base-max-snapshots` | 有授權與沒有授權時各執行一次 `show license` |
 | 10 | `show snapshots` 資料列的 `object-name` | `MSA::API::snapshot_parent` 遇到有 `object-name` 但值不是 `snapshots` 的資料列會忽略它，以免把 `show volumes` 的資料列（其 `volume-parent` 是序號）當成快照來讀。HPE 只用範例說明 `object-name`，而範例中它和 basetype 並不相同（basetype `port`，`object-name` `ports`）。如果 MSA 回答的是 `snapshot`，每個快照都會被忽略：快照列不出來，刪除快照會被拒絕。這是安全的失敗，但快照功能會無法使用 | `snapshots` | 在有一個快照時執行 `show snapshots` |
 | 11 | `show volumes details <name>` 能用名稱找到快照 | 刪除快照之前的存在檢查，以及等待新的連結複製出現，都用到它 | 2070 手冊把 `snapshot` 列為磁碟區的一種類型 | `show volumes details <快照名稱>` |
-| 12 | 不屬於任何主機群組的主機在 `show host-groups` 中如何呈現 | 單節點安裝的主機不會在任何群組裡 | 在任何深度收集 `object-name` 為 `host` 的資料列；如果讀不回主機，就依名稱把 initiator 加進去，並在日誌中請使用者回報韌體版本 | 有一台未分組主機時執行 `show host-groups` |
+| 12 | 不屬於任何主機群組的主機在 `show host-groups` 中如何呈現、它的 `initiator` 資料列是否在 `id` 帶著 WWPN，以及 `member-count` 是否等於資料列數 | 單節點安裝的主機不會在任何群組裡；從 0.9.3 起，只有在成員能完全讀出時才會使用既有的主機 | 在任何深度收集 `object-name` 為 `host` 的資料列；如果讀不回主機，就依名稱把 initiator 加進去，並在日誌中請使用者回報韌體版本 | 有一台未分組主機時執行 `show host-groups` |
 | 13 | 沒有任何對應的磁碟區，`show maps <volume>` 回應什麼 | 解除對應的流程會問它。HPE：不帶參數時「沒有對應的磁碟區不會顯示」，而 `not-mapped` 的資料列只有加上 `all` 才會出現 | 空的回應，或只有佔位列，都視為「沒有對應」 | `show maps <未對應的磁碟區>` |
 | 14 | 容量以 512-byte 區塊放在 `total-size-numeric`／`total-avail-numeric` | `pvesm status` | 先讀 `-numeric` 欄位；只有它不存在時才剖析格式化字串（`1996.7GB`，十進位單位） | `show pools`，和網頁介面比對 |
 | 15 | `create volume ... snapshot-retention-priority never-delete ... usage-type virtualization` | 每個磁碟區建立時都帶這兩個參數 | 照手冊的參數順序 | 第一次 `pvesm alloc` |
@@ -329,6 +329,7 @@ make release-check   # 以上全部，再加上版本一致性檢查
 | 欄位 | 指令／basetype | 用途 | 狀態 |
 |---|---|---|---|
 | `host`、`hosts`、`host-view` | `show host-groups` | 主機資料列出現在哪些鍵底下，任何深度都找（回應是樹：`host-group` → `host` → `initiator`） | `host` 記載為內嵌在 `host-group` 中 |
+| `initiator`、`initiators`／`id`、`member-count` | `show host-groups` 的主機資料列裡 | 既有主機裡有誰：每個成員都屬於這台節點時才會使用它。有成員缺少 `id`，或成員數與 `member-count` 不同，就不使用這個主機 | `initiator`、`id` 與 `member-count` 有記載（Table 61 與 66）；`initiators` 沒有 |
 | `object-name` | `host`、`host-group` | 由資料列自己的類型決定：群組絕不會被當成主機傳回 | 見上方 |
 | `name` | `host` | 主機名稱，先完全比對，再不分大小寫比對（儲存伺服器的唯一性檢查不分大小寫） | 已記載（Table 61） |
 | `host-name` | `host-view` | 該 basetype 中的主機名稱 | 備援 |

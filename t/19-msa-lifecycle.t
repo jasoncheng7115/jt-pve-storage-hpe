@@ -332,6 +332,32 @@ is_deeply(on_array(), ['pve-msa1-300-d0'], 'leaving only the disk');
     is_deeply(state()->{maps}, [], 'and no mapping is left');
 }
 
+# A node that already is a host under another name, over the wire: the real
+# client against a fake that refuses a second membership with the code and in
+# the language the first real MSA did (2070 FC, 2026-12-30).
+{
+    no warnings 'redefine';
+    my @ww = ('10000090fa000a01', '10000090fa000a02');
+    local *PVE::Storage::Custom::HPEMSAPlugin::_initiator_ids = sub { [@ww] };
+    use warnings 'redefine';
+    my $fc  = { %$scfg, 'hpe-protocol' => 'fc', 'hpe-cluster-name' => 'c2' };
+    my $api = $P->_api($fc, storeid => $store);
+
+    $api->host_create('LAB_SRV_B', \@ww);
+    ok(!eval { $api->host_create('pve-c2-x', \@ww); 1 }, 'an initiator is in one host only');
+    is($api->last_return_code, -10388, '... refused with the code a real MSA gave');
+
+    is($P->_array_ensure_host($fc, $store), 'LAB_SRV_B', "the node's existing host is used");
+    ok(!state()->{hosts}{ $P->_generated_host_name($fc) }, '... and no second one created');
+    $P->alloc_image($store, $fc, 510, 'raw', undef, 1024 * 1024);
+    is_deeply([ map { $_->{host} } grep { $_->{volume} eq 'pve-msa1-510-d0' } @{ state()->{maps} } ],
+        ['LAB_SRV_B'], '... where a new disk is mapped');
+    ok(eval { $P->free_image($store, $fc, 'vm-510-disk-0', 0, 'raw'); 1 }, '... and deletes again')
+        or diag($@);
+    $P->_forget_resolved_host($store);
+    $P->_unpublish_resolved_host($store);
+}
+
 # ---------------------------------------------------------------------------
 # 7. Capacity, and the sessions given back
 # ---------------------------------------------------------------------------

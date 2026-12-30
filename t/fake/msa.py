@@ -43,8 +43,12 @@ marked otherwise:
              row with access-numeric 0 (rules 33, 39). A LUN already used by
              that host is refused.
 
+             An initiator is in one host only: a second one is refused, in
+             Traditional Chinese, as the first real MSA answered.
+
 The return codes are this fake's own, except -10389 (host name in use), which
-dellemc observed on an ME4024. HPE publishes no list. Nothing here asserts a
+dellemc observed on an ME4024, and -10388 (initiator already in a host), from
+a real MSA 2070 on 2026-12-30. HPE publishes no list. Nothing here asserts a
 real MSA's number.
 
 Usage:
@@ -81,6 +85,7 @@ DP_PLUS_MIN = 8 * 2**30
 
 RC_FAIL = -10000        # this fake's own generic refusal
 RC_HOST_NAME_IN_USE = -10389
+RC_INITIATOR_IN_HOST = -10388
 
 
 def status(ok=True, msg=None, code=None, kind=None):
@@ -97,6 +102,14 @@ class Refused(Exception):
     def __init__(self, msg, code=RC_FAIL):
         super().__init__(msg)
         self.code = code
+
+
+def check_free(initiators, host=None):
+    for i in initiators:
+        for name, h in HOSTS.items():
+            if name != host and i.lower() in (x.lower() for x in h["initiators"]):
+                raise Refused("\u555f\u52d5\u5668\u50c5\u80fd\u5c6c\u65bc"
+                              "\u55ae\u4e00\u4e3b\u6a5f\u3002", RC_INITIATOR_IN_HOST)
 
 
 def check_name(name, limit, excluded, what):
@@ -396,6 +409,7 @@ def cmd(tokens):
             raise Refused("The specified host name is already in use.", RC_HOST_NAME_IN_USE)
         if "initiators" not in opts:
             raise Refused("The 'initiators' parameter is required.")
+        check_free(opts["initiators"].split(","))
         HOSTS[name] = {"initiators": opts["initiators"].split(",")}
         return {}
 
@@ -404,6 +418,7 @@ def cmd(tokens):
         h = HOSTS.get(rest[0])
         if not h:
             raise Refused(f"The host '{rest[0]}' was not found.")
+        check_free(opts.get("initiators", "").split(","), rest[0])
         for i in opts.get("initiators", "").split(","):
             if i and i not in h["initiators"]:
                 h["initiators"].append(i)

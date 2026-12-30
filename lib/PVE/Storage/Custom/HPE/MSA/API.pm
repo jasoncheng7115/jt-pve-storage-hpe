@@ -93,6 +93,12 @@ use constant {
     # activation loudly and never maps anything to the wrong host.
     RC_HOST_NAME_IN_USE => -10389,
 
+    # "An initiator can belong to only one host." The first refusal a real
+    # MSA gave this plugin: an MSA 2070, 2026-12-30, to 'create host' with
+    # WWPNs that were already in a host. It answered in Traditional Chinese,
+    # the display language of the account - which is what rule 30 is about.
+    RC_INITIATOR_IN_HOST => -10388,
+
     # "-1000 to -1999: The command completed with a warning." -- the API
     # chapter's scripting note. See _status_ok.
     RC_WARNING_LOW  => -1999,
@@ -345,6 +351,8 @@ sub _cmd {
     my %send = (%opts);
     $send{once} = 1 unless lc($tokens->[0]) eq 'show';
 
+    $self->{_last_return_code} = undef;
+
     my $data = $self->get($path, undef, %send);
     my $status = $self->_status_of($data);
 
@@ -361,6 +369,7 @@ sub _cmd {
         my $message = $status->{response} // 'the array reported a failure';
 
         my $code = $status->{'return-code'};
+        $self->{_last_return_code} = $code if defined $code && !ref $code;
 
         # A refusal the caller expects, recognised by the array's own return
         # code. This is the form to reach for: a code is a fact, where the
@@ -391,6 +400,12 @@ sub _cmd {
 
     return $data;
 }
+
+# The return code of the refusal the last command met, or undef when it was
+# not refused. For a caller that has to tell two refusals apart after the
+# fact: the code is what the array said, and the rendered message is not
+# (rules 30 and 34).
+sub last_return_code { return $_[0]->{_last_return_code} }
 
 # Turn the array's wording into something the operator can act on.
 sub _hint_for {
@@ -1189,6 +1204,58 @@ sub host_has_initiator {
     return 0;
 }
 
+# An initiator id in the one form both sides are compared in: a WWPN without
+# separators, an IQN as it is, both in lower case.
+sub normalize_initiator {
+    my ($class, $id) = @_;
+
+    return undef unless defined $id && !ref($id);
+    my $n = lc($id);
+    $n =~ s/^\s+|\s+\z//g;
+
+    (my $bare = $n) =~ s/^0x//;
+    $bare =~ s/[:\-]//g;
+    return $bare if $bare =~ /\A[0-9a-f]{16}\z/;
+
+    return length($n) ? $n : undef;
+}
+
+# Every initiator of a host, normalised, or undef when they cannot be read
+# with certainty.
+#
+# host_has_initiator answers "is this one in it" and may look anywhere. This
+# answers "is there anything ELSE in it", where a row that was not recognised
+# is a neighbour nobody was told about - so it reads the documented place
+# only (the host basetype embeds 'initiator', whose 'id' is the WWPN or IQN)
+# and checks the number against the host's own 'member-count'. Anything that
+# does not add up is undef, never a shorter list.
+sub host_initiators {
+    my ($self, $host) = @_;
+
+    return undef unless ref($host) eq 'HASH';
+
+    my @rows;
+    for my $key (qw(initiator initiators)) {
+        my $value = $host->{$key};
+        next unless ref($value);
+        push @rows, ref($value) eq 'ARRAY' ? @$value : ($value);
+    }
+    return undef unless @rows;
+
+    my %ids;
+    for my $row (@rows) {
+        return undef unless ref($row) eq 'HASH';
+        my $id = $self->normalize_initiator($row->{id}) // return undef;
+        $ids{$id} = 1;
+    }
+
+    my $count = $host->{'member-count'};
+    return undef if defined $count
+        && (ref($count) || $count !~ /\A\d+\z/ || $count != keys %ids);
+
+    return [ sort keys %ids ];
+}
+
 # From the CLI Reference:
 #     create host [host-group <g>] [initiators <initiators>] [profile standard] <name>
 #     # create host initiators 10000090fa13870e,10000090fa13870f Host1
@@ -1502,6 +1569,13 @@ sub next_free_lun {
 
     my $want = lc($host // '');
 
+    # The host's own initiators, when the caller knows them. A volume somebody
+    # mapped to a bare initiator takes that LUN from the host the initiator is
+    # in, and its row names the initiator, not the host. On a host object that
+    # was there before this plugin, such rows are to be expected.
+    my %also = map { $_ => 1 } grep { defined }
+        map { $self->normalize_initiator($_) } @{ delete($opts{initiators}) // [] };
+
     my %used;
     for my $row (@{ $self->mapping_list(%opts) }) {
         my @raw = grep { defined && !ref && length }
@@ -1516,7 +1590,10 @@ sub next_free_lun {
         # trap is why dellemc's PowerStore client reads group mappings too.
         my $group_level = grep { /\.\*\.\*\z/ } @raw;
 
-        my $mine = grep { lc($self->_strip_map_suffix($_)) eq $want } @raw;
+        my $mine = grep {
+            my $n = $self->_strip_map_suffix($_);
+            lc($n) eq $want || $also{ $self->normalize_initiator($n) // '' };
+        } @raw;
         next unless $mine || $group_level;
 
         my $lun = $row->{lun};
@@ -1543,7 +1620,9 @@ sub next_free_lun {
 sub volume_map {
     my ($self, $volume, $host, %opts) = @_;
 
-    my $lun = $opts{lun} // $self->next_free_lun($host, base => $opts{lun_base}, %opts);
+    my $initiators = delete $opts{initiators};
+    my $lun = $opts{lun} // $self->next_free_lun($host, base => $opts{lun_base},
+        initiators => $initiators, %opts);
 
     # '<host>.*', never the bare name: see _host_arg. A bare name asks the
     # array about an INITIATOR by that name, and there is none.

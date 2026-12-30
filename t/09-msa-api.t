@@ -1390,6 +1390,29 @@ sub fixture {
 }
 
 # ---------------------------------------------------------------------------
+# What else is in a host: a list that is complete, or none
+# ---------------------------------------------------------------------------
+
+{
+    my ($api) = make_api();
+    my $row = sub { return { 'object-name' => 'initiator', id => $_[0], nickname => 'n' } };
+    my $w = '10000090fa000a01';
+
+    is_deeply($api->host_initiators({ name => 'h', 'member-count' => 2,
+            initiator => [ $row->('10:00:00:90:FA:00:0A:01'), $row->('IQN.1993-08.org.debian:01:A') ] }),
+        [ $w, 'iqn.1993-08.org.debian:01:a' ], 'the members of a host, in one spelling');
+    is_deeply($api->host_initiators({ name => 'h', initiator => $row->($w) }), [ $w ],
+        '... a single member that is not in a list');
+
+    is($api->host_initiators({ name => 'h', 'member-count' => 3, initiator => [ $row->($w) ] }), undef,
+        'fewer members than the host says it has is not an answer');
+    is($api->host_initiators({ name => 'h', initiator => [ $row->($w), { nickname => 'x' } ] }), undef,
+        '... nor is a member without an id');
+    is($api->host_initiators({ name => 'h', 'member-count' => 0 }), undef, '... nor no members at all');
+    is($api->host_initiators($_), undef, '... nor a row that is not one') for undef, 'h', [];
+}
+
+# ---------------------------------------------------------------------------
 # Pool capacity
 #
 # 'show pools' reports Total Size, Avail and Snap Size. Reading the wrong

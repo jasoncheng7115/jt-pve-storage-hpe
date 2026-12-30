@@ -1,3 +1,15 @@
+jt-pve-storage-hpe (0.9.3~beta1-1) unstable; urgency=medium
+
+  * BETA RELEASE. Not for production use. No disk has been created on a real
+    HPE MSA or Nimble yet.
+  * hpemsa: use the host object the array already has for this node, when it
+    holds this node's initiators and nothing else. The first real MSA (a 2070
+    FC) refused 'create host' with -10388, and the storage could not be added.
+  * hpemsa: such a refusal is recognised by its code, not by English words.
+  * hpemsa: msa-volume-group is not the disk group; its description says so.
+
+ -- Jason Cheng (Jason Tools) <jason@jason.tools>  Wed, 30 Dec 2026 15:20:00 +0800
+
 jt-pve-storage-hpe (0.9.2~beta1-1) unstable; urgency=medium
 
   * BETA RELEASE. Not for production use. Never run on an HPE MSA or Nimble.

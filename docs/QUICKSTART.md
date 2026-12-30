@@ -56,6 +56,9 @@ create user roles standard interfaces wbi timeout 120 pveplugin
 - **`roles standard`** can create volumes, snapshots, hosts and mappings. It
   cannot manage users, which the plugin never does.
 - **`timeout 120`** is the minimum; the range is 120 to 43200 seconds.
+- **Leave the account's language at English**, the default. The array answers
+  in the account's language, and the plugin still recognises an expired
+  session by its English text.
 - **`interfaces wbi`** keeps the account off the CLI and SFTP. This is the
   form the PowerVault ME this plugin was ported from accepted for the same
   HTTPS API. On an MSA it is **NOT VERIFIED**: if the plugin's login is
@@ -86,10 +89,10 @@ apt install ./jt-pve-storage-hpe_all.deb
 `latest` always points at the newest release. `jt-pve-storage-hpe_all.deb`
 is the same file as the one named with its version, and `SHA256SUMS` lists
 both. For a particular version, replace `latest/download` with
-`download/<tag>`, for example `download/v0.9.2-beta1`.
+`download/<tag>`, for example `download/v0.9.3-beta1`.
 
 The versioned file name spells the version with a dot
-(`..._0.9.2.beta1-1_all.deb`) because GitHub will not serve an asset name
+(`..._0.9.3.beta1-1_all.deb`) because GitHub will not serve an asset name
 containing `~`. The version inside the package is unchanged, and
 `SHA256SUMS` names the file as served.
 
@@ -176,10 +179,11 @@ If it shows `inactive`, the reason is in the journal:
 journalctl -t pvestatd -n 50 | grep hpe
 ```
 
-If host creation is refused because a node's initiator is already attached to
-another host object on the array, the message says so. The plugin does not
-take that object apart; remove it in the MSA's web interface, or see
-[CONFIGURATION.md](CONFIGURATION.md).
+If the array already has a host object holding exactly a node's initiators,
+the plugin uses that one instead (since 0.9.3) and the journal names it. When
+it cannot, the message says why; see
+[CONFIGURATION.md](CONFIGURATION.md#host-objects-the-array-already-has). Do
+not delete a host object that is in use.
 
 ## 6. Create a disk and confirm the path
 

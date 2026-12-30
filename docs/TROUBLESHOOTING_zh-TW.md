@@ -161,9 +161,13 @@ cat /sys/class/fc_remote_ports/rport-*/roles
 
 外掛把每台節點註冊為名為 `pve-<cluster>-<node>` 的主機（`hpe-host-mode shared` 時則是一個 `pve-<cluster>-shared`），帶著該節點的 IQN 或 WWPN。在 MSA 上，一個 initiator 只能屬於一台主機。
 
-**`Failed to create host 'pve-...' on the array. This node's initiator is most likely already attached to a different host object`。** 之前有人註冊過這台節點，通常是當初做 fabric zoning 的時候。請先解除該主機上的對應，再到 MSA 的網頁介面（SMU）移除它；或設定 `hpe-cluster-name`，讓產生的名稱與既有的一致。
+**`create host ... failed: ... (return code -10388)`。** 這台節點的 initiator 已經屬於儲存伺服器上的另一個主機物件，通常是當初做 fabric zoning 時建立的。回傳碼前面的文字，會是儲存伺服器帳號設定的語言。從 0.9.3 起，只含這台節點 initiator 的主機會直接拿來使用，所以不應該再出現這個訊息；請在每一台節點升級套件。
 
-**`Failed to attach this node's initiator(s) to host '...'`。** 主機存在，但列出的 initiator 已屬於另一台主機。處理方式同上。
+**`This node's initiator(s) are already in host '...' on the array, which also holds ...`**、**`... are spread over several host objects`** 等等。外掛找到了那個主機，但因為訊息所說的原因而不使用它。各種情況的處理方式見 [CONFIGURATION_zh-TW.md](CONFIGURATION_zh-TW.md) 的「儲存伺服器上原本就有的 host 物件」。**不要刪除使用中的主機物件**：使用它的伺服器會立刻看不到那些磁碟區。
+
+**`Failed to create host '...' on the array: it says an initiator of this node is already in another host object, and 'show host-groups' did not show this plugin which one`。** 請回報 `show host-groups` 的 JSON 與韌體版本。
+
+**`Failed to attach this node's initiator(s) to host '...'`。** 外掛自己的主機存在，但列出的 initiator 屬於另一台主機；讀得到時，訊息會寫出它的名稱。請先確認沒有任何東西透過它們使用那台主機的磁碟區，再把它們從那台主機移除。
 
 **`The array already has a host named '...', but this plugin cannot read it back from 'show host-groups'`**（錯誤）或 **`... does not report it in 'show host-groups'`**（警告，對應仍可運作）。`show host-groups` 回答的是群組、主機、initiator 的樹狀結構，而外掛在裡面找不到這台主機。請回報韌體版本（`show versions`）與 `show host-groups` 的 JSON。
 
